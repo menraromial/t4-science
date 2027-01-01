@@ -14,6 +14,7 @@ lines in the background, grey densities with dashed vertical markers.
 
 from __future__ import annotations
 
+import locale
 import os
 import sys
 from collections.abc import Iterable, Sequence
@@ -69,6 +70,15 @@ CATEGORIES = ["#3FA58A", "#1F4E6B", "#B3A12E", "#C64E9F", "#7B2F3B"]
 _DECIMAL_COMMA = False
 
 
+def _use_french_numbers() -> None:
+    """Matplotlib writes the ticks with the locale of the process."""
+    try:
+        locale.setlocale(locale.LC_NUMERIC, "fr_FR.UTF-8")
+    except locale.Error:  # French is not installed on this machine
+        french = {"decimal_point": ",", "thousands_sep": "\u202f", "grouping": [3, 0]}
+        vars(locale)["_override_localeconv"].update(french)
+
+
 def style(
     size: float = 7.5,
     font: str = "Liberation Sans",
@@ -83,9 +93,7 @@ def style(
     global _DECIMAL_COMMA
     _DECIMAL_COMMA = decimal_comma
     if decimal_comma:
-        import locale
-
-        locale.setlocale(locale.LC_NUMERIC, "fr_FR.UTF-8")
+        _use_french_numbers()
     mpl.rcParams.update(
         {
             "font.family": "sans-serif",
