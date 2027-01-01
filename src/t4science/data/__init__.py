@@ -1,1 +1,1 @@
-"""Lecture et description des fichiers de données."""
+"""Reading and description of the data files."""

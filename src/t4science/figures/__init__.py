@@ -1,1 +1,1 @@
-"""Scripts de figures : stockage, exécution isolée, export."""
+"""Figure scripts: storage, isolated execution, export."""

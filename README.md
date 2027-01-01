@@ -1,50 +1,131 @@
 # T4 Science
 
-Application locale pour analyser des données de recherche et produire des figures au format des conférences (SIGMETRICS, ACM, OSDI, Nature). On décrit la figure voulue, Claude Code écrit le script, l'application l'exécute et contrôle le résultat.
+[Français](README.fr.md)
 
-## Installer
+A local application that analyses research data and produces figures at the exact format of a conference or journal (SIGMETRICS, ACM, OSDI, Nature). You describe the figure, an AI agent writes the Python script, and the application runs it in a sandbox and checks the result.
 
-Il faut Linux, [uv](https://docs.astral.sh/uv/), Node.js 22 ou plus récent, `bubblewrap` et Claude Code déjà connecté.
+It runs on Linux. The interface is in English or French, with a light and a dark theme that can follow the system.
+
+## Install the desktop application
+
+Download a package from the [releases page](https://github.com/menraromial/t4-science/releases). Python is included.
+
+On Ubuntu and Debian:
+
+```bash
+sudo apt install ./t4-science-0.3.0-amd64.deb
+```
+
+Elsewhere, install `bubblewrap` and the Liberation fonts with your package manager, then run the AppImage:
+
+```bash
+chmod +x t4-science-0.3.0-x86_64.AppImage
+./t4-science-0.3.0-x86_64.AppImage
+```
+
+Ubuntu 24.04 blocks `bubblewrap` by default. If a figure fails with `setting up uid map: Permission denied`, load the profile that Ubuntu ships:
+
+```bash
+sudo apt install apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
+
+Ubuntu 26.04 needs no such step.
+
+When a new version is published, **Update available** appears at the bottom of the sidebar. Click it to download the update or to skip that version; nothing is downloaded before. The application then offers to restart. The deb package asks for your password, and the AppImage replaces its own file. To look for a version right away, open **Settings**, then **About**.
+
+## Run from the source code
+
+You need [uv](https://docs.astral.sh/uv/), Node.js 22 or later and `bubblewrap`.
 
 ```bash
 uv sync
-cd web && npm install && npm run build && cd ..
+cd web && npm ci && npm run build && cd ..
+uv run t4 examples/test-data
 ```
 
-## Lancer
+The command adds the folder to the list of projects, then opens the browser on an address that contains an access token. The server only listens on `127.0.0.1` and refuses any request without this token.
+
+`examples/test-data` holds fictional data. [examples/GUIDE.md](examples/GUIDE.md) suggests requests and gives the expected results.
+
+## Projects and conversations
+
+The application opens on the list of your projects. A project has one or several folders: the figures go into the first one, and the others are only read. In a script or a message, a file of an added folder is written `@folder/file.csv`.
+
+The sidebar shows every project with its conversations. Several agents can work at the same time, in one project or in several. Removing a project from the list deletes nothing on the disk.
+
+The settings of a project hold its folders, what the agent can see, the template of new figures and instructions sent with each message.
+
+## Choose the AI provider, the model and the effort
+
+Under the message box, pick the provider, one of its models and how long it thinks, for each message. The list of models comes from the provider; you can also type an identifier. Open **Settings** to add, test, turn off or remove a provider.
+
+There are four kinds of provider:
+
+- Claude Code, with the sign-in of the installed command;
+- Codex, with the sign-in of the installed command;
+- any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (Gemini CLI, OpenCode, GitHub Copilot CLI and others are prefilled), or your own command;
+- any server that offers `/chat/completions` in the OpenAI format, online (OpenAI, Mistral, DeepSeek, OpenRouter) or on your machine (Ollama, LM Studio, vLLM), or your own address.
+
+An API model must support tool calls. Keys are stored in `~/.config/t4-science/secrets.json`, readable by your account only and not encrypted. The interface never shows them again.
+
+Codex and ACP agents run in a sandbox that hides your home folder, except the folders listed in their settings. The agent reaches the project through the tools of T4 Science.
+
+## Language of the answers
+
+The agent answers in the language you ask for. If you ask for none, it uses the one chosen in the settings, which is that of your message by default.
+
+## Dictate a message
+
+The microphone button writes what you say into the message box, where you can correct it. By default, a Whisper model transcribes on your machine and your voice does not leave it; the settings offer three sizes to download, from 60 to 574 MB. You can also choose an API provider that offers `/audio/transcriptions`.
+
+## What the agent can see
+
+A project starts **Protected**. The agent then receives file names, field names, types, statistics and the numbers recorded by the scripts. It receives no text value, no error message and no image, unless you choose to show it a figure.
+
+In **Open** mode, it also reads extracts of the data, error messages and images.
+
+File names, field names and whatever you type in the conversation are sent in both modes.
+
+## Explanation and style
+
+A text under each figure describes the axes, the data, the transformations with their formulas, and what the figure shows. Its numbers come from the script, which records them with `t4.result("median", value, "ms", group="A")`. The application says when the code has changed since the explanation was written.
+
+Click a curve, an axis, a text or the legend to change its colour, line, marker, font or position. These edits go to `style.json` and are applied after the script, so they survive a new version of it.
+
+## Files written to disk
+
+The application creates a `t4-figures` folder inside the main folder of the project and writes nothing else in your folders. Conversations are kept there too, in `conversations/`. Each figure has its own folder with `figure.py`, `style.json`, the previous versions, the explanations and the exports in `out/`.
+
+A script runs without the application:
 
 ```bash
-uv run t4 exemples/donnees-test
+PYTHONPATH=t4-figures/kit python t4-figures/my-figure/figure.py
 ```
 
-Ce dossier contient des données fictives ; `exemples/GUIDE.md` propose des demandes et donne les résultats attendus. Remplace-le par ton propre dossier quand tu le souhaites.
-
-Sans chemin, l'application propose de choisir un dossier. Elle s'ouvre dans le navigateur à l'adresse http://127.0.0.1:4747.
-
-## L'explication sous la figure
-
-Chaque figure est suivie d'un texte qui décrit les axes, les données, les transformations avec leurs formules, et ce que la figure montre. Les nombres cités sont ceux que le script enregistre avec `t4.resultat("mediane", valeur, "ms", groupe="A")`. L'explication est attachée à la version du script ; l'application signale quand le code a changé depuis.
-
-## Le style à la souris
-
-Un clic sur une courbe, un axe, un texte ou la légende ouvre ses réglages dans l'onglet « Style ». On y change les couleurs, les traits, les marqueurs, la grille, le cadre, la police et les proportions. Les textes et la légende se déplacent en les faisant glisser. Les données et le script ne changent pas : les retouches sont écrites dans `style.json`, à côté du script, et appliquées après lui. Elles restent quand l'agent modifie le script.
-
-## Ce qui est écrit sur le disque
-
-L'application crée un dossier `t4-figures` dans le dossier de données et n'écrit nulle part ailleurs dans le projet. Chaque figure y a son dossier, avec `figure.py`, `style.json`, les versions précédentes, les explications et les exports dans `out/`.
-
-Un script se relance sans l'application :
-
-```bash
-PYTHONPATH=t4-figures/kit python t4-figures/ma-figure/figure.py
-```
-
-## Développer
+## Develop
 
 ```bash
 uv run pytest
 uv run mypy
-uv run ruff check src tests
+uv run ruff check
+cd desktop && npm test
 ```
 
-Le cahier des charges est dans `docs/cahier-des-charges.md`.
+After a change in `web/`, run `npm run build` there and reload the page.
+
+To build the desktop packages, which land in `desktop/dist`:
+
+```bash
+cd web && npm ci && npm run build
+cd ../desktop && npm ci && npm run python && npm run dist
+```
+
+A `v*` tag pushed to GitHub builds the same packages and publishes them as a release. The tag must match the version in `pyproject.toml` and `desktop/package.json`. The release also holds `latest-linux.yml`, which the installed applications read to find out that a new version exists.
+
+Messages are written in English in the code. French is in `src/t4science/locales/fr.json` for the server and `web/src/fr.ts` for the interface; the tests and the type checker report a missing translation.
+
+T4 Science is under the [MIT licence](LICENSE). The provider logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT licence) and belong to their owners.
+
+The specification is in [docs/specification.md](docs/specification.md).

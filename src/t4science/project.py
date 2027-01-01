@@ -1,42 +1,55 @@
-"""Un projet : un dossier de données et, dedans, le dossier `t4-figures` de l'application."""
+"""A project: a main data folder, which holds `t4-figures`, and other folders read beside it."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import unicodedata
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
 from t4science.errors import InvalidInputError, NotFoundError
 from t4science.figures.templates import KIT_DIR, KIT_FILES
+from t4science.files import write_atomic
+from t4science.migration import migrate
 
-Mode = Literal["protege", "ouvert"]
+Mode = Literal["protected", "open"]
 
 APP_DIR: Final = "t4-figures"
+FOLDERS_FILE: Final = "folders.json"
 IGNORED_DIRS: Final = {APP_DIR, "node_modules", "__pycache__", "venv", "env", "site-packages"}
 MAX_FILES: Final = 3000
-
-
-def write_atomic(path: Path, text: str) -> None:
-    """Écrit un fichier sans jamais laisser de version tronquée."""
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
+MAX_FOLDERS: Final = 20
 
 
 @dataclass(frozen=True)
 class DataFile:
-    """Fichier de données visible dans le projet."""
+    """Data file visible in the project. A file of another folder is named `@alias/path`."""
 
     path: str
     size: int
 
 
+class Preferences(BaseModel):
+    """Settings of a project, kept in project.json."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    mode: Mode = "protected"
+    template: str = ""
+    width: str = ""
+    instructions: str = Field(default="", max_length=4000)
+
+
 @dataclass(frozen=True)
 class Project:
-    """Dossier ouvert par l'utilisateur. Rien n'est écrit en dehors de `app_dir`."""
+    """Folder opened by the user. Nothing is written outside `app_dir`."""
 
     root: Path
 
@@ -45,62 +58,151 @@ class Project:
         return self.root / APP_DIR
 
     @property
-    def conversation_file(self) -> Path:
-        return self.app_dir / "conversation.json"
+    def conversations_dir(self) -> Path:
+        return self.app_dir / "conversations"
 
     @classmethod
-    def open(cls, root: Path) -> Project:
-        """Ouvre un dossier et y prépare `t4-figures` au premier passage."""
-        resolved = root.expanduser().resolve()
-        if not resolved.is_dir():
-            raise NotFoundError(f"Ce dossier n'existe pas : {root}")
-        if resolved in (Path("/"), Path.home()):
-            raise InvalidInputError(
-                "Choisis un dossier de projet, pas la racine ni ton dossier personnel."
-            )
-        project = cls(resolved)
+    def open(cls, root: Path, folders: Mapping[str, Path] | None = None) -> Project:
+        """Open a folder and prepare `t4-figures` in it the first time.
+
+        The other folders are given by the application: a list found in the folder is never
+        trusted, because it could point to personal files.
+        """
+        project = cls(checked_folder(root))
         kit = project.app_dir / "kit"
         kit.mkdir(parents=True, exist_ok=True)
         for name in KIT_FILES:
             shutil.copyfile(KIT_DIR / name, kit / name)
+        migrate(project.app_dir)
+        project.set_folders(folders or {})
         return project
 
-    # --- réglages -----------------------------------------------------------
+    # --- settings -----------------------------------------------------------
+
+    def preferences(self) -> Preferences:
+        try:
+            text = (self.app_dir / "project.json").read_text(encoding="utf-8")
+            return Preferences.model_validate_json(text)
+        except (FileNotFoundError, ValidationError):
+            return Preferences()
+
+    def set_preferences(self, **changes: Any) -> None:
+        fresh = self.preferences().model_dump() | changes
+        write_atomic(
+            self.app_dir / "project.json", Preferences.model_validate(fresh).model_dump_json()
+        )
 
     def mode(self) -> Mode:
-        """Mode de confidentialité ; « protege » tant que l'utilisateur n'a pas choisi."""
+        """Privacy mode: protected until the user chooses otherwise."""
+        return self.preferences().mode
+
+    # --- folders ------------------------------------------------------------
+
+    def folders(self) -> dict[str, Path]:
+        """Other folders of the project, by alias. They are only read."""
         try:
-            settings: dict[str, Any] = json.loads(
-                (self.app_dir / "projet.json").read_text(encoding="utf-8")
-            )
+            found = json.loads((self.app_dir / FOLDERS_FILE).read_text(encoding="utf-8"))
         except (FileNotFoundError, json.JSONDecodeError):
-            return "protege"
-        return "ouvert" if settings.get("mode") == "ouvert" else "protege"
+            return {}
+        return {str(alias): Path(path) for alias, path in found.items()}
 
-    def set_mode(self, mode: Mode) -> None:
-        write_atomic(self.app_dir / "projet.json", json.dumps({"mode": mode}))
+    def set_folders(self, folders: Mapping[str, Path]) -> None:
+        """Write the list where the kit finds it, so that a script also runs by itself."""
+        file = self.app_dir / FOLDERS_FILE
+        if folders or file.exists():
+            write_atomic(file, json.dumps({a: str(p) for a, p in folders.items()}, indent=1))
 
-    # --- fichiers -----------------------------------------------------------
+    def _locate(self, name: str) -> tuple[str, Path, str]:
+        """Prefix, folder and rest of a file name."""
+        if not name.startswith("@"):
+            return "", self.root, name
+        alias, _, rest = name[1:].partition("/")
+        folder = self.folders().get(alias)
+        if folder is None:
+            raise NotFoundError("This folder is not in the project: {path}", path=f"@{alias}")
+        return f"@{alias}/", folder, rest
 
-    def resolve(self, relative: str) -> Path:
-        """Chemin d'un fichier du projet ; refuse tout ce qui sort du dossier."""
-        candidate = (self.root / relative).resolve()
-        if not candidate.is_relative_to(self.root):
-            raise InvalidInputError("Ce fichier est en dehors du projet.")
+    # --- files --------------------------------------------------------------
+
+    def resolve(self, name: str) -> Path:
+        """Path of a project file. Anything outside the folders is refused."""
+        _, folder, rest = self._locate(name)
+        candidate = (folder / rest).resolve()
+        if not candidate.is_relative_to(folder.resolve()):
+            raise InvalidInputError("This file is outside the project.")
         if not candidate.is_file():
-            raise NotFoundError(f"Fichier introuvable : {relative}")
+            raise NotFoundError("File not found: {path}", path=name)
         return candidate
 
+    def glob(self, pattern: str) -> list[str]:
+        """Names of the files that match a pattern, without those of the application."""
+        prefix, folder, rest = self._locate(pattern)
+        try:
+            found = sorted(folder.glob(rest))
+        except (ValueError, NotImplementedError) as error:
+            raise InvalidInputError("This pattern is not valid: {path}", path=pattern) from error
+        return [
+            f"{prefix}{p.relative_to(folder)}"
+            for p in found
+            if p.is_file() and not p.is_relative_to(self.app_dir)
+        ]
+
     def files(self) -> list[DataFile]:
-        """Fichiers du projet, sans les dossiers cachés ni ceux de l'application."""
-        found: list[DataFile] = []
-        for directory, subdirs, names in os.walk(self.root):
-            subdirs[:] = sorted(d for d in subdirs if d not in IGNORED_DIRS and d[0] != ".")
-            for name in sorted(names):
-                path = Path(directory, name)
-                if name[0] == "." or path.is_symlink() or not path.is_file():
-                    continue
-                found.append(DataFile(str(path.relative_to(self.root)), path.stat().st_size))
-                if len(found) >= MAX_FILES:
-                    return found
-        return found
+        """Project files, without hidden folders or those of the application."""
+        found = _walk(self.root, "")
+        for alias, folder in self.folders().items():
+            found += _walk(folder, f"@{alias}/")
+        return found[:MAX_FILES]
+
+
+def _walk(root: Path, prefix: str) -> list[DataFile]:
+    found: list[DataFile] = []
+    for directory, subdirs, names in os.walk(root):
+        subdirs[:] = sorted(d for d in subdirs if d not in IGNORED_DIRS and d[0] != ".")
+        for name in sorted(names):
+            path = Path(directory, name)
+            if name[0] == "." or path.is_symlink() or not path.is_file():
+                continue
+            found.append(DataFile(f"{prefix}{path.relative_to(root)}", path.stat().st_size))
+            if len(found) >= MAX_FILES:
+                return found
+    return found
+
+
+def checked_folder(path: Path) -> Path:
+    """Real path of a folder the user has chosen."""
+    resolved = path.expanduser().resolve()
+    if not resolved.is_dir():
+        raise NotFoundError("This folder does not exist: {path}", path=path)
+    if Path.home().is_relative_to(resolved):
+        raise InvalidInputError(
+            "Choose a project folder, not the root of the disk or your home folder."
+        )
+    return resolved
+
+
+def named_folders(root: Path, paths: Iterable[Path]) -> dict[str, Path]:
+    """Give an alias to each folder added to the project, from its name."""
+    folders: dict[str, Path] = {}
+    for path in dict.fromkeys(map(checked_folder, paths)):
+        for other in (root, *folders.values()):
+            if path.is_relative_to(other) or other.is_relative_to(path):
+                raise InvalidInputError(
+                    "{path} and {other} overlap: one contains the other.", path=path, other=other
+                )
+        folders[slug(path.name, set(folders), "folder")] = path
+    if len(folders) > MAX_FOLDERS:
+        raise InvalidInputError("There are too many folders.")
+    return folders
+
+
+def slug(name: str, taken: set[str], default: str) -> str:
+    """Short identifier made from a name, different from those already taken."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:50] or default
+    number = 1
+    found = base
+    while found in taken:
+        number += 1
+        found = f"{base}-{number}"
+    return found

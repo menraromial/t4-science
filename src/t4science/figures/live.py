@@ -1,4 +1,4 @@
-"""Figure gardée en mémoire dans le bac à sable, pour voir chaque retouche sans tout recalculer."""
+"""Figure kept in memory in the sandbox, to draw each style edit at once."""
 
 from __future__ import annotations
 
@@ -21,14 +21,14 @@ from t4science.project import Project
 
 RENDER_SECONDS: Final = 60
 IDLE_SECONDS: Final = 600
-JOURNAL: Final = "journal.txt"
+LOG: Final = "log.txt"
 
 Key = tuple[Path, str, str]
 
 
 @dataclass(frozen=True)
 class Request:
-    """Une retouche à dessiner. `key` identifie le script et ses réglages."""
+    """A style edit to draw. `key` identifies the script and its settings."""
 
     project: Project
     directory: Path
@@ -39,15 +39,15 @@ class Request:
 
 
 class LiveError(T4Error):
-    """Le script ou une retouche a échoué ; le message est la sortie du script."""
+    """The script or an edit failed. The message is the output of the script."""
 
 
 class _Process:
-    """Un script exécuté une fois, prêt à redessiner sa figure."""
+    """A script that ran once, ready to redraw its figure."""
 
     def __init__(self, project: Project, directory: Path, key: Key) -> None:
         self.key = key
-        self._staging = tempfile.TemporaryDirectory(prefix=".atelier-", dir=directory)
+        self._staging = tempfile.TemporaryDirectory(prefix=".live-", dir=directory)
         self.out = Path(self._staging.name)
         self._popen = subprocess.Popen(
             live_command(project, directory, self.out),
@@ -66,21 +66,21 @@ class _Process:
 
     def render(self, style: dict[str, Any], *, full: bool) -> None:
         if self._popen.stdin is None:
-            raise RuntimeError("Entrée du sous-processus absente")
+            raise RuntimeError("Missing subprocess input")
         try:
-            self._popen.stdin.write(json.dumps({"style": style, "complet": full}).encode() + b"\n")
+            self._popen.stdin.write(json.dumps({"style": style, "full": full}).encode() + b"\n")
             self._popen.stdin.flush()
         except BrokenPipeError as error:
-            raise LiveError("L'atelier de retouche s'est arrêté.") from error
+            raise LiveError("The drawing process stopped.") from error
         self._read(RENDER_SECONDS)
 
     def _read(self, timeout: float) -> None:
         if self._popen.stdout is None:
-            raise RuntimeError("Sortie du sous-processus absente")
+            raise RuntimeError("Missing subprocess output")
         ready, _, _ = select.select([self._popen.stdout], [], [], timeout)
         if not ready:
             self.kill()
-            raise LiveError(f"Arrêt après {timeout:.0f} s.")
+            raise LiveError("Stopped after {seconds} s.", seconds=int(timeout))
         line = self._popen.stdout.readline()
         try:
             succeeded = json.loads(line)["ok"]
@@ -88,11 +88,12 @@ class _Process:
             self.kill()
             succeeded = False
         if succeeded is not True:
-            raise LiveError(self._journal() or line.decode(errors="replace") or "Atelier arrêté.")
+            detail = self._log() or line.decode(errors="replace")
+            raise LiveError(detail or "The drawing process stopped.")
 
-    def _journal(self) -> str:
+    def _log(self) -> str:
         try:
-            text = (self.out / JOURNAL).read_text(encoding="utf-8", errors="replace")
+            text = (self.out / LOG).read_text(encoding="utf-8", errors="replace")
         except FileNotFoundError:
             return ""
         return text[-MAX_OUTPUT_CHARS:]
@@ -111,19 +112,19 @@ class _Process:
 
 
 class LiveFigures:
-    """Une seule figure en mémoire à la fois, celle que l'utilisateur retouche.
+    """A single figure in memory at a time, the one the user is editing.
 
-    Tout passe par un fil d'exécution unique et durable : bubblewrap arrête le script quand le fil
-    qui l'a lancé se termine.
+    Everything goes through one lasting thread: bubblewrap stops the script when the thread that
+    started it ends.
     """
 
     def __init__(self) -> None:
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="atelier")
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="live")
         self._current: _Process | None = None
         self._idle: threading.Timer | None = None
 
     def render(self, request: Request) -> None:
-        """Redessine la figure, puis confie le dossier produit à `request.collect`."""
+        """Redraw the figure, then hand the output folder to `request.collect`."""
         self._executor.submit(self._render, request).result()
 
     def _render(self, request: Request) -> None:
@@ -135,7 +136,7 @@ class LiveFigures:
             current = self._current = _Process(request.project, request.directory, request.key)
             current.wait_ready()
         current.render(request.style, full=request.full)
-        # dans ce fil : une autre demande pourrait sinon effacer le dossier pendant la collecte
+        # in this thread: another request could otherwise delete the folder during the collection
         request.collect(current.out)
         self._idle = threading.Timer(IDLE_SECONDS, self.close)
         self._idle.daemon = True
@@ -149,5 +150,5 @@ class LiveFigures:
             self._current = None
 
     def close(self) -> None:
-        """Libère la mémoire ; la prochaine retouche relancera le script."""
+        """Free the memory. The next edit will run the script again."""
         self._executor.submit(self._close).result()

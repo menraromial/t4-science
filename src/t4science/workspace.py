@@ -1,73 +1,276 @@
-"""Projet ouvert dans l'application, et mémoire des projets récents."""
+"""The projects of the user, and what is running in each of them."""
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
-from collections.abc import Callable
+import logging
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
-from t4science.agents.base import AgentConnector
-from t4science.chat import Conversation
-from t4science.errors import NotFoundError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from t4science.agents.base import AgentConnector, Catalog
+from t4science.agents.providers import connector
+from t4science.catalogs import Catalogs
+from t4science.chat import Choice, Conversations
+from t4science.errors import InvalidInputError, NotFoundError, T4Error
 from t4science.figures.live import LiveFigures
 from t4science.figures.store import FigureStore
-from t4science.project import Project, write_atomic
+from t4science.files import write_atomic
+from t4science.project import Project, checked_folder, named_folders
+from t4science.settings import Provider, Secrets, SettingsStore
+from t4science.voice import Transcriber
 
-MAX_RECENT: Final = 8
+logger = logging.getLogger(__name__)
+
+COALESCE_SECONDS: Final = 0.1
+KEEPALIVE_SECONDS: Final = 15
+Connect = Callable[[Provider, Secrets, Path], AgentConnector]
+
+
+class Entry(BaseModel):
+    """A project in the list of the application."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    name: str = Field(min_length=1, max_length=120)
+    root: Path
+    folders: dict[str, Path] = Field(default_factory=dict)
+    opened: float = 0
+
+
+class _Registry(BaseModel):
+    projects: list[Entry] = Field(default_factory=list)
+
+
+def project_id(root: Path) -> str:
+    """Identifier of a project, always the same for a folder."""
+    return hashlib.sha256(str(root).encode()).hexdigest()[:12]
+
+
+@dataclass(frozen=True)
+class Session:
+    """A project in use."""
+
+    project: Project
+    figures: FigureStore
+    conversations: Conversations
 
 
 class Workspace:
-    """Un seul projet ouvert à la fois : l'application sert une seule personne."""
+    """List of the projects. Several can work at the same time."""
 
-    def __init__(self, config_dir: Path, agent_factory: Callable[[], AgentConnector]) -> None:
-        self._recent_file = config_dir / "recents.json"
-        self._agent_factory = agent_factory
-        self._project: Project | None = None
+    def __init__(self, config_dir: Path, data_dir: Path, connect: Connect = connector) -> None:
+        self.settings = SettingsStore(config_dir)
         self.live = LiveFigures()
-        self._conversation: Conversation | None = None
+        self.voice = Transcriber(data_dir / "voice")
+        self.catalogs = Catalogs(data_dir / "catalogs.json")
+        self._file = config_dir / "projects.json"
+        self._former_file = config_dir / "recents.json"
+        self._agent_dir = data_dir / "agent"
+        self._connect = connect
+        self._sessions: dict[str, Session] = {}
+        self._entries = {e.id: e for e in self._load()}
+        self._changed = asyncio.Event()
 
-    @property
-    def is_open(self) -> bool:
-        return self._project is not None
+    # --- list of projects ---------------------------------------------------
 
-    @property
-    def project(self) -> Project:
-        if self._project is None:
-            raise NotFoundError("Aucun projet n'est ouvert.")
-        return self._project
-
-    @property
-    def conversation(self) -> Conversation:
-        if self._conversation is None:
-            raise NotFoundError("Aucun projet n'est ouvert.")
-        return self._conversation
-
-    @property
-    def figures(self) -> FigureStore:
-        return FigureStore(self.project, self.live)
-
-    async def open(self, path: str) -> Project:
-        """Ouvre un dossier et reprend sa conversation."""
-        project = Project.open(Path(path))
-        if self._project == project:
-            return project
-        if self._conversation is not None:
-            await self._conversation.stop()
-        self._project = project
-        self._conversation = Conversation(project, self._agent_factory())
-        self._remember(project.root)
-        return project
-
-    def recent(self) -> list[str]:
-        """Dossiers ouverts récemment et toujours présents."""
+    def _load(self) -> list[Entry]:
         try:
-            paths = json.loads(self._recent_file.read_text(encoding="utf-8"))
+            return _Registry.model_validate_json(self._file.read_text(encoding="utf-8")).projects
+        except FileNotFoundError:
+            return self._former()
+        except ValidationError:
+            logger.warning("Unreadable list of projects, ignored: %s", self._file)
+            return []
+
+    def _former(self) -> list[Entry]:
+        """Recent folders of the versions that opened a single project."""
+        try:
+            paths = json.loads(self._former_file.read_text(encoding="utf-8"))
         except (FileNotFoundError, json.JSONDecodeError):
             return []
-        return [p for p in paths if isinstance(p, str) and Path(p).is_dir()]
+        roots = [Path(p) for p in paths if isinstance(p, str)]
+        now = time.time()
+        return [
+            Entry(id=project_id(r), name=r.name or str(r), root=r, opened=now - i)
+            for i, r in enumerate(roots)
+        ]
 
-    def _remember(self, root: Path) -> None:
-        self._recent_file.parent.mkdir(parents=True, exist_ok=True)
-        others = [p for p in self.recent() if p != str(root)]
-        write_atomic(self._recent_file, json.dumps([str(root), *others][:MAX_RECENT]))
+    def _save(self) -> None:
+        self._file.parent.mkdir(parents=True, exist_ok=True)
+        registry = _Registry(projects=list(self._entries.values()))
+        write_atomic(self._file, registry.model_dump_json(indent=1))
+        self.notify()
+
+    def entry(self, identifier: str) -> Entry:
+        found = self._entries.get(identifier)
+        if found is None:
+            raise NotFoundError("This project is not in the list.")
+        return found
+
+    def session(self, identifier: str) -> Session:
+        """Project ready to use. It is prepared the first time."""
+        if identifier not in self._sessions:
+            entry = self.entry(identifier)
+            project = Project.open(entry.root, entry.folders)
+            self._sessions[identifier] = Session(
+                project,
+                FigureStore(project, self.live),
+                Conversations(
+                    project, self._agent, lambda: self.settings.load().language, self.notify
+                ),
+            )
+        return self._sessions[identifier]
+
+    def add(self, folders: list[Path], name: str = "") -> Entry:
+        """Create a project. The first folder receives the figures, the others are only read."""
+        if not folders:
+            raise InvalidInputError("Choose at least one folder.")
+        root = checked_folder(folders[0])
+        known = self._entries.get(project_id(root))
+        if known is not None and not name and len(folders) == 1:
+            return known
+        if known is not None:
+            raise InvalidInputError("This folder already has a project: {name}", name=known.name)
+        entry = Entry(
+            id=project_id(root),
+            name=" ".join(name.split()) or root.name,
+            root=root,
+            folders=named_folders(root, folders[1:]),
+            opened=time.time(),
+        )
+        self._entries[entry.id] = entry
+        try:
+            self.session(entry.id)
+        except (T4Error, OSError):
+            del self._entries[entry.id]
+            raise
+        self._save()
+        return entry
+
+    def touch(self, identifier: str) -> None:
+        """The user has opened this project."""
+        entry = self.entry(identifier)
+        self._entries[identifier] = entry.model_copy(update={"opened": time.time()})
+        self._save()
+
+    def change(
+        self, identifier: str, *, name: str | None = None, folders: list[Path] | None = None
+    ) -> None:
+        """Rename a project or replace its other folders."""
+        entry = self.entry(identifier)
+        if name is not None:
+            entry = entry.model_copy(update={"name": " ".join(name.split()) or entry.root.name})
+        if folders is not None:
+            kept = {path: alias for alias, path in entry.folders.items()}
+            found = named_folders(entry.root, folders)
+            # an alias is written in the scripts: it stays the same when another folder leaves
+            entry = entry.model_copy(update={"folders": _stable(found, kept)})
+            self.session(identifier).project.set_folders(entry.folders)
+        self._entries[identifier] = entry
+        self._save()
+
+    async def remove(self, identifier: str) -> None:
+        """Take a project out of the list. Its files stay on the disk."""
+        self.entry(identifier)
+        session = self._sessions.pop(identifier, None)
+        if session is not None:
+            await session.conversations.stop()
+        del self._entries[identifier]
+        self._save()
+
+    # --- display ------------------------------------------------------------
+
+    def notify(self) -> None:
+        """Something shown in the sidebar has changed."""
+        self._changed.set()
+        self._changed = asyncio.Event()
+
+    def overview(self) -> list[dict[str, Any]]:
+        """Projects and their conversations, in the order of their creation."""
+        return [self._view(entry) for entry in self._entries.values()]
+
+    def _view(self, entry: Entry) -> dict[str, Any]:
+        view: dict[str, Any] = {
+            "id": entry.id,
+            "name": entry.name,
+            "root": str(entry.root),
+            "folders": [{"alias": a, "path": str(p)} for a, p in entry.folders.items()],
+            "opened": entry.opened,
+            "available": entry.root.is_dir(),
+            "conversations": [],
+            "figures": [],
+        }
+        if view["available"]:
+            try:
+                session = self.session(entry.id)
+            except (T4Error, OSError):
+                logger.warning("This project cannot be opened: %s", entry.root)
+                return view | {"available": False}
+            view |= session.project.preferences().model_dump()
+            view["conversations"] = session.conversations.summaries()
+            view["figures"] = session.figures.names()[:4]
+        return view
+
+    async def updates(self) -> AsyncIterator[list[dict[str, Any]] | None]:
+        """The overview at each change. None keeps the connection open."""
+        while True:
+            changed = self._changed
+            yield self.overview()
+            while True:
+                try:
+                    await asyncio.wait_for(changed.wait(), KEEPALIVE_SECONDS)
+                    break
+                except TimeoutError:
+                    yield None
+            await asyncio.sleep(COALESCE_SECONDS)
+
+    # --- agents -------------------------------------------------------------
+
+    def agent(
+        self, provider: Provider, secrets: Secrets | None = None, choice: Choice | None = None
+    ) -> AgentConnector:
+        """Connector of a provider, with the model and effort of a conversation."""
+        if choice is not None:
+            changes = {"model": choice.model, "effort": choice.effort}
+            provider = provider.model_copy(update=changes)
+        if secrets is None:
+            secrets = self.settings.secrets(provider.id)
+        return self._connect(provider, secrets, self._agent_dir)
+
+    def _agent(self, choice: Choice) -> AgentConnector:
+        return self.agent(self.settings.provider(choice.provider), choice=choice)
+
+    async def catalog(self, provider_id: str, *, refresh: bool = False) -> Catalog:
+        """Models of a provider, kept between two runs of the application."""
+        provider = self.settings.provider(provider_id)
+        return await self.catalogs.get(provider, self.agent(provider), refresh=refresh)
+
+    async def close(self) -> None:
+        """Stop everything that runs."""
+        for session in self._sessions.values():
+            with suppress(T4Error):
+                await session.conversations.stop()
+        self.live.close()
+        await self.voice.close()
+
+
+def _stable(found: dict[str, Path], kept: dict[Path, str]) -> dict[str, Path]:
+    folders = {kept[path]: path for path in found.values() if path in kept}
+    for alias, path in found.items():
+        if path in kept:
+            continue
+        number, free = 1, alias
+        while free in folders:
+            number += 1
+            free = f"{alias}-{number}"
+        folders[free] = path
+    return folders

@@ -1,4 +1,4 @@
-"""Exécution isolée, taille exacte, contrôle et versions."""
+"""Isolated runs, exact size, inspection and versions."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _pdf_width_inches(path: Path) -> float:
 
 @pytest.mark.parametrize(
     ("template", "width"),
-    [(t, w) for t, v in load_templates().items() for w in v["largeurs_po"]],
+    [(t, w) for t, v in load_templates().items() for w in v["widths_in"]],
 )
 def test_exported_width_is_exactly_the_template_width(
     project: Project, template: str, width: str
@@ -37,18 +37,18 @@ def test_exported_width_is_exactly_the_template_width(
 
     assert result.ok, result.output
     assert result.report is not None
-    assert result.report.defauts == []
-    assert result.data == ["mesures.csv"]
-    expected = load_templates()[template]["largeurs_po"][width]
+    assert result.report.defects == []
+    assert result.data == ["measures.csv"]
+    expected = load_templates()[template]["widths_in"][width]
     assert _pdf_width_inches(store.export("f", "figure.pdf")) == pytest.approx(expected, abs=0.005)
 
 
 def test_control_reports_each_kind_of_defect(project: Project) -> None:
     extra = (
-        'ax.text(150, 2, "premier"); ax.text(151, 2, "second")\n'
-        'ax.text(250, 1.6, "gros", size=12)\n'
-        'ax.text(250, 2.2, "petit", size=3); ax.scatter([105], [2.42])\n'
-        'ax.text(100, 2.4, "couvert")'
+        'ax.text(150, 2, "first"); ax.text(151, 2, "second")\n'
+        'ax.text(250, 1.6, "big", size=12)\n'
+        'ax.text(250, 2.2, "small", size=3); ax.scatter([105], [2.42])\n'
+        'ax.text(100, 2.4, "covered")'
     )
     store = FigureStore(project)
     store.write_script("f", SCRIPT.format(extra=extra))
@@ -56,21 +56,19 @@ def test_control_reports_each_kind_of_defect(project: Project) -> None:
     report = store.run("f").report
 
     assert report is not None
-    codes = {d.code for d in report.defauts}
-    assert codes == {"chevauchement", "texte_grand", "texte_petit", "point_sur_texte"}
+    codes = {d.code for d in report.defects}
+    assert codes == {"overlap", "text_large", "text_small", "point_on_text"}
 
 
 def test_a_legend_with_several_entries_is_not_a_defect(project: Project) -> None:
-    extra = (
-        'ax.plot([100, 300], [1, 2], label="modele"); ax.plot([100, 300], [2, 1], label="autre")'
-    )
+    extra = 'ax.plot([100, 300], [1, 2], label="model"); ax.plot([100, 300], [2, 1], label="other")'
     store = FigureStore(project)
     store.write_script("f", SCRIPT.format(extra=f"{extra}; ax.legend()"))
 
     report = store.run("f").report
 
     assert report is not None
-    assert report.defauts == []
+    assert report.defects == []
 
 
 def test_script_cannot_reach_home_network_or_source_data(project: Project) -> None:
@@ -79,24 +77,24 @@ def test_script_cannot_reach_home_network_or_source_data(project: Project) -> No
         "f",
         f"""
 import os, socket
-print("maison", os.path.exists({str(Path.home() / ".ssh")!r}), os.path.exists("/etc/passwd"))
-for cible in ("{project.root}/mesures.csv", "figure.py"):
+print("home", os.path.exists({str(Path.home() / ".ssh")!r}), os.path.exists("/etc/passwd"))
+for target in ("{project.root}/measures.csv", "figure.py"):
     try:
-        open(cible, "a"); print("ECRIT", cible)
+        open(target, "a"); print("WRITTEN", target)
     except OSError:
-        print("refus")
+        print("refused")
 try:
-    socket.create_connection(("1.1.1.1", 53), 1); print("RESEAU")
+    socket.create_connection(("1.1.1.1", 53), 1); print("NETWORK")
 except OSError:
-    print("coupe")
+    print("cut off")
 """,
     )
 
     output = store.run("f").output
 
-    assert "maison False False" in output
-    assert output.count("refus") == 2
-    assert "coupe" in output
+    assert "home False False" in output
+    assert output.count("refused") == 2
+    assert "cut off" in output
 
 
 def test_failed_run_keeps_previous_export(project: Project) -> None:
@@ -127,20 +125,20 @@ def test_protected_mode_hides_values_from_the_agent(project: Project) -> None:
     success = store.run("g")
 
     for result in (failure, success):
-        assert "dupont" not in json.dumps(for_agent(result, "protege"))
-        assert "dupont" in json.dumps(for_agent(result, "ouvert"))
-    assert for_agent(failure, "protege")["erreur"] == "KeyError à la ligne 2 de figure.py"
+        assert "dupont" not in json.dumps(for_agent(result, "protected"))
+        assert "dupont" in json.dumps(for_agent(result, "open"))
+    assert for_agent(failure, "protected")["error"] == "KeyError at line 2 of figure.py"
 
 
 def test_a_forged_report_leaks_nothing(project: Project) -> None:
-    forged = {"largeur_mm": 1, "defauts": [{"code": "dupont", "roles": ["dupont"]}]}
+    forged = {"width_mm": 1, "defects": [{"code": "dupont", "roles": ["dupont"]}]}
     store = FigureStore(project)
     store.write_script(
         "f",
-        SCRIPT.format(extra="") + f"open('out/rapport.json', 'w').write({json.dumps(forged)!r})",
+        SCRIPT.format(extra="") + f"open('out/report.json', 'w').write({json.dumps(forged)!r})",
     )
 
-    assert "dupont" not in json.dumps(for_agent(store.run("f"), "protege"))
+    assert "dupont" not in json.dumps(for_agent(store.run("f"), "protected"))
 
 
 def test_restore_returns_to_previous_script(project: Project) -> None:
@@ -159,22 +157,22 @@ def test_restore_returns_to_previous_script(project: Project) -> None:
 def test_new_figure_takes_the_format_of_the_latest_one(project: Project) -> None:
     store = FigureStore(project)
     store.write_script("a", "")
-    store.set_format("a", "nature", "colonne", decimal_comma=True)
+    store.set_format("a", "nature", "column", decimal_comma=True)
 
     store.write_script("b", "")
 
     created = store.get("b")
-    assert (created.template, created.width, created.decimal_comma) == ("nature", "colonne", True)
+    assert (created.template, created.width, created.decimal_comma) == ("nature", "column", True)
 
 
-@pytest.mark.parametrize("name", ["../x", "kit", "Majuscule", "", "a/b", ".cache"])
-def test_unsafe_names_are_refused(project: Project, name: str) -> None:
+@pytest.mark.parametrize("name", ["../x", "kit", "Uppercase", "", "a/b", ".cache"])
+def test_unsafe_names_are_refuseded(project: Project, name: str) -> None:
     with pytest.raises(InvalidInputError):
         FigureStore(project).write_script(name, "")
 
 
-def test_files_outside_the_project_are_refused(project: Project) -> None:
+def test_files_outside_the_project_are_refuseded(project: Project) -> None:
     with pytest.raises(InvalidInputError):
         project.resolve("../../etc/passwd")
     with pytest.raises(NotFoundError):
-        project.resolve("absent.csv")
+        project.resolve("missing.csv")

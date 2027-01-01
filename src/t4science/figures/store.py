@@ -1,4 +1,4 @@
-"""Les figures d'un projet : un dossier par figure, avec script, réglages, versions et exports."""
+"""Figures of a project: one folder per figure, with script, settings, versions and exports."""
 
 from __future__ import annotations
 
@@ -23,18 +23,19 @@ from t4science.figures.report import Report, RunResult
 from t4science.figures.sandbox import run_script
 from t4science.figures.style import Style
 from t4science.figures.templates import is_valid_format
-from t4science.project import Project, write_atomic
+from t4science.files import write_atomic
+from t4science.project import Project
 
 NAME: Final = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
-RESERVED: Final = {"kit"}
+RESERVED: Final = {"kit", "conversations"}
 EXPORTS: Final = ("figure.pdf", "figure.svg", "figure.png")
-PREVIEW: Final = ("apercu.svg", "elements.json", "rapport.json")
+PREVIEW: Final = ("preview.svg", "elements.json", "report.json")
 MAX_SCRIPT_CHARS: Final = 200_000
 
 
 @dataclass(frozen=True)
 class Figure:
-    """État d'une figure sur le disque."""
+    """State of a figure on disk."""
 
     name: str
     script: str
@@ -55,14 +56,14 @@ class Figure:
 
 @dataclass(frozen=True)
 class Preview:
-    """Dessin affiché dans l'interface, et description de ses éléments."""
+    """Drawing shown in the interface, and description of its elements."""
 
     svg: str
     description: dict[str, Any]
 
 
 class FigureStore:
-    """Lecture, écriture et exécution des figures d'un projet."""
+    """Reads, writes and runs the figures of a project."""
 
     def __init__(self, project: Project, live: LiveFigures | None = None) -> None:
         self._project = project
@@ -71,18 +72,18 @@ class FigureStore:
     def _dir(self, name: str) -> Path:
         if not NAME.fullmatch(name) or name in RESERVED:
             raise InvalidInputError(
-                "Nom de figure invalide : lettres minuscules sans accent, chiffres et tirets."
+                "Invalid figure name: use lowercase letters without accents, digits and hyphens."
             )
         return self._project.app_dir / name
 
     def _existing(self, name: str) -> Path:
         directory = self._dir(name)
         if not (directory / "figure.py").is_file():
-            raise NotFoundError(f"Figure introuvable : {name}")
+            raise NotFoundError("Figure not found: {name}", name=name)
         return directory
 
     def names(self) -> list[str]:
-        """Noms des figures, la plus récemment modifiée en tête."""
+        """Names of the figures, the latest modified first."""
         scripts = [
             p
             for p in self._project.app_dir.glob("*/figure.py")
@@ -102,9 +103,9 @@ class FigureStore:
         return Figure(
             name=name,
             script=script,
-            template=settings.get("gabarit", "sigmetrics"),
-            width=settings.get("largeur", "pleine"),
-            decimal_comma=bool(settings.get("virgule", False)),
+            template=settings.get("template", "sigmetrics"),
+            width=settings.get("width", "full"),
+            decimal_comma=bool(settings.get("decimal_comma", False)),
             versions=len(_versions(directory)),
             rendered_at=rendered_at,
             stale=rendered_at is not None
@@ -116,17 +117,18 @@ class FigureStore:
             explanation_stale=explanation_stale,
             style=style,
             explanation_restyled=explanation is not None
-            and explanation.apparence != style.appearance(),
+            and explanation.appearance != style.appearance(),
         )
 
     def explain(self, name: str, explanation: Explanation) -> None:
-        """Enregistre l'explication de la figure affichée."""
+        """Save the explanation of the displayed figure."""
         figure = self.get(name)
         if figure.rendered_at is None or figure.stale:
-            raise InvalidInputError("Le script actuel n'a pas produit de figure à expliquer.")
+            raise InvalidInputError("The current script has not produced a figure to explain.")
         available = explanations.describe_results(
             figure.results, figure.script, self._project.mode()
         )
+        explanations.check_formulas(explanation)
         explanations.check_markers(explanation, figure.results, available)
         explanations.save(
             self._existing(name),
@@ -137,21 +139,21 @@ class FigureStore:
         )
 
     def export(self, name: str, filename: str) -> Path:
-        """Chemin d'un fichier exporté, redessiné si le style a changé depuis."""
+        """Path of an exported file, redrawn if the style has changed since."""
         if filename not in EXPORTS:
-            raise NotFoundError(filename)
+            raise NotFoundError("File not found: {path}", path=filename)
         directory = self._existing(name)
         path = directory / "out" / filename
         if path.is_file() and _is_newer(directory / "style.json", path):
             self.refresh(name)
         if not path.is_file():
-            raise NotFoundError("Cette figure n'a pas encore été produite.")
+            raise NotFoundError("This figure has not been produced yet.")
         return path
 
     def write_script(self, name: str, source: str) -> None:
-        """Remplace le script ; l'ancien devient une version."""
+        """Replace the script. The former one becomes a version."""
         if len(source) > MAX_SCRIPT_CHARS:
-            raise InvalidInputError("Script trop long.")
+            raise InvalidInputError("This script is too long.")
         directory = self._dir(name)
         script = directory / "figure.py"
         if not script.exists():
@@ -163,43 +165,47 @@ class FigureStore:
         write_atomic(script, source)
 
     def _create(self, directory: Path) -> None:
-        """Prépare une figure, avec le gabarit de la dernière figure modifiée."""
+        """Prepare a figure, with the template of the project or of the latest modified figure."""
         latest = next(iter(self.names()), None)
         directory.mkdir(exist_ok=True)
-        if latest is not None:
-            settings = self._project.app_dir / latest / "figure.json"
-            if settings.is_file():
-                shutil.copyfile(settings, directory / "figure.json")
+        wanted = self._project.preferences()
+        if is_valid_format(wanted.template, wanted.width):
+            settings = {"template": wanted.template, "width": wanted.width}
+            write_atomic(directory / "figure.json", json.dumps(settings))
+        elif latest is not None:
+            source = self._project.app_dir / latest / "figure.json"
+            if source.is_file():
+                shutil.copyfile(source, directory / "figure.json")
 
     def restore_previous(self, name: str) -> None:
-        """Revient à la version précédente du script."""
+        """Go back to the previous version of the script."""
         directory = self._existing(name)
         versions = _versions(directory)
         if not versions:
-            raise InvalidInputError("Il n'y a pas de version précédente.")
+            raise InvalidInputError("There is no previous version.")
         versions[-1].replace(directory / "figure.py")
 
     def set_format(self, name: str, template: str, width: str, *, decimal_comma: bool) -> None:
-        """Choisit le gabarit de publication et la largeur."""
+        """Choose the publication template and the width."""
         if not is_valid_format(template, width):
-            raise InvalidInputError("Ce gabarit n'existe pas dans cette largeur.")
-        settings = {"gabarit": template, "largeur": width, "virgule": decimal_comma}
+            raise InvalidInputError("This template does not exist in this width.")
+        settings = {"template": template, "width": width, "decimal_comma": decimal_comma}
         write_atomic(self._dir(name) / "figure.json", json.dumps(settings))
 
     # --- style --------------------------------------------------------------
 
     def preview(self, name: str) -> Preview | None:
-        """Dernier dessin, ou None s'il date d'avant les retouches à la souris."""
+        """Latest drawing, or None if the figure has to be drawn again to be edited."""
         out = self._existing(name) / "out"
         description = _read_json(out / "elements.json", None)
         try:
-            svg = (out / "apercu.svg").read_text(encoding="utf-8")
+            svg = (out / "preview.svg").read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
         return Preview(svg, description) if isinstance(description, dict) else None
 
     def set_style(self, name: str, style: Style) -> RunResult:
-        """Redessine l'aperçu avec ce style, qui n'est enregistré que s'il se dessine."""
+        """Redraw the preview with this style, which is saved only if it can be drawn."""
         directory = self._existing(name)
         result = self._render_live(directory, style, full=False)
         if result.ok:
@@ -209,7 +215,7 @@ class FigureStore:
         return result
 
     def refresh(self, name: str) -> RunResult:
-        """Réécrit les exports avec le style enregistré."""
+        """Write the exports again with the saved style."""
         directory = self._existing(name)
         if self._live is None:
             return self.run(name)
@@ -217,14 +223,15 @@ class FigureStore:
 
     def _render_live(self, directory: Path, style: Style, *, full: bool) -> RunResult:
         if self._live is None:
-            raise RuntimeError("Ce magasin de figures n'a pas d'atelier de retouche.")
+            raise RuntimeError("This figure store cannot draw style edits.")
         script = (directory / "figure.py").read_text(encoding="utf-8")
         settings = directory / "figure.json"
-        key: Key = (directory, script, settings.read_text("utf-8") if settings.exists() else "")
+        context = settings.read_text("utf-8") if settings.exists() else ""
+        key: Key = (directory, script, f"{context}{self._project.folders()}")
 
         def collect(produced: Path) -> None:
             with _lock(directory):
-                for name in (*EXPORTS, *PREVIEW, "donnees.json", "resultats.json"):
+                for name in (*EXPORTS, *PREVIEW, "data.json", "results.json"):
                     source = produced / name
                     if source.is_file() and not source.is_symlink():
                         source.replace(directory / "out" / name)
@@ -244,11 +251,11 @@ class FigureStore:
         )
 
     def run(self, name: str) -> RunResult:
-        """Exécute le script. En cas d'échec, les exports précédents restent en place."""
+        """Run the script. If it fails, the previous exports stay in place."""
         directory = self._existing(name)
         with (
             _lock(directory),
-            tempfile.TemporaryDirectory(prefix=".rendu-", dir=directory) as temporary,
+            tempfile.TemporaryDirectory(prefix=".run-", dir=directory) as temporary,
         ):
             staging = Path(temporary, "out")
             staging.mkdir()
@@ -257,7 +264,7 @@ class FigureStore:
             if completed.code != 0:
                 return RunResult(ok=False, output=completed.output)
             if not all((staging / f).is_file() for f in EXPORTS):
-                missing = "Le script s'est terminé sans appeler t4.exporter(fig)."
+                missing = "The script ended without calling t4.export(fig)."
                 return RunResult(ok=False, output=f"{completed.output}\n{missing}")
             _replace_dir(staging, directory / "out")
         return RunResult(
@@ -292,8 +299,8 @@ def _replace_dir(source: Path, target: Path) -> None:
 
 @contextmanager
 def _lock(directory: Path) -> Iterator[None]:
-    """Une seule exécution à la fois par figure, entre l'application et l'agent."""
-    with (directory / ".verrou").open("w") as handle:
+    """One run at a time per figure, between the application and the agent."""
+    with (directory / ".lock").open("w") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
 
@@ -306,7 +313,7 @@ def _read_json(path: Path, default: Any) -> Any:
 
 
 def _read_report(out: Path) -> Report | None:
-    raw = _read_json(out / "rapport.json", None)
+    raw = _read_json(out / "report.json", None)
     try:
         return Report.model_validate(raw) if raw is not None else None
     except ValidationError:
@@ -314,12 +321,12 @@ def _read_report(out: Path) -> Report | None:
 
 
 def _read_data(out: Path) -> list[str]:
-    raw = _read_json(out / "donnees.json", [])
+    raw = _read_json(out / "data.json", [])
     return [str(item) for item in raw] if isinstance(raw, list) else []
 
 
 def _read_results(out: Path) -> list[Result]:
-    return explanations.parse_results(_read_json(out / "resultats.json", []))
+    return explanations.parse_results(_read_json(out / "results.json", []))
 
 
 def _read_style(directory: Path) -> Style:

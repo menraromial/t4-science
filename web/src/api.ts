@@ -1,26 +1,67 @@
+import { t, type Language } from "./i18n";
 import type { Preview as FigurePreview, Style } from "./style";
 
-export type Mode = "protege" | "ouvert";
+export type Mode = "protected" | "open";
 
+/** Who answers a message. An empty model or effort leaves the choice to the provider. */
+export interface Choice {
+  provider: string;
+  model: string;
+  effort: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  updated: number;
+  running: boolean;
+  choice: Choice | null;
+}
+
+/** `mode` and the fields after it are only known when the folder is there. */
 export interface Project {
-  root: string;
+  id: string;
   name: string;
+  root: string;
+  folders: { alias: string; path: string }[];
+  opened: number;
+  available: boolean;
+  conversations: ConversationSummary[];
+  figures: string[];
   mode: Mode;
+  template: string;
+  width: string;
+  instructions: string;
+}
+
+export interface ProjectChanges {
+  name?: string;
+  folders?: string[];
+  mode?: Mode;
+  template?: string;
+  width?: string;
+  instructions?: string;
 }
 
 export interface Template {
-  nom: string;
-  largeurs_po: Record<string, number>;
-  hauteur_max_po: number | null;
+  name: string;
+  widths_in: Record<string, number>;
+  max_height_in: number | null;
   source: string;
-  lu_le: string;
+  read_on: string;
 }
 
 export interface AppState {
-  project: Project | null;
-  recent: string[];
   home: string;
+  places: string[];
   templates: Record<string, Template>;
+}
+
+export interface Folder {
+  path: string;
+  parent: string;
+  folders: string[];
+  files: number;
 }
 
 export interface Figure {
@@ -38,7 +79,7 @@ export interface Figure {
   explanation: {
     stale: boolean;
     restyled: boolean;
-    sections: { id: string; title: string; text: string }[];
+    sections: { id: SectionId; text: string }[];
   } | null;
 }
 
@@ -91,7 +132,114 @@ export interface ChatItem {
   text: string;
   tool: string;
   figure: string;
-  status: "en_cours" | "ok" | "echec";
+  status: "running" | "ok" | "failed";
+  at: number;
+}
+
+export type SectionId =
+  | "summary"
+  | "reading"
+  | "data"
+  | "transformations"
+  | "findings"
+  | "limits";
+
+export type ProviderKind = "claude" | "codex" | "acp" | "openai";
+
+/** Provider as saved: secrets never come back from the server, only their presence. */
+export interface Provider {
+  id: string;
+  name: string;
+  kind: ProviderKind;
+  model: string;
+  effort: string;
+  enabled: boolean;
+  command: string;
+  base_url: string;
+  images: boolean;
+  writable: string[];
+  has_key: boolean;
+  env_names: string[];
+  available: boolean;
+}
+
+export interface Preset {
+  name: string;
+  kind: ProviderKind;
+  command?: string;
+  base_url?: string;
+  writable?: string[];
+  needs_key?: boolean;
+  env_names?: string[];
+}
+
+export interface Model {
+  id: string;
+  name: string;
+  description: string;
+  efforts: string[];
+  older: boolean;
+}
+
+/** What a provider tells about itself. */
+export interface Catalog {
+  models: Model[];
+  version: string;
+  account: string;
+}
+
+export type Theme = "system" | "light" | "dark";
+export type SendKey = "enter" | "ctrl-enter";
+
+/** `provider` is empty when the speech is turned into text on this machine. */
+export interface Voice {
+  provider: string;
+  model: string;
+  language: string;
+}
+
+export interface Preferences {
+  language: Language;
+  answer_language: string;
+  theme: Theme;
+  send_key: SendKey;
+  instructions: string;
+  voice: Voice;
+}
+
+export interface Settings extends Preferences {
+  provider: string;
+  providers: Provider[];
+  presets: Preset[];
+  answer_languages: string[];
+  version: string;
+}
+
+export interface VoiceState {
+  models: { id: string; size: number; installed: boolean }[];
+  download: { model: string; received?: number; size?: number; error?: string } | null;
+  ready: boolean;
+}
+
+export interface Message extends Choice {
+  text: string;
+  figure: string;
+  attach_image: boolean;
+}
+
+/** What is sent to the server. A secret left to null keeps its saved value. */
+export interface ProviderDraft {
+  name: string;
+  kind: ProviderKind;
+  model: string;
+  effort: string;
+  enabled: boolean;
+  command: string;
+  base_url: string;
+  images: boolean;
+  writable: string[];
+  api_key: string | null;
+  env: Record<string, string | null>;
 }
 
 export interface ChatUpdate {
@@ -101,20 +249,21 @@ export interface ChatUpdate {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const sound = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: { "X-T4": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { "X-T4": "1", ...(body ? { "Content-Type": sound ? "audio/wav" : "application/json" } : {}) },
+      body: body ? (sound ? body : JSON.stringify(body)) : undefined,
     });
   } catch {
-    throw new Error("L'application ne répond plus. Relance la commande t4.");
+    throw new Error(t("The application does not answer any more. Start it again."));
   }
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
     throw new Error(
-      typeof detail?.detail === "string" ? detail.detail : `Erreur ${response.status}`,
+      typeof detail?.detail === "string" ? detail.detail : t("Error {status}", { status: response.status }),
     );
   }
   const text = await response.text();
@@ -126,37 +275,102 @@ const query = (params: Record<string, string | number>) =>
 
 export const api = {
   state: () => request<AppState>("GET", "/api/state"),
-  folders: (path: string) =>
-    request<{ path: string; parent: string; folders: string[] }>(
-      "GET",
-      `/api/folders?${query({ path })}`,
-    ),
-  open: (path: string) => request<Project>("POST", "/api/project", { path }),
-  setMode: (mode: Mode) => request<Project>("PUT", "/api/project/mode", { mode }),
-  files: () => request<DataFile[]>("GET", "/api/files"),
-  profile: (path: string, member: string) =>
-    request<Profile>("GET", `/api/data/profile?${query({ path, member })}`),
-  preview: (path: string, member: string, offset: number, limit: number) =>
-    request<Preview>("GET", `/api/data/preview?${query({ path, member, offset, limit })}`),
-  figures: () => request<string[]>("GET", "/api/figures"),
-  figure: (name: string) => request<Figure>("GET", `/api/figures/${name}`),
-  saveScript: (name: string, script: string) =>
-    request<RunResult>("PUT", `/api/figures/${name}/script`, { script }),
-  setFormat: (name: string, template: string, width: string, decimal_comma: boolean) =>
-    request<RunResult>("PUT", `/api/figures/${name}/format`, { template, width, decimal_comma }),
-  restore: (name: string) => request<RunResult>("POST", `/api/figures/${name}/restore`),
-  style: (name: string) => request<StyleState>("GET", `/api/figures/${name}/style`),
-  setStyle: (name: string, style: Style) =>
-    request<RunResult & StyleState>("PUT", `/api/figures/${name}/style`, style),
-  exportStyle: (name: string) => request<RunResult>("POST", `/api/figures/${name}/style/export`),
-  send: (text: string, figure: string, attach_image: boolean) =>
-    request<void>("POST", "/api/chat", { text, figure, attach_image }),
-  stop: () => request<void>("POST", "/api/chat/stop"),
-  reset: () => request<void>("POST", "/api/chat/reset"),
+  folders: (path: string) => request<Folder>("GET", `/api/folders?${query({ path })}`),
+
+  createProject: (folders: string[], name: string) =>
+    request<Project>("POST", "/api/projects", { folders, name }),
+  openProject: (id: string) => request<Project>("POST", `/api/projects/${id}/open`),
+  changeProject: (id: string, changes: ProjectChanges) =>
+    request<Project>("PUT", `/api/projects/${id}`, changes),
+  removeProject: (id: string) => request<void>("DELETE", `/api/projects/${id}`),
+
+  settings: () => request<Settings>("GET", "/api/settings"),
+  setPreferences: (changes: Partial<Preferences>) =>
+    request<Settings>("PUT", "/api/settings", changes),
+  choose: (choice: Choice) => request<Settings>("PUT", "/api/settings/choice", choice),
+  addProvider: (draft: ProviderDraft) => request<Provider>("POST", "/api/providers", draft),
+  changeProvider: (id: string, draft: ProviderDraft) =>
+    request<Provider>("PUT", `/api/providers/${id}`, draft),
+  removeProvider: (id: string) => request<void>("DELETE", `/api/providers/${id}`),
+  catalog: (id: string, refresh: boolean) =>
+    request<Catalog>("GET", `/api/providers/${id}/catalog?${query({ refresh: String(refresh) })}`),
+  checkProvider: (id: string, draft: ProviderDraft) =>
+    request<Catalog>("POST", "/api/providers/check", { ...draft, id }),
+
+  voice: () => request<VoiceState>("GET", "/api/voice"),
+  downloadVoice: (model: string) => request<void>("POST", "/api/voice/download", { model }),
+  cancelVoice: () => request<void>("DELETE", "/api/voice/download"),
+  deleteVoice: (model: string) => request<void>("DELETE", `/api/voice/models/${model}`),
+  transcribe: (sound: Blob) => request<{ text: string }>("POST", "/api/voice/transcribe", sound),
 };
 
-export const exportUrl = (name: string, ext: string, version: number | null) =>
-  `/api/figures/${name}/export/figure.${ext}?v=${version ?? 0}`;
+/** Requests about one project. */
+export function projectApi(id: string) {
+  const base = `/api/projects/${id}`;
+  return {
+    id,
+    files: () => request<DataFile[]>("GET", `${base}/files`),
+    profile: (path: string, member: string) =>
+      request<Profile>("GET", `${base}/data/profile?${query({ path, member })}`),
+    preview: (path: string, member: string, offset: number, limit: number) =>
+      request<Preview>("GET", `${base}/data/preview?${query({ path, member, offset, limit })}`),
+
+    figures: () => request<string[]>("GET", `${base}/figures`),
+    figure: (name: string) => request<Figure>("GET", `${base}/figures/${name}`),
+    saveScript: (name: string, script: string) =>
+      request<RunResult>("PUT", `${base}/figures/${name}/script`, { script }),
+    setFormat: (name: string, template: string, width: string, decimal_comma: boolean) =>
+      request<RunResult>("PUT", `${base}/figures/${name}/format`, { template, width, decimal_comma }),
+    restore: (name: string) => request<RunResult>("POST", `${base}/figures/${name}/restore`),
+    style: (name: string) => request<StyleState>("GET", `${base}/figures/${name}/style`),
+    setStyle: (name: string, style: Style) =>
+      request<RunResult & StyleState>("PUT", `${base}/figures/${name}/style`, style),
+    exportStyle: (name: string) =>
+      request<RunResult>("POST", `${base}/figures/${name}/style/export`),
+    exportUrl: (name: string, ext: string, version: number | null) =>
+      `${base}/figures/${name}/export/figure.${ext}?v=${version ?? 0}`,
+
+    start: (body: Message) => request<ConversationSummary>("POST", `${base}/conversations`, body),
+    send: (cid: string, body: Message) =>
+      request<void>("POST", `${base}/conversations/${cid}/messages`, body),
+    rename: (cid: string, title: string) =>
+      request<ConversationSummary>("PUT", `${base}/conversations/${cid}`, { title }),
+    remove: (cid: string) => request<void>("DELETE", `${base}/conversations/${cid}`),
+    stop: (cid: string) => request<void>("POST", `${base}/conversations/${cid}/stop`),
+    eventsUrl: (cid: string) => `${base}/conversations/${cid}/events`,
+  };
+}
+export type ProjectApi = ReturnType<typeof projectApi>;
+
+/** Follow a stream of the server. It is released while the page is hidden: a browser only keeps six
+ * connections to an application, whatever the number of tabs. Gives the function that stops it. */
+export function follow<T>(url: string, onData: (data: T, first: boolean) => void, onState: (connected: boolean) => void) {
+  let source: EventSource | null = null;
+  const open = () => {
+    let first = true;
+    source = new EventSource(url);
+    source.onopen = () => onState(true);
+    source.onerror = () => onState(false);
+    source.onmessage = (event) => {
+      onData(JSON.parse(event.data) as T, first);
+      first = false;
+    };
+  };
+  const close = () => {
+    source?.close();
+    source = null;
+  };
+  const onVisibility = () => {
+    if (document.hidden) close();
+    else if (!source) open();
+  };
+  open();
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    close();
+  };
+}
 
 export const message = (error: unknown) =>
-  error instanceof Error ? error.message : "Erreur inattendue";
+  error instanceof Error ? error.message : t("Unexpected error");

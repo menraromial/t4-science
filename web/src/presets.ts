@@ -1,69 +1,70 @@
+import type { TextKey } from "./i18n";
 import type { AxesPart, LineStyle, Marker, Preview, Style, Trace } from "./style";
 
 export interface AxesPreset {
   id: string;
-  name: string;
+  name: TextKey;
   axes: AxesPart;
 }
 
-/** Habillages des axes. Le premier rend la main au script. */
+/** Looks of the axes. The first one leaves them to the script. */
 export const AXES_PRESETS: AxesPreset[] = [
-  { id: "origine", name: "Origine", axes: {} },
+  { id: "original", name: "Original", axes: {} },
   {
-    id: "lignes",
-    name: "Lignes claires",
-    axes: { grille: "y", grille_trait: "-", grille_couleur: "#e0e0e0", cadre: "ouvert" },
+    id: "lines",
+    name: "Light lines",
+    axes: { grid: "y", grid_line: "-", grid_color: "#e0e0e0", frame: "open" },
   },
   {
-    id: "epure",
-    name: "Épuré",
-    axes: { grille: "y", grille_trait: "-", grille_couleur: "#d9d9d9", cadre: "sans", graduations: "aucune" },
+    id: "minimal",
+    name: "Minimal",
+    axes: { grid: "y", grid_line: "-", grid_color: "#d9d9d9", frame: "none", ticks: "none" },
   },
   {
-    id: "cadre",
-    name: "Cadre fermé",
-    axes: { grille: "aucune", cadre: "ferme", graduations: "dedans" },
+    id: "frame",
+    name: "Closed frame",
+    axes: { grid: "none", frame: "closed", ticks: "in" },
   },
   {
-    id: "pointille",
-    name: "Cadre et pointillés",
-    axes: { grille: "xy", grille_trait: ":", grille_couleur: "#9a9a9a", cadre: "ferme", graduations: "dehors" },
+    id: "dotted",
+    name: "Frame and dots",
+    axes: { grid: "xy", grid_line: ":", grid_color: "#9a9a9a", frame: "closed", ticks: "out" },
   },
   {
-    id: "quadrille",
-    name: "Quadrillage",
-    axes: { grille: "xy", grille_trait: "-", grille_couleur: "#e0e0e0", cadre: "ferme", graduations: "aucune" },
+    id: "full-grid",
+    name: "Full grid",
+    axes: { grid: "xy", grid_line: "-", grid_color: "#e0e0e0", frame: "closed", ticks: "none" },
   },
 ];
 
 export interface Palette {
   id: string;
-  name: string;
+  name: TextKey;
   colors: string[];
-  /** Traits et marqueurs distincts, pour une lecture sans couleur. */
+  /** Distinct lines and markers, to be read without colour. */
   patterns?: boolean;
 }
 
 export const PALETTES: Palette[] = [
   {
-    // Okabe et Ito, lisible par les daltoniens
+    // Okabe and Ito, readable by colour-blind people
     id: "accessible",
-    name: "Accessible",
+    name: "Colour-blind safe",
     colors: ["#0072b2", "#e69f00", "#009e73", "#cc79a7", "#56b4e9", "#d55e00", "#000000"],
   },
   {
-    id: "vive",
-    name: "Vive",
+    id: "bright",
+    name: "Bright",
     colors: ["#2f6db5", "#e4544b", "#4daf4a", "#e9b824", "#7a5ba8", "#f08a3e", "#b3326b", "#8c4a2b"],
   },
   {
-    id: "sobre",
-    name: "Sobre",
+    id: "muted",
+    name: "Muted",
     colors: ["#1f4e6b", "#a8322d", "#3fa58a", "#b3a12e", "#7b2f3b", "#5b7f95", "#8c6d46"],
   },
   {
-    id: "gris",
-    name: "Noir et blanc",
+    id: "grey",
+    name: "Black and white",
     colors: ["#111111", "#6e6e6e", "#a3a3a3", "#3f3f3f", "#8a8a8a"],
     patterns: true,
   },
@@ -72,34 +73,34 @@ export const PALETTES: Palette[] = [
 const LINES: LineStyle[] = ["-", "--", ":", "-."];
 const MARKERS: Marker[] = ["o", "s", "^", "D", "v"];
 
-/** Vrai pour un gris, un noir ou un blanc : repères et témoins gardent leur teinte. */
+/** True for a grey, a black or a white: marks and controls keep their shade. */
 export function isNeutral(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
   return Math.max(r, g, b) - Math.min(r, g, b) < 24;
 }
 
-/** Donne une couleur de la palette à chaque série colorée. */
+/** Give a colour of the palette to each coloured series. */
 export function withPalette(style: Style, preview: Preview, palette: Palette | null): Style {
   const series: Record<string, Trace> = { ...style.series };
-  const colored = preview.series.filter(({ cle }) => !isNeutral(cle));
-  colored.forEach(({ cle }, i) => {
-    const { couleur: _c, trait, marqueur, ...rest } = series[cle] ?? {};
-    const members = preview.elements.filter((e) => e.series.includes(cle));
+  const colored = preview.series.filter(({ key }) => !isNeutral(key));
+  colored.forEach(({ key }, i) => {
+    const { color: _c, line, marker, ...rest } = series[key] ?? {};
+    const members = preview.elements.filter((e) => e.series.includes(key));
     const next: Trace = { ...rest };
     if (palette) {
-      next.couleur = palette.colors[i % palette.colors.length];
+      next.color = palette.colors[i % palette.colors.length];
       if (palette.patterns) {
-        next.trait = LINES[i % LINES.length];
-        // un marqueur n'est changé que là où il y en a déjà
-        if (members.some((e) => e.marqueur !== undefined && e.marqueur !== "aucun")) {
-          next.marqueur = MARKERS[i % MARKERS.length];
+        next.line = LINES[i % LINES.length];
+        // a marker is changed only where there is already one
+        if (members.some((e) => e.marker !== undefined && e.marker !== "none")) {
+          next.marker = MARKERS[i % MARKERS.length];
         }
       } else {
-        next.trait = trait;
-        next.marqueur = marqueur;
+        next.line = line;
+        next.marker = marker;
       }
     }
-    series[cle] = next;
+    series[key] = next;
   });
   return { ...style, series };
 }

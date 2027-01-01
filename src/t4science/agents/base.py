@@ -1,32 +1,47 @@
-"""Contrat commun aux agents. Un connecteur traduit la sortie d'un agent en ces événements."""
+"""Contract shared by the agents. A connector turns the output of an agent into these events."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
+
+from t4science.errors import T4Error
 
 
 @dataclass(frozen=True)
 class AgentRequest:
-    """Une demande de l'utilisateur. `session` reprend une conversation existante."""
+    """A request of the user.
+
+    `session` resumes the former exchanges of the same agent. `history` is their text, for an agent
+    that cannot resume them.
+    """
 
     prompt: str
     project_root: str
     session: str | None = None
     image_png: bytes | None = None
+    history: str = ""
+    other_folders: tuple[str, ...] = ()
+
+    def opening_prompt(self, instructions: str = "") -> str:
+        """Text that opens a new session: instructions, former exchanges, request."""
+        parts = [instructions] if instructions else []
+        if self.history:
+            parts.append(f"[Conversation so far]\n{self.history}\n[End of the conversation so far]")
+        return "\n\n".join([*parts, self.prompt])
 
 
 @dataclass(frozen=True)
 class SessionStarted:
-    """Identifiant à redonner pour poursuivre la conversation."""
+    """Identifier to give back to continue the conversation."""
 
     session: str
 
 
 @dataclass(frozen=True)
 class TextDelta:
-    """Morceau de réponse. `new_block` ouvre un nouveau message."""
+    """Piece of an answer. `new_block` opens a new message."""
 
     text: str
     new_block: bool = False
@@ -34,7 +49,7 @@ class TextDelta:
 
 @dataclass(frozen=True)
 class ToolStarted:
-    """L'agent appelle un outil de l'application."""
+    """The agent calls a tool."""
 
     call_id: str
     tool: str
@@ -43,7 +58,7 @@ class ToolStarted:
 
 @dataclass(frozen=True)
 class ToolFinished:
-    """L'outil a répondu."""
+    """The tool has answered."""
 
     call_id: str
     ok: bool
@@ -51,23 +66,57 @@ class ToolFinished:
 
 @dataclass(frozen=True)
 class AgentFailed:
-    """L'agent s'est arrêté sur une erreur, décrite pour l'utilisateur."""
+    """The agent stopped on an error. `message` is a template of the catalogue, or raw text."""
 
     message: str
+    values: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, error: T4Error) -> AgentFailed:
+        return cls(error.message, error.values)
 
 
 AgentEvent = SessionStarted | TextDelta | ToolStarted | ToolFinished | AgentFailed
 
 
+@dataclass(frozen=True)
+class Model:
+    """A model offered by a provider. The empty identifier is the default model of the agent."""
+
+    id: str
+    name: str = ""
+    description: str = ""
+    efforts: tuple[str, ...] = ()
+    older: bool = False
+
+
+@dataclass(frozen=True)
+class Catalog:
+    """What a provider tells about itself, without any request to a model."""
+
+    models: list[Model] = field(default_factory=list)
+    version: str = ""
+    account: str = ""
+
+
 class AgentConnector(Protocol):
-    """Un agent IA installé sur la machine."""
+    """An AI agent that can answer."""
 
     name: str
+    key: str  # a session can only be resumed by an agent with the same key
 
     def available(self) -> bool:
-        """Vrai si l'agent est installé."""
+        """True if the agent is installed, or reached over the network."""
+        ...
+
+    async def check(self) -> None:
+        """Send a very short question, after `catalog`. Raises T4Error if it fails."""
+        ...
+
+    async def catalog(self) -> Catalog:
+        """Models and version. Raises T4Error if the provider cannot be reached."""
         ...
 
     def run(self, request: AgentRequest) -> AsyncIterator[AgentEvent]:
-        """Traite une demande. Fermer l'itérateur arrête l'agent."""
+        """Handle a request. Closing the iterator stops the agent."""
         ...

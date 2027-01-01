@@ -1,0 +1,85 @@
+{
+  "name": "t4-science",
+  "productName": "T4 Science",
+  "desktopName": "t4-science.desktop",
+  "private": true,
+  "version": "0.3.0",
+  "description": "Research figures and analyses assisted by an AI agent",
+  "homepage": "https://github.com/menraromial/t4-science",
+  "author": {
+    "name": "menraromial",
+    "email": "menraromial@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "python": "./build-python.sh",
+    "dist": "electron-builder --linux --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.menraromial.t4science",
+    "files": [
+      "main.js",
+      "preload.js",
+      "environment.js",
+      "updates.js",
+      "resources/icons/512x512.png"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "menraromial",
+      "repo": "t4-science"
+    },
+    "extraResources": [
+      {
+        "from": "build/python",
+        "to": "python"
+      }
+    ],
+    "electronLanguages": [
+      "en-US",
+      "fr"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Science",
+      "syncDesktopName": true,
+      "icon": "resources/icons",
+      "artifactName": "t4-science-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "bubblewrap",
+        "fonts-liberation",
+        "libgtk-3-0t64 | libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0t64 | libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    }
+  }
+}

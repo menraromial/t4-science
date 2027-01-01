@@ -1,4 +1,4 @@
-"""Lecture des fichiers de données : tableaux, documents structurés, texte, archives."""
+"""Reads data files: tables, structured documents, text, archives."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ MAX_PATHS: Final = 300
 
 @dataclass(frozen=True)
 class Column:
-    """Statistiques d'une colonne, ou d'un chemin dans un document."""
+    """Statistics of a column, or of a path in a document."""
 
     name: str
     type: str
@@ -54,7 +54,7 @@ class Column:
 
 @dataclass(frozen=True)
 class Profile:
-    """Description d'un fichier, sans valeur textuelle issue des données."""
+    """Description of a file, without any text value from the data."""
 
     kind: Kind
     rows: int | None = None
@@ -66,7 +66,7 @@ class Profile:
 
 @dataclass(frozen=True)
 class Preview:
-    """Extrait montré à l'écran."""
+    """Extract shown on screen."""
 
     kind: Kind
     columns: list[str] = field(default_factory=list)
@@ -75,7 +75,7 @@ class Preview:
 
 
 def base_suffix(path: Path) -> str:
-    """Extension utile, sans celle de compression : « a.csv.gz » donne « .csv »."""
+    """Useful extension, without that of the compression: "a.csv.gz" gives ".csv"."""
     suffixes = [s.lower() for s in path.suffixes]
     if suffixes and suffixes[-1] in COMPRESSED:
         suffixes.pop()
@@ -88,7 +88,7 @@ def _is_archive(path: Path) -> bool:
 
 @contextmanager
 def open_text(path: Path) -> Iterator[io.TextIOBase]:
-    """Ouvre un fichier texte, compressé ou non."""
+    """Open a text file, compressed or not."""
     options: dict[str, Any] = {"encoding": "utf-8", "errors": "replace"}
     if path.suffix.lower() == ".gz":
         with gzip.open(path, "rt", **options) as stream:
@@ -105,7 +105,7 @@ def _read_bounded(path: Path) -> str:
     with open_text(path) as stream:
         text = stream.read(MAX_DOCUMENT_BYTES + 1)
     if len(text) > MAX_DOCUMENT_BYTES:
-        raise InvalidInputError("Document trop volumineux pour être lu d'un bloc (50 Mo au plus).")
+        raise InvalidInputError("This document is too large to be read at once (50 MB at most).")
     return text
 
 
@@ -113,7 +113,7 @@ def _read_bounded(path: Path) -> str:
 
 
 def archive_members(path: Path) -> list[str]:
-    """Fichiers contenus dans une archive zip ou tar."""
+    """Files inside a zip or tar archive."""
     if zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as archive:
             return [i.filename for i in archive.infolist() if not i.is_dir()]
@@ -123,7 +123,7 @@ def archive_members(path: Path) -> list[str]:
 
 @contextmanager
 def materialize(path: Path, member: str) -> Iterator[Path]:
-    """Extrait un membre d'archive dans un dossier temporaire ; sans membre, rend le fichier."""
+    """Extract an archive member to a temporary folder. Without a member, give the file itself."""
     if not member:
         yield path
         return
@@ -132,7 +132,7 @@ def materialize(path: Path, member: str) -> Iterator[Path]:
         try:
             _extract(path, member, target)
         except KeyError as error:
-            raise NotFoundError(f"{member} n'est pas dans cette archive.") from error
+            raise NotFoundError("{member} is not in this archive.", member=member) from error
         yield target
 
 
@@ -146,13 +146,13 @@ def _extract(path: Path, member: str, target: Path) -> None:
     with tarfile.open(path) as tar:
         stream = tar.extractfile(member)
         if stream is None:
-            raise NotFoundError(f"{member} n'est pas un fichier.")
+            raise NotFoundError("{member} is not a file.", member=member)
         _copy(stream, tar.getmember(member).size, target)
 
 
 def _copy(source: Any, size: int, target: Path) -> None:
     if size > MAX_MEMBER_BYTES:
-        raise InvalidInputError("Ce membre d'archive dépasse 2 Go.")
+        raise InvalidInputError("This archive member is larger than 2 GB.")
     with source, target.open("wb") as out:
         remaining = MAX_MEMBER_BYTES
         while chunk := source.read(min(1 << 20, remaining)):
@@ -160,11 +160,11 @@ def _copy(source: Any, size: int, target: Path) -> None:
             remaining -= len(chunk)
 
 
-# --- tableaux ---------------------------------------------------------------
+# --- tables -----------------------------------------------------------------
 
 
 def _plain(value: Any) -> Any:
-    """Valeur transmissible en JSON."""
+    """Value that JSON can carry."""
     if isinstance(value, float) and not math.isfinite(value):
         return None
     if value is None or isinstance(value, bool | int | float | str):
@@ -182,7 +182,7 @@ def _number(value: Any) -> float | None:
 
 @contextmanager
 def _table(path: Path) -> Iterator[duckdb.DuckDBPyConnection]:
-    """Connexion où la vue `t` donne le contenu du fichier."""
+    """Connection where the view `t` gives the content of the file."""
     with duckdb.connect() as con:
         suffix = base_suffix(path)
         try:
@@ -198,7 +198,7 @@ def _table(path: Path) -> Iterator[duckdb.DuckDBPyConnection]:
                 con.read_csv(str(path)).create_view("t")
             yield con
         except duckdb.Error as error:
-            raise InvalidInputError(f"Lecture impossible : {error}") from error
+            raise InvalidInputError("This file cannot be read: {error}", error=error) from error
 
 
 def _excel_rows(path: Path) -> list[dict[str, Any]]:
@@ -206,7 +206,7 @@ def _excel_rows(path: Path) -> list[dict[str, Any]]:
     try:
         sheet = book.worksheets[0]
         rows = sheet.iter_rows(values_only=True)
-        header = [str(h) if h is not None else f"colonne{i}" for i, h in enumerate(next(rows, ()))]
+        header = [str(h) if h is not None else f"column{i}" for i, h in enumerate(next(rows, ()))]
         return [dict(zip(header, row, strict=False)) for row in rows]
     finally:
         book.close()
@@ -261,7 +261,7 @@ def _load_documents(path: Path) -> list[Any]:
             return [json.loads(text)]
         return list(yaml.load_all(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)))
     except (yaml.YAMLError, json.JSONDecodeError) as error:
-        raise InvalidInputError(f"Document illisible : {error}") from error
+        raise InvalidInputError("This file cannot be read: {error}", error=error) from error
 
 
 def _is_json_table(path: Path) -> bool:
@@ -270,7 +270,7 @@ def _is_json_table(path: Path) -> bool:
     try:
         document = json.loads(_read_bounded(path))
     except json.JSONDecodeError as error:
-        raise InvalidInputError(f"JSON illisible : {error}") from error
+        raise InvalidInputError("This file cannot be read: {error}", error=error) from error
     return isinstance(document, list) and bool(document) and isinstance(document[0], dict)
 
 
@@ -308,11 +308,11 @@ def _leaf_column(name: str, values: list[Any]) -> Column:
     )
 
 
-# --- texte ------------------------------------------------------------------
+# --- text -------------------------------------------------------------------
 
 
 def line_shape(line: str) -> str:
-    """Forme d'une ligne de log : chaque mot devient « a », chaque nombre « 9 »."""
+    """Shape of a log line: each word becomes "a", each number "9"."""
     return re.sub(r"\d+", "9", re.sub(r"[^\W\d_]+", "a", line.rstrip("\n")))[:200]
 
 
@@ -332,11 +332,11 @@ def _preview_text(path: Path) -> Preview:
     return Preview("text", text="".join(lines)[:200_000])
 
 
-# --- entrées publiques ------------------------------------------------------
+# --- public entry points ----------------------------------------------------
 
 
 def kind_of(path: Path) -> Kind:
-    """Famille d'un fichier, d'après son extension et, pour le JSON, son contenu."""
+    """Family of a file, from its extension and, for JSON, its content."""
     if _is_archive(path):
         return "archive"
     suffix = base_suffix(path)
@@ -348,7 +348,7 @@ def kind_of(path: Path) -> Kind:
 
 
 def profile(path: Path, member: str = "") -> Profile:
-    """Décrit un fichier : colonnes, types, manquants, plages numériques."""
+    """Describe a file: columns, types, missing values, numerical ranges."""
     with materialize(path, member) as target:
         kind = kind_of(target)
         if kind == "archive":
@@ -362,13 +362,13 @@ def profile(path: Path, member: str = "") -> Profile:
 
 
 def profile_documents(paths: list[Path]) -> Profile:
-    """Décrit ensemble des documents de même structure, comme un lot de fichiers YAML."""
+    """Describe documents of the same structure together, such as a batch of YAML files."""
     documents = [document for path in paths for document in _load_documents(path)]
     return Profile("document", rows=len(documents), columns=_outline(documents))
 
 
 def preview(path: Path, member: str = "", offset: int = 0, limit: int = 100) -> Preview:
-    """Extrait à afficher à l'utilisateur."""
+    """Extract to show to the user."""
     with materialize(path, member) as target:
         kind = kind_of(target)
         if kind == "archive":

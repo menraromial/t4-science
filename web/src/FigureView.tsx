@@ -1,31 +1,46 @@
-import { python } from "@codemirror/lang-python";
-import CodeMirror from "@uiw/react-codemirror";
-import { useCallback, useEffect, useState } from "react";
-import { api, exportUrl, message, type Figure, type RunResult, type Template } from "./api";
+import {
+  ChevronDown,
+  CircleAlert,
+  CircleCheck,
+  Download,
+  FileText,
+  History,
+  Palette,
+  Play,
+  RulerDimensionLine,
+  Sparkles,
+} from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { message, type Figure, type ProjectApi, type RunResult } from "./api";
 import { Explanation } from "./Explanation";
 import { FigureCanvas } from "./FigureCanvas";
+import { count, formatNumber, t } from "./i18n";
+import { useShared } from "./shared";
 import type { StyleEditor } from "./style";
+import { Menu, MenuChoice, MenuLine, MenuTitle, Segmented, Spinner, Tip } from "./ui";
+
+const CodeEditor = lazy(() => import("./CodeEditor"));
+const mm = (value: number) => formatNumber(Number(value.toFixed(1)));
 
 interface Props {
+  api: ProjectApi;
   name: string;
-  templates: Record<string, Template>;
   revision: number;
   onChanged: () => Promise<unknown>;
   onAsk: (text: string) => void;
   editor: StyleEditor;
+  styling: boolean;
+  onStyling: (on: boolean) => void;
   selected: string;
   onSelect: (id: string) => void;
 }
 
-const extensions = [python()];
-const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-const mm = (value: number) => value.toFixed(1).replace(".", ",");
-
 export function FigureView(props: Props) {
-  const { name, templates, revision, onChanged, onAsk, editor, selected, onSelect } = props;
+  const { api, name, revision, onChanged, onAsk, editor, styling, onStyling, selected, onSelect } = props;
   const [figure, setFigure] = useState<Figure | null>(null);
   const [edited, setEdited] = useState<string | null>(null);
-  const [showCode, setShowCode] = useState(false);
+  const [below, setBelow] = useState<"explanation" | "code">("explanation");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
 
@@ -38,7 +53,7 @@ export function FigureView(props: Props) {
     return () => {
       current = false;
     };
-  }, [name, revision]);
+  }, [api, name, revision]);
 
   const perform = useCallback(
     async (action: () => Promise<RunResult>) => {
@@ -59,75 +74,33 @@ export function FigureView(props: Props) {
     [onChanged],
   );
 
-  if (!figure) return failure ? <p className="error-text">{failure}</p> : null;
-  const template = templates[figure.template];
-  const widths = Object.keys(template?.largeurs_po ?? {});
-  const setFormat = (id: string, width: string, comma: boolean) =>
-    perform(() => api.setFormat(name, id, width, comma));
-  const pickTemplate = (id: string) => {
-    const offered = Object.keys(templates[id]?.largeurs_po ?? {});
-    const width = offered.includes(figure.width) ? figure.width : (offered[0] ?? "pleine");
-    void setFormat(id, width, figure.decimal_comma);
-  };
+  if (!figure) return failure ? <p className="error-text">{failure}</p> : <div className="skeleton tall" />;
   const script = edited ?? figure.script;
   const run = async () => {
-    // le script est enregistré même s'il échoue ; seule une panne de liaison garde la saisie
+    // the script is saved even if it fails; only a lost connection keeps what was typed
     if (await perform(() => api.saveScript(name, script))) setEdited(null);
   };
 
   return (
     <article className="figure-view">
       <div className="toolbar">
-        <h1>{name}</h1>
-        <label>
-          <span className="visually-hidden">Gabarit de publication</span>
-          <select
-            value={figure.template}
-            disabled={busy}
-            onChange={(e) => pickTemplate(e.target.value)}
-          >
-            {Object.entries(templates).map(([id, item]) => (
-              <option key={id} value={id}>
-                {item.nom}
-              </option>
-            ))}
-          </select>
-        </label>
-        {widths.length > 1 && (
-          <div className="segmented" role="group" aria-label="Largeur">
-            {widths.map((width) => (
-              <button
-                key={width}
-                disabled={busy}
-                aria-pressed={figure.width === width}
-                onClick={() => setFormat(figure.template, width, figure.decimal_comma)}
-              >
-                {width === "colonne" ? "Une colonne" : "Pleine largeur"}
-              </button>
-            ))}
-          </div>
-        )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={figure.decimal_comma}
-            disabled={busy}
-            onChange={(e) => setFormat(figure.template, figure.width, e.target.checked)}
-          />
-          Virgule décimale
-        </label>
-        <div className="exports">
-          {["pdf", "svg", "png"].map((ext) => (
-            <a
-              key={ext}
-              className="button"
-              aria-disabled={!figure.rendered_at}
-              href={`${exportUrl(name, ext, figure.rendered_at)}&download=true`}
-            >
-              {ext.toUpperCase()}
-            </a>
-          ))}
-        </div>
+        <h2>{name}</h2>
+        <FormatMenu
+          figure={figure}
+          busy={busy}
+          onChange={(template, width, comma) => void perform(() => api.setFormat(name, template, width, comma))}
+        />
+        <button
+          type="button"
+          className="button small"
+          aria-pressed={styling}
+          disabled={!figure.rendered_at}
+          onClick={() => onStyling(!styling)}
+        >
+          <Palette size={15} aria-hidden="true" />
+          {t("Style")}
+        </button>
+        <ExportMenu api={api} figure={figure} />
       </div>
 
       <div className="canvas" aria-busy={busy}>
@@ -139,119 +112,234 @@ export function FigureView(props: Props) {
             onSelect={onSelect}
             onMoveText={(id, dx, dy) => {
               const { style } = editor;
-              const before = style.textes?.[id]?.decalage ?? [0, 0];
-              const decalage: [number, number] = [before[0] + dx, before[1] + dy];
-              const textes = { ...style.textes, [id]: { ...style.textes?.[id], decalage } };
-              editor.change({ ...style, textes });
+              const before = style.texts?.[id]?.offset ?? [0, 0];
+              const offset: [number, number] = [before[0] + dx, before[1] + dy];
+              const texts = { ...style.texts, [id]: { ...style.texts?.[id], offset } };
+              editor.change({ ...style, texts });
               onSelect(id);
             }}
             onMoveLegend={(id, x, y) => {
               const { style } = editor;
               const position: [number, number] = [x, y];
-              const legendes = { ...style.legendes, [id]: { ...style.legendes?.[id], position } };
-              editor.change({ ...style, legendes });
+              const legends = { ...style.legends, [id]: { ...style.legends?.[id], position } };
+              editor.change({ ...style, legends });
               onSelect(id);
             }}
           />
         ) : figure.rendered_at ? (
           <img
             className="paper"
-            src={exportUrl(name, "png", figure.rendered_at)}
-            alt={`Figure ${name}`}
+            src={api.exportUrl(name, "png", figure.rendered_at)}
+            alt={t("Figure {name}", { name })}
           />
         ) : (
-          <p className="hint">Cette figure n'a pas encore été produite.</p>
+          <p className="hint">{t("This figure has not been produced yet.")}</p>
         )}
-        {editor.busy && <span className="drawing">{editor.preview ? "Dessin…" : "Préparation…"}</span>}
+        {(editor.busy || busy) && (
+          <span className="drawing" role="status">
+            <Spinner size={13} />
+            {editor.preview ? t("Drawing…") : t("Preparing…")}
+          </span>
+        )}
       </div>
-      {editor.preview && (
-        <p className="hint">
-          Clique sur une courbe, un axe, un texte ou la légende pour changer son style. Les textes et
-          la légende se déplacent à la souris.
-        </p>
-      )}
 
+      <Report figure={figure} onAsk={onAsk} />
       {figure.stale && !failure && (
-        <p className="error-text">
-          Le code actuel n'a pas produit cette image : sa dernière exécution a échoué.
-        </p>
+        <p className="error-text">{t("The current code did not produce this image: its last run failed.")}</p>
       )}
       {failure && (
         <div className="failure" role="alert">
-          <strong>Le script a échoué.</strong>
-          {figure.rendered_at && " La dernière image réussie reste affichée."}
+          <strong>{t("The script failed.")}</strong>
+          {figure.rendered_at && ` ${t("The last successful image stays on screen.")}`}
           <pre>{failure}</pre>
-          <button onClick={() => onAsk(`Le script échoue avec ce message :\n${failure.slice(-1500)}`)}>
-            Transmettre ce message à l'agent
+          <button
+            type="button"
+            className="button small"
+            onClick={() => onAsk(t("The script fails with this message:\n{text}", { text: failure.slice(-1500) }))}
+          >
+            {t("Send this message to the agent")}
           </button>
         </div>
       )}
-      <Report figure={figure} onAsk={onAsk} />
 
-      <div className="code-bar">
-        <button aria-expanded={showCode} onClick={() => setShowCode(!showCode)}>
-          {showCode ? "Masquer le code" : "Voir le code"}
-        </button>
-        {figure.versions > 0 && edited === null && (
-          <button disabled={busy} onClick={() => perform(() => api.restore(name))}>
-            Version précédente
-          </button>
-        )}
-        {edited !== null && (
+      <div className="below-bar">
+        <Segmented
+          label={t("Under the figure")}
+          value={below}
+          options={[
+            { value: "explanation", label: t("Explanation") },
+            { value: "code", label: t("Code") },
+          ]}
+          onChange={setBelow}
+        />
+        {below === "code" && (
           <>
-            <button className="primary" disabled={busy} onClick={run}>
-              Exécuter
-            </button>
-            <button className="quiet" disabled={busy} onClick={() => setEdited(null)}>
-              Abandonner mes modifications
-            </button>
+            <span className="space" />
+            {figure.versions > 0 && edited === null && (
+              <button
+                type="button"
+                className="button quiet small"
+                disabled={busy}
+                onClick={() => void perform(() => api.restore(name))}
+              >
+                <History size={14} aria-hidden="true" />
+                {t("Previous version")}
+              </button>
+            )}
+            {edited !== null && (
+              <>
+                <button type="button" className="button quiet small" disabled={busy} onClick={() => setEdited(null)}>
+                  {t("Discard my changes")}
+                </button>
+                <button type="button" className="button primary small" disabled={busy} onClick={() => void run()}>
+                  <Play size={14} aria-hidden="true" />
+                  {t("Run")}
+                </button>
+              </>
+            )}
           </>
         )}
       </div>
-      {showCode && (
-        <CodeMirror
-          className="code"
-          value={script}
-          extensions={extensions}
-          theme={dark ? "dark" : "light"}
-          onChange={(value) => setEdited(value === figure.script ? null : value)}
-        />
+      {below === "code" ? (
+        <Suspense fallback={<div className="skeleton tall" />}>
+          <CodeEditor value={script} onChange={(value) => setEdited(value === figure.script ? null : value)} />
+        </Suspense>
+      ) : (
+        <Explanation figure={figure} onAsk={onAsk} />
       )}
-      <Explanation figure={figure} onAsk={onAsk} />
     </article>
+  );
+}
+
+interface FormatMenuProps {
+  figure: Figure;
+  busy: boolean;
+  onChange: (template: string, width: string, decimalComma: boolean) => void;
+}
+
+/** Publication the figure is made for: its width and fonts follow. */
+function FormatMenu({ figure, busy, onChange }: FormatMenuProps) {
+  const { state } = useShared();
+  const { templates } = state;
+  const widthsOf = (id: string) => Object.keys(templates[id]?.widths_in ?? {});
+  const widths = widthsOf(figure.template);
+  const pick = (id: string) => {
+    const offered = widthsOf(id);
+    onChange(id, offered.includes(figure.width) ? figure.width : (offered[0] ?? "full"), figure.decimal_comma);
+  };
+  return (
+    <Menu
+      trigger={
+        <button type="button" className="button small" disabled={busy} aria-label={t("Publication template")}>
+          <span className="label">{templates[figure.template]?.name ?? figure.template}</span>
+          <ChevronDown size={13} aria-hidden="true" />
+        </button>
+      }
+    >
+      <MenuTitle>{t("Publication template")}</MenuTitle>
+      <MenuChoice
+        value={figure.template}
+        options={Object.entries(templates).map(([value, { name }]) => ({ value, label: name }))}
+        onChange={pick}
+      />
+      {widths.length > 1 && (
+        <>
+          <MenuLine />
+          <MenuTitle>{t("Width")}</MenuTitle>
+          <MenuChoice
+            value={figure.width}
+            options={widths.map((value) => ({
+              value,
+              label: value === "column" ? t("One column") : t("Full width"),
+            }))}
+            onChange={(width) => onChange(figure.template, width, figure.decimal_comma)}
+          />
+        </>
+      )}
+      <MenuLine />
+      <MenuTitle>{t("Numbers")}</MenuTitle>
+      <MenuChoice
+        value={figure.decimal_comma ? "comma" : "point"}
+        options={[
+          { value: "point", label: t("Decimal point (1.5)") },
+          { value: "comma", label: t("Decimal comma (1,5)") },
+        ]}
+        onChange={(mark) => onChange(figure.template, figure.width, mark === "comma")}
+      />
+    </Menu>
+  );
+}
+
+const FORMATS = [
+  { ext: "pdf", hint: "LaTeX" },
+  { ext: "svg", hint: "Inkscape, Illustrator" },
+  { ext: "png", hint: "Word, PowerPoint" },
+];
+
+function ExportMenu({ api, figure }: { api: ProjectApi; figure: Figure }) {
+  return (
+    <Menu
+      trigger={
+        <button type="button" className="button primary small" disabled={!figure.rendered_at}>
+          <Download size={15} aria-hidden="true" />
+          {t("Export")}
+        </button>
+      }
+    >
+      {FORMATS.map(({ ext, hint }) => (
+        <DropdownMenu.Item key={ext} asChild className="menu-item">
+          <a href={`${api.exportUrl(figure.name, ext, figure.rendered_at)}&download=true`}>
+            <span className="menu-text">{ext.toUpperCase()}</span>
+            <small>{hint}</small>
+          </a>
+        </DropdownMenu.Item>
+      ))}
+    </Menu>
   );
 }
 
 function Report({ figure, onAsk }: { figure: Figure; onAsk: (text: string) => void }) {
   const { report, data } = figure;
   if (!report) return null;
+  const { defects } = report;
   return (
     <div className="report">
-      <p>
-        <strong>
+      <ul className="facts">
+        <li>
+          <RulerDimensionLine size={14} aria-hidden="true" />
           {mm(report.width_mm)} × {mm(report.height_mm)} mm
-        </strong>
-        {report.defects.length === 0
-          ? " Aucun défaut relevé."
-          : ` ${report.defects.length} défaut${report.defects.length > 1 ? "s" : ""} à corriger.`}
+        </li>
+        <li data-tone={defects.length ? "bad" : "good"}>
+          {defects.length ? <CircleAlert size={14} aria-hidden="true" /> : <CircleCheck size={14} aria-hidden="true" />}
+          {defects.length
+            ? count(defects.length, "{n} defect to fix", "{n} defects to fix")
+            : t("No defect found")}
+        </li>
         {data.length > 0 && (
-          <span title={data.join("\n")}>
-            {" "}
-            {data.length} fichier{data.length > 1 ? "s" : ""} lu{data.length > 1 ? "s" : ""}.
-          </span>
+          <Tip text={<span className="lines">{data.slice(0, 20).join("\n")}</span>}>
+            <li tabIndex={0}>
+              <FileText size={14} aria-hidden="true" />
+              {count(data.length, "{n} file read", "{n} files read")}
+            </li>
+          </Tip>
         )}
-      </p>
-      {report.defects.length > 0 && (
-        <>
+      </ul>
+      {defects.length > 0 && (
+        <div className="defects">
           <ul>
-            {report.defects.map((defect) => (
+            {defects.map((defect) => (
               <li key={defect}>{defect}</li>
             ))}
           </ul>
-          <button onClick={() => onAsk("Corrige les défauts relevés par le contrôle sur cette figure.")}>
-            Demander la correction
+          <button
+            type="button"
+            className="button small"
+            onClick={() => onAsk(t("Fix the defects found by the inspection on this figure."))}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            {t("Ask for the fix")}
           </button>
-        </>
+        </div>
       )}
     </div>
   );

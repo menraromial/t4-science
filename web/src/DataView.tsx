@@ -1,16 +1,25 @@
+import { ArrowLeft, MessageSquarePlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, message, type Preview, type Profile } from "./api";
+import { message, type Preview, type Profile, type ProjectApi } from "./api";
+import { count, formatNumber, t, withUnit, type TextKey } from "./i18n";
+import { IconButton, Segmented } from "./ui";
 
 const PAGE = 100;
-const number = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 6 });
 const show = (value: unknown) =>
   value === null || value === undefined
     ? ""
     : typeof value === "number"
-      ? number.format(value)
+      ? formatNumber(value)
       : String(value);
 
-export function DataView({ path }: { path: string }) {
+interface Props {
+  api: ProjectApi;
+  path: string;
+  onBack: () => void;
+  onAsk: (text: string) => void;
+}
+
+export function DataView({ api, path, onBack, onAsk }: Props) {
   const [member, setMember] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -29,7 +38,7 @@ export function DataView({ path }: { path: string }) {
     return () => {
       current = false;
     };
-  }, [path, member]);
+  }, [api, path, member]);
 
   useEffect(() => {
     let current = true;
@@ -40,7 +49,7 @@ export function DataView({ path }: { path: string }) {
     return () => {
       current = false;
     };
-  }, [path, member, offset]);
+  }, [api, path, member, offset]);
 
   const openMember = (name: string) => {
     setMember(name);
@@ -50,29 +59,39 @@ export function DataView({ path }: { path: string }) {
   return (
     <article className="data-view">
       <div className="toolbar">
-        <h1>
+        <IconButton
+          icon={ArrowLeft}
+          label={member ? t("Back to the archive") : t("Back to the files")}
+          onClick={() => (member ? openMember("") : onBack())}
+        />
+        <h2 title={path}>
           {path}
           {member && ` :: ${member}`}
-        </h1>
-        {member && <button onClick={() => openMember("")}>Retour à l'archive</button>}
+        </h2>
         {profile && profile.kind !== "archive" && (
-          <div className="segmented" role="group" aria-label="Affichage">
-            <button aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
-              Description
-            </button>
-            <button aria-pressed={tab === "preview"} onClick={() => setTab("preview")}>
-              Contenu
-            </button>
-          </div>
+          <Segmented
+            label={t("View")}
+            value={tab}
+            options={[
+              { value: "profile", label: t("Description") },
+              { value: "preview", label: t("Content") },
+            ]}
+            onChange={setTab}
+          />
         )}
+        <IconButton
+          icon={MessageSquarePlus}
+          label={t("Ask about this file")}
+          onClick={() => onAsk(t("Describe the file {path} and suggest useful figures.", { path }))}
+        />
       </div>
       {error && <p className="error-text" role="alert">{error}</p>}
-      {!profile && !error && <p className="hint">Lecture du fichier…</p>}
+      {!profile && !error && <div className="skeleton tall" role="status" aria-label={t("Reading the file…")} />}
       {profile?.kind === "archive" && (
-        <ul className="folder-list">
+        <ul className="members">
           {profile.members.map((name) => (
             <li key={name}>
-              <button onClick={() => openMember(name)}>{name}</button>
+              <button type="button" className="row" onClick={() => openMember(name)}>{name}</button>
             </li>
           ))}
         </ul>
@@ -87,30 +106,38 @@ export function DataView({ path }: { path: string }) {
   );
 }
 
-const UNITS = { table: "ligne", text: "ligne", document: "document", archive: "fichier" };
+const UNITS: Record<Profile["kind"], [TextKey, TextKey]> = {
+  table: ["{n} row", "{n} rows"],
+  text: ["{n} line", "{n} lines"],
+  document: ["{n} document", "{n} documents"],
+  archive: ["{n} file", "{n} files"],
+};
 
 function Description({ profile }: { profile: Profile }) {
   const rows = profile.rows ?? 0;
   return (
     <>
       <p>
-        {number.format(rows)} {UNITS[profile.kind]}
-        {rows > 1 && "s"}
-        {profile.partial && " analysées, le fichier est plus long"}
-        {profile.columns.length > 0 && `, ${profile.columns.length} champs`}
+        {[
+          count(rows, ...UNITS[profile.kind]),
+          profile.columns.length > 0 && count(profile.columns.length, "{n} field", "{n} fields"),
+          profile.partial && t("only the beginning of the file was analysed"),
+        ]
+          .filter(Boolean)
+          .join(", ")}
       </p>
       {profile.columns.length > 0 && (
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
-                <th>Champ</th>
-                <th>Type</th>
-                <th className="num">Manquants</th>
-                <th className="num">Distincts</th>
-                <th className="num">Minimum</th>
-                <th className="num">Moyenne</th>
-                <th className="num">Maximum</th>
+                <th>{t("Field")}</th>
+                <th>{t("Type")}</th>
+                <th className="num">{t("Missing")}</th>
+                <th className="num">{t("Distinct")}</th>
+                <th className="num">{t("Minimum")}</th>
+                <th className="num">{t("Mean")}</th>
+                <th className="num">{t("Maximum")}</th>
               </tr>
             </thead>
             <tbody>
@@ -118,7 +145,7 @@ function Description({ profile }: { profile: Profile }) {
                 <tr key={column.name}>
                   <th scope="row">{column.name}</th>
                   <td>{column.type.toLowerCase()}</td>
-                  <td className="num">{column.missing > 0 && `${show(column.missing)} %`}</td>
+                  <td className="num">{column.missing > 0 && show(column.missing) + withUnit("%")}</td>
                   <td className="num">{show(column.distinct)}</td>
                   <td className="num">{show(column.min)}</td>
                   <td className="num">{show(column.mean)}</td>
@@ -132,8 +159,7 @@ function Description({ profile }: { profile: Profile }) {
       {profile.shapes.length > 0 && (
         <>
           <p className="hint">
-            Formes de lignes les plus fréquentes (a remplace un mot, 9 un nombre). C'est ce que voit
-            l'agent en mode protégé.
+            {t("Most frequent shapes of lines (a stands for a word, 9 for a number). This is what the agent sees in protected mode.")}
           </p>
           <pre>{profile.shapes.join("\n")}</pre>
         </>
@@ -178,17 +204,22 @@ function Content({ preview, offset, rows, onPage }: ContentProps) {
         </table>
       </div>
       <div className="pager">
-        <button disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - PAGE))}>
-          Précédentes
+        <button type="button" className="button small" disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - PAGE))}>
+          {t("Previous rows")}
         </button>
         <span>
-          Lignes {number.format(offset + 1)} à {number.format(offset + preview.rows.length)}
+          {t("Rows {first} to {last}", {
+            first: formatNumber(offset + 1),
+            last: formatNumber(offset + preview.rows.length),
+          })}
         </span>
         <button
+          type="button"
+          className="button small"
           disabled={offset + preview.rows.length >= rows}
           onClick={() => onPage(offset + PAGE)}
         >
-          Suivantes
+          {t("Next rows")}
         </button>
       </div>
     </>

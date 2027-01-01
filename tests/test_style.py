@@ -1,4 +1,4 @@
-"""Retouches de style : application, atelier en mémoire, fichiers et confidentialité."""
+"""Style edits: application, figure kept in memory, files and privacy."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from t4science.project import Project
 BLUE, RED = "#2f6db5", "#a8322d"
 EXTRA = f"""
 ax.lines[0].set_color({BLUE!r})
-ax.fill_between(d.puissance, d.perf - 1, d.perf + 1, color={BLUE!r}, alpha=0.2, lw=0)
+ax.fill_between(d.power, d.perf - 1, d.perf + 1, color={BLUE!r}, alpha=0.2, lw=0)
 ax.text(150, 2, "dupont", color={BLUE!r})
 ax.legend()
 """
@@ -55,37 +55,37 @@ def _described(store: FigureStore, element: str) -> dict[str, Any]:
 
 
 def test_a_series_changes_everywhere_at_once(store: FigureStore) -> None:
-    trace = {"couleur": RED, "epaisseur": 3, "trait": "--", "marqueur": "D", "remplissage": 0.5}
+    trace = {"color": RED, "width": 3, "line": "--", "marker": "D", "fill": 0.5}
 
     assert store.set_style("f", _style(series={BLUE: trace})).ok
 
-    for element in ("p1.courbe1", "p1.bande1", "p1.texte1", "legende1.repere1"):
-        assert _described(store, element)["couleur"] == RED
-    line = _described(store, "p1.courbe1")
-    assert (line["epaisseur"], line["trait"], line["marqueur"]) == (3, "--", "D")
-    assert _described(store, "p1.bande1")["opacite"] == 0.5
+    for element in ("p1.curve1", "p1.band1", "p1.text1", "legend1.handle1"):
+        assert _described(store, element)["color"] == RED
+    line = _described(store, "p1.curve1")
+    assert (line["width"], line["line"], line["marker"]) == (3, "--", "D")
+    assert _described(store, "p1.band1")["opacity"] == 0.5
 
 
 def test_one_element_can_differ_from_its_series(store: FigureStore) -> None:
     store.set_style(
-        "f", _style(series={BLUE: {"couleur": RED}}, elements={"p1.bande1": {"couleur": "#000000"}})
+        "f", _style(series={BLUE: {"color": RED}}, elements={"p1.band1": {"color": "#000000"}})
     )
 
-    assert _described(store, "p1.courbe1")["couleur"] == RED
-    assert _described(store, "p1.bande1")["couleur"] == "#000000"
+    assert _described(store, "p1.curve1")["color"] == RED
+    assert _described(store, "p1.band1")["color"] == "#000000"
 
 
 def test_axes_legend_and_texts(store: FigureStore) -> None:
-    before = _described(store, "p1.nom_x")["taille"]
-    axes = {"grille": "xy", "grille_trait": ":", "cadre": "ferme", "graduations": "dedans"}
+    before = _described(store, "p1.x_label")["size"]
+    axes = {"grid": "xy", "grid_line": ":", "frame": "closed", "ticks": "in"}
 
     store.set_style(
         "f",
         _style(
             axes=axes,
-            legendes={"legende1": {"cadre": True, "position": [0.25, 0.75]}},
-            textes={"p1.nom_x": {"texte": "Puissance $P$", "gras": True}},
-            figure={"texte": 1.2},
+            legends={"legend1": {"frame": True, "position": [0.25, 0.75]}},
+            texts={"p1.x_label": {"text": "Power $P$", "bold": True}},
+            figure={"text": 1.2},
         ),
     )
 
@@ -93,39 +93,39 @@ def test_axes_legend_and_texts(store: FigureStore) -> None:
     assert preview is not None
     shown = preview.description
     assert axes.items() <= shown["axes"].items()
-    legend = shown["legendes"][0]
-    x, y, width, height = legend["boite"]
-    zone = shown["zone"]
-    assert (x + width / 2 - zone[0]) / zone[2] == pytest.approx(0.25, abs=0.01)
-    assert (y + height / 2 - zone[1]) / zone[3] == pytest.approx(0.25, abs=0.01)
-    label = _described(store, "p1.nom_x")
-    assert (label["texte"], label["gras"]) == ("Puissance $P$", True)
-    assert label["taille"] == pytest.approx(before * 1.2, abs=0.01)
-    assert 't4-p1.courbe1"' in preview.svg
+    legend = shown["legends"][0]
+    x, y, width, height = legend["box"]
+    area = shown["area"]
+    assert (x + width / 2 - area[0]) / area[2] == pytest.approx(0.25, abs=0.01)
+    assert (y + height / 2 - area[1]) / area[3] == pytest.approx(0.25, abs=0.01)
+    label = _described(store, "p1.x_label")
+    assert (label["text"], label["bold"]) == ("Power $P$", True)
+    assert label["size"] == pytest.approx(before * 1.2, abs=0.01)
+    assert 't4-p1.curve1"' in preview.svg
 
 
 def test_moved_text_stays_where_it_is_dropped(store: FigureStore) -> None:
-    extra = 'ax.set_title("Titre")'
+    extra = 'ax.set_title("Title")'
     store.write_script("f", SCRIPT.format(extra=extra))
     boxes = []
     for offset in ([0, 0], [-20, -15]):
-        store.set_style("f", _style(textes={"p1.titre": {"decalage": offset}}))
+        store.set_style("f", _style(texts={"p1.title": {"offset": offset}}))
         preview = store.preview("f")
         assert preview is not None
-        boxes.append((preview.description["zone"], _described(store, "p1.titre")["boite"]))
+        boxes.append((preview.description["area"], _described(store, "p1.title")["box"]))
 
-    (zone, before), (zone_after, after) = boxes
+    (area, before), (area_after, after) = boxes
 
-    assert zone_after[2:] == pytest.approx(zone[2:], abs=0.5)
-    assert after[0] - zone_after[0] == pytest.approx(before[0] - zone[0] - 20, abs=0.5)
-    assert after[1] - zone_after[1] == pytest.approx(before[1] - zone[1] + 15, abs=0.5)
+    assert area_after[2:] == pytest.approx(area[2:], abs=0.5)
+    assert after[0] - area_after[0] == pytest.approx(before[0] - area[0] - 20, abs=0.5)
+    assert after[1] - area_after[1] == pytest.approx(before[1] - area[1] + 15, abs=0.5)
 
 
 def test_style_survives_and_can_be_undone(store: FigureStore) -> None:
     original = store.export("f", "figure.svg").read_bytes()
     first = store.preview("f")
 
-    store.set_style("f", _style(series={BLUE: {"couleur": RED}}))
+    store.set_style("f", _style(series={BLUE: {"color": RED}}))
     exported = store.export("f", "figure.svg").read_bytes()
     store.run("f")
 
@@ -139,15 +139,15 @@ def test_style_survives_and_can_be_undone(store: FigureStore) -> None:
 
 
 def test_data_is_computed_once(store: FigureStore, project: Project) -> None:
-    store.set_style("f", _style(axes={"grille": "y"}))
-    (project.root / "mesures.csv").unlink()
+    store.set_style("f", _style(axes={"grid": "y"}))
+    (project.root / "measures.csv").unlink()
 
-    assert store.set_style("f", _style(axes={"grille": "x"})).ok
+    assert store.set_style("f", _style(axes={"grid": "x"})).ok
 
 
 def test_two_figures_can_be_styled_at_the_same_time(store: FigureStore) -> None:
     store.write_script("g", SCRIPT.format(extra=""))
-    style = _style(axes={"grille": "y"})
+    style = _style(axes={"grid": "y"})
 
     with ThreadPoolExecutor(6) as pool:
         results = list(pool.map(lambda name: store.set_style(name, style), ["f", "g"] * 3))
@@ -157,21 +157,21 @@ def test_two_figures_can_be_styled_at_the_same_time(store: FigureStore) -> None:
 
 
 def test_a_style_that_cannot_be_drawn_is_not_kept(store: FigureStore) -> None:
-    store.set_style("f", _style(axes={"grille": "y"}))
+    store.set_style("f", _style(axes={"grid": "y"}))
 
-    result = store.set_style("f", _style(textes={"p1.nom_x": {"texte": "$x^$"}}))
+    result = store.set_style("f", _style(texts={"p1.x_label": {"text": "$x^$"}}))
 
     assert not result.ok
     assert result.output
-    assert store.get("f").style == _style(axes={"grille": "y"})
+    assert store.get("f").style == _style(axes={"grid": "y"})
 
 
 def test_missing_targets_are_ignored(store: FigureStore) -> None:
     style = _style(
-        series={"#123456": {"couleur": RED}},
-        elements={"p9.courbe4": {"epaisseur": 2}},
-        textes={"p9.titre": {"gras": True}},
-        legendes={"legende9": {"visible": False}},
+        series={"#123456": {"color": RED}},
+        elements={"p9.curve4": {"width": 2}},
+        texts={"p9.title": {"bold": True}},
+        legends={"legend9": {"visible": False}},
     )
 
     assert store.set_style("f", style).ok
@@ -180,11 +180,11 @@ def test_missing_targets_are_ignored(store: FigureStore) -> None:
 @pytest.mark.parametrize(
     "parts",
     [
-        {"series": {"rouge": {}}},
-        {"series": {BLUE: {"couleur": "url(x)"}}},
+        {"series": {"red": {}}},
+        {"series": {BLUE: {"color": "url(x)"}}},
         {"elements": {"../x": {}}},
-        {"figure": {"hauteur": 900}},
-        {"inconnu": 1},
+        {"figure": {"height": 900}},
+        {"unknown": 1},
     ],
 )
 def test_invalid_styles_are_refused(parts: dict[str, Any]) -> None:
@@ -194,24 +194,24 @@ def test_invalid_styles_are_refused(parts: dict[str, Any]) -> None:
 
 def test_typed_texts_stay_hidden_from_the_agent() -> None:
     style = _style(
-        textes={"p1.texte1": {"texte": "dupont", "gras": True}}, series={BLUE: {"couleur": RED}}
+        texts={"p1.text1": {"text": "dupont", "bold": True}}, series={BLUE: {"color": RED}}
     )
 
-    protected = style.for_agent("protege")
+    protected = style.for_agent("protected")
 
     assert "dupont" not in json.dumps(protected)
-    assert protected["series"] == {BLUE: {"couleur": RED}}
-    assert "dupont" in json.dumps(style.for_agent("ouvert"))
+    assert protected["series"] == {BLUE: {"color": RED}}
+    assert "dupont" in json.dumps(style.for_agent("open"))
 
 
 def test_explanation_knows_that_colors_changed(store: FigureStore) -> None:
-    fields = ("en_bref", "lecture", "donnees", "transformations", "constats")
-    store.explain("f", Explanation(**dict.fromkeys(fields, "Texte.")))
+    fields = ("summary", "reading", "data", "transformations", "findings")
+    store.explain("f", Explanation(**dict.fromkeys(fields, "Text.")))
 
-    store.set_style("f", _style(axes={"grille": "y"}))
+    store.set_style("f", _style(axes={"grid": "y"}))
     assert not store.get("f").explanation_restyled
 
-    store.set_style("f", _style(series={BLUE: {"couleur": RED}}))
+    store.set_style("f", _style(series={BLUE: {"color": RED}}))
     assert store.get("f").explanation_restyled
 
 
@@ -222,23 +222,21 @@ def test_every_setting_applies_to_every_gallery_figure(project: Project, name: s
     store = FigureStore(project)
     store.write_script(
         "f",
-        "import figpapier as _fp, t4fig as _t4\n"
-        "_fp.sauver = lambda fig, *a, **k: _t4.exporter(fig)\n"
-        + source.replace("from __future__ import annotations\n", ""),
+        source,
     )
-    trace = {"couleur": RED, "epaisseur": 2, "trait": ":", "marqueur": "s", "taille": 4}
-    trace |= {"opacite": 0.7, "remplissage": 0.3}
+    trace = {"color": RED, "width": 2, "line": ":", "marker": "s", "size": 4}
+    trace |= {"opacity": 0.7, "fill": 0.3}
     everything = _style(
-        figure={"texte": 0.9, "traits": 1.5, "police": "serif", "hauteur": 4},
-        axes={"grille": "xy", "cadre": "ferme", "graduations": "dedans", "couleur": "#444444"},
-        legendes={"legende1": {"cadre": True, "colonnes": 2, "position": [0.5, 0.5]}},
+        figure={"text": 0.9, "lines": 1.5, "font": "serif", "height": 4},
+        axes={"grid": "xy", "frame": "closed", "ticks": "in", "color": "#444444"},
+        legends={"legend1": {"frame": True, "columns": 2, "position": [0.5, 0.5]}},
         series=dict.fromkeys(("#1a1a1a", BLUE, "#f08a3e", "#4daf4a", "#6b6b6b"), trace),
-        elements={f"p{i}.{g}1": trace for i in range(1, 9) for g in ("courbe", "points", "barres")}
-        | {f"p{i}.carte1": {"palette": "cividis"} for i in range(1, 9)},
-        textes={
-            f"p{i}.{t}": {"gras": True, "decalage": [3, 3]}
+        elements={f"p{i}.{g}1": trace for i in range(1, 9) for g in ("curve", "points", "bars")}
+        | {f"p{i}.map1": {"colormap": "cividis"} for i in range(1, 9)},
+        texts={
+            f"p{i}.{t}": {"bold": True, "offset": [3, 3]}
             for i in range(1, 9)
-            for t in ("titre", "nom_x", "nom_y", "texte1", "texte2")
+            for t in ("title", "x_label", "y_label", "text1", "text2")
         },
     )
     (store._dir("f") / "style.json").write_text(json.dumps(everything.as_json()), encoding="utf-8")

@@ -1,22 +1,38 @@
-"""Corps des requêtes HTTP."""
+"""Bodies of the HTTP requests."""
 
 from __future__ import annotations
 
-from typing import Literal
+from pathlib import Path
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from t4science.chat import Choice
+from t4science.i18n import Language
+from t4science.project import Mode
+from t4science.settings import Kind, VariableName, Voice
 
 
 class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class OpenProject(_Body):
-    path: str = Field(min_length=1, max_length=4096)
+class CreateProject(_Body):
+    """The first folder receives the figures, the others are only read."""
+
+    folders: list[Path] = Field(min_length=1, max_length=21)
+    name: str = Field(default="", max_length=120)
 
 
-class SetMode(_Body):
-    mode: Literal["protege", "ouvert"]
+class ChangeProject(_Body):
+    """A missing field is left as it is."""
+
+    name: str | None = Field(default=None, max_length=120)
+    folders: list[Path] | None = Field(default=None, max_length=20)
+    mode: Mode | None = None
+    template: str | None = None
+    width: str | None = None
+    instructions: str | None = Field(default=None, max_length=4000)
 
 
 class SetFormat(_Body):
@@ -31,5 +47,64 @@ class SaveScript(_Body):
 
 class SendMessage(_Body):
     text: str = Field(min_length=1, max_length=50_000)
+    provider: str
+    model: str = Field(default="", max_length=200)
+    effort: str = Field(default="", max_length=40)
     figure: str = ""
     attach_image: bool = False
+
+    def choice(self) -> Choice:
+        return Choice(self.provider, self.model, self.effort)
+
+
+class RenameConversation(_Body):
+    title: str = Field(max_length=200)
+
+
+class SetPreferences(_Body):
+    """A missing field is left as it is."""
+
+    language: Language | None = None
+    answer_language: str | None = None
+    theme: Literal["system", "light", "dark"] | None = None
+    send_key: Literal["enter", "ctrl-enter"] | None = None
+    instructions: str | None = Field(default=None, max_length=4000)
+    voice: Voice | None = None
+
+
+class SetChoice(_Body):
+    provider: str
+    model: str = Field(default="", max_length=200)
+    effort: str = Field(default="", max_length=40)
+
+
+class ProviderDraft(_Body):
+    """Provider typed by the user.
+
+    A secret left to None keeps its saved value, since the interface never receives it.
+    """
+
+    name: str = Field(min_length=1, max_length=80)
+    kind: Kind
+    model: str = Field(default="", max_length=200)
+    effort: str = Field(default="", max_length=40)
+    enabled: bool = True
+    command: str = Field(default="", max_length=1000)
+    base_url: str = Field(default="", max_length=500)
+    images: bool = True
+    writable: list[str] = Field(default_factory=list, max_length=20)
+    api_key: str | None = Field(default=None, max_length=5000)
+    env: dict[VariableName, str | None] = Field(default_factory=dict, max_length=50)
+
+    def provider_fields(self) -> dict[str, Any]:
+        return self.model_dump(exclude={"api_key", "env"})
+
+
+class CheckProvider(ProviderDraft):
+    """Draft to test. `id` designates the saved provider whose secrets complete it."""
+
+    id: str = ""
+
+
+class DownloadModel(_Body):
+    model: str

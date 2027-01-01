@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            desktop/package-lock.json
+      - name: Check that the tag is the version of the application
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          test "$(uv version --short)" = "$version"
+          test "$(node -p 'require("./desktop/package.json").version')" = "$version"
+      - name: Build the interface
+        run: npm ci && npm run build
+        working-directory: web
+      - name: Build the packages
+        run: npm ci && npm run python && npm run dist
+        working-directory: desktop
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp desktop/build/wheel/*.whl desktop/dist/
+          cd desktop/dist
+          # latest-linux.yml tells the installed applications that this version exists
+          sha256sum *.AppImage *.deb *.whl > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "T4 Science ${GITHUB_REF_NAME#v}" *.AppImage *.deb *.whl SHA256SUMS \
+            latest-linux.yml

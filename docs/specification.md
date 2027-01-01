@@ -1,0 +1,181 @@
+# T4 Science: specification
+
+[Français](specification.fr.md)
+
+Version 0.4, 1 January 2027. “T4 Science” is a working name, taken from the project folder.
+
+## 1. Purpose
+
+A local application where a researcher gathers data folders in a project, asks for an analysis or a figure in French or English, edits the figure with the mouse, then exports it at the exact format of the target conference. The code behind each figure stays readable and runs without the application.
+
+It first serves its author, on Linux. An online version for other researchers will come later if they are interested.
+
+The quality of the figures comes before the number of features. Existing tools, Open-Science included, did not convince on this point.
+
+## 2. Out of scope
+
+- Training or fine-tuning neural networks, GPU computing, clusters.
+- User accounts, hosting, collaborative editing.
+- Literature search and article writing by the AI.
+
+## 3. Interface
+
+The screen has three areas:
+
+- on the left, all the projects with their conversations;
+- in the centre, the conversation with the agent;
+- on the right, the figures and the data of the project.
+
+The application opens on the list of projects, without choosing one. The left and right areas can be hidden, and the right one can be resized or take the full width.
+
+The code of a figure opens in one click beside the figure. There are no notebook cells.
+
+The theme is light, dark, or that of the system. A figure always keeps its white paper background.
+
+## 4. Features
+
+### 4.1 Projects and data
+
+- A project has one or several folders. The first one receives the `t4-figures` folder; the others are only read, and a file in them is written `@folder/file.csv`.
+- A project keeps several conversations, and agents can work in several of them at the same time.
+- Formats read: CSV, TSV, Parquet, JSON, JSONL, YAML, Excel, logs and text, alone or compressed (gzip, zstd, zip, tar).
+- For an unstructured log, the agent proposes an extraction rule, the application shows it on a sample, and the user approves it.
+- When a file is opened, the application shows the columns, the types, the missing values and the range of each variable.
+- Large files are read in chunks. The display never loads a whole file into memory.
+- The original data are never modified. Any transformation writes a new file.
+
+### 4.2 Figures
+
+A figure is a folder that holds the script, the list of the data read and the exports (PDF, SVG, PNG). Two engines are planned:
+
+- matplotlib for numerical results, with `paperfig.py` as the base library;
+- LaTeX (TikZ and PGFPlots) for diagrams, with `papier.sty`, `diagramme.sty` and `ecran.sty`.
+
+Eight plotting scripts form the initial gallery. Sixteen TikZ examples will join them with the LaTeX step. The user picks a model in the gallery and connects their data, and the agent adapts the script.
+
+Mouse editing, for matplotlib figures: a click on a curve, an axis, a text or the legend opens its settings. Texts and legend are moved by dragging. The elements that share an original colour form a series and change together, or one by one on request. The settings are written to `style.json` and applied after the script, so a new run does not erase them. The script runs once and the figure stays in memory in the sandbox; a change is redrawn in 0.3 to 0.4 s without reading the data again.
+
+For a TikZ figure, a click in the PDF opens the matching line of the source. How precise this link is inside a diagram remains to be measured.
+
+Under each figure, an explanation describes the axes, the data, the transformations and what the figure shows, with formulas in LaTeX. The agent writes it. The numbers it quotes are computed and recorded by the script, then inserted by the application. It belongs to one version of the script and is marked as out of date when the code changes.
+
+### 4.3 Publication templates
+
+| Target | One column | Full width | Source |
+|---|---|---|---|
+| SIGMETRICS (`acmsmall`) | none | 5.48 in | 2027 call, class measured |
+| ACM two columns (`sigconf`) | 3.34 in | 7.01 in | class measured |
+| OSDI | 3.33 in | 7.00 in | 2027 call |
+| Nature | 89 mm | 183 mm | journal guide |
+| ASPLOS, SOSP | to be read | to be read | call of the target year |
+
+Nature also asks for a height of 170 mm at most and a text of 5 to 7 pt. Each template records the address of its source and the date it was read, because the instructions change from year to year.
+
+### 4.4 Checks before export
+
+The application measures the file it produced and reports:
+
+- a width or height outside the template;
+- a text too small or too large at the final size;
+- two overlapping texts, or a text covered by a point;
+- a font that is not embedded;
+- colours that colour-blind readers confuse, or that merge in greyscale.
+
+The figures that served as models show why these checks are needed:
+
+- `courbe-nature-effets.pdf` is 196.5 mm wide, beyond the 183 mm of Nature;
+- `courbe-nature-correlations.pdf` is 198.4 mm high, beyond the 170 mm;
+- the original `figpapier.py` library sets the text at 7.5 pt by default, even for the Nature template, limited to 7 pt;
+- the “LSTM” label of `courbe-nature-composition` is partly covered by a point, and “GPU 1” touches the grey bar of `papier-chronogramme`.
+
+The excess width probably comes from `savefig.bbox = "tight"`, which computes the size again at export. The template must fix the final size.
+
+### 4.5 LaTeX documents
+
+- An editor with the PDF beside it, automatic compilation, and errors reported on the right line.
+- Starting models: `acmart`, `IEEEtran`, and the user's own styles.
+- Insertion of a project figure at the right width. The PDF is updated when the figure changes.
+
+### 4.6 Function search
+
+This module takes over the method of the `perf_power_*` notebooks. The user chooses x and y, for instance power and performance, with an optional group (server, cluster).
+
+- Initial catalogue: linear, power, logarithm, Michaelis-Menten, saturating exponential, logistic, Hill, double Hill, polynomials of degree 2, 3 and 5. Users can add their own formula.
+- Least-squares fit with several starting points and bounds.
+- Comparison by adjusted R², nRMSE, AIC, BIC and leave-one-out cross-validation.
+- Results: ranked table, fitted curve with confidence interval, residuals, equation and table in LaTeX.
+
+These computations are fixed, tested code. The agent chooses what to run and comments on the results, but it does not rewrite the formulas at each request.
+
+Symbolic regression, which looks for a formula without a catalogue, may be added later.
+
+### 4.7 Agents
+
+- Users add as many providers as they want in the settings, test them and choose the default one. They choose the provider, the model and the effort for each message. A provider taken up during a conversation receives the text of the earlier messages.
+- There are four kinds of provider: the Claude Code command, the Codex command, any command that speaks the Agent Client Protocol, and any server in the OpenAI `/chat/completions` format, remote or local.
+- The list of models and effort levels is asked from the provider itself. An identifier can also be typed.
+- The answer is in the language the user asks for, otherwise in the one of the settings, otherwise in that of the message.
+- Users can write instructions for all their projects and others for one project.
+- Presets fill in the fields for common providers. A custom command or address is added in the same way.
+- Keys are written to a separate file, readable by the user's account only, and the interface never receives them.
+- Codex and ACP agents run in a sandbox that hides the home folder, except the folders listed in their settings.
+- The agent has no direct access to any file. It uses tools provided by the application (MCP protocol), which are the same for all agents.
+- The scripts run in a sandbox, without network and without access to the home folder. They read the project and write only to the output folder of the figure.
+- Each project starts “Protected”. The agent then receives the names of files and fields, the types, statistics, the check report and the numbers that the scripts record with `t4.result`, rounded to four digits. It receives no text value, no error message and no image. The user can show it a figure, case by case.
+- In “Open” mode, the agent also reads extracts, error messages and images.
+
+These choices protect the content of the files. They do not protect information placed in a file or field name, nor what the user writes in the conversation.
+
+### 4.8 Dictation
+
+The microphone of the message box turns speech into text, which the user corrects before sending. A Whisper model does it on the machine; it is downloaded once, when the user asks for it, and its checksum is verified. An API provider can be used instead, in which case the recording is sent to it.
+
+## 5. Technical choices
+
+| Part | Choice | Reason |
+|---|---|---|
+| Form | local web application, and an Electron window with Python included | one interface for the browser and the desktop |
+| Server | Python, FastAPI | same language as the figure scripts and the notebooks |
+| Interface | React, TypeScript | good tooling for SVG editing and a code editor |
+| Dictation | whisper.cpp | runs on the processor, without a service |
+| Data | DuckDB and pandas | read compressed CSV and Parquet directly |
+| Computation | one isolated process per run | each figure is computed again identically; a persistent kernel will be added if large files require it |
+| LaTeX | `latexmk` and LuaLaTeX | part of TeX Live |
+| Storage | ordinary files, conversation included | the project is readable and can be versioned with Git |
+
+Forking T3 Code is ruled out. Its code mostly manages repositories, branches and programming agents, and it changes every day. Only the idea of connecting several agents is kept.
+
+A settings form is ruled out too, because it limits figures to the cases it foresees. Here, the agent writes a script that the user can take over.
+
+The server only listens on the machine and requires a token, since another program or a web page could otherwise send it scripts to run.
+
+## 6. Steps
+
+**Step 1, from data to figure (done).** Open a folder, see the data, ask Claude Code for a figure, display it, read and edit its code, export it at the template width. Part of step 2 is already there: templates, checks of the size, the text size and the overlaps, return to the previous version.
+
+**Step 2, editing (in progress).** Mouse editing is done. The visible gallery, the checks of colours and embedded fonts, and the ASPLOS and SOSP templates remain. The step succeeds if all the defects listed in 4.4 are detected.
+
+**Languages, providers and desktop (done).** The interface is in English or French. Providers are set up in the application. The AppImage and deb packages contain Python and its libraries; agents are installed separately. The application reports a new version, and the user decides to install it or to skip it. Claude Code and Codex have produced real figures. ACP agents and APIs have only been tried against simulations.
+
+**Projects and conversations (done).** List of projects, projects with several folders, simultaneous conversations, choice of the model and effort, dictation, themes.
+
+**Step 3, LaTeX.** TikZ diagrams, documents, insertion of figures. The step succeeds if a two-page `acmart` article with three project figures compiles from the application.
+
+**Step 4, function search.** The step succeeds if the module finds the same scores as the `perf_power_approximation_generic` notebook.
+
+An online version comes after step 4.
+
+## 7. Before a wider release
+
+- Choose a name that is further from the T3 Code brand.
+- Add no screenshot of an article to the gallery, because the rights belong to publishers or authors.
+- Read the terms of the providers on the use of a personal subscription by a third-party application.
+
+## 8. Sources
+
+Pages read on 1 January 2027.
+
+- SIGMETRICS 2027: https://sigmetrics.org/sigmetrics2027/pages/cfp.html
+- OSDI '27: https://www.usenix.org/conference/osdi27/call-for-papers
+- Nature: https://research-figure-guide.nature.com/figures/preparing-figures-our-specifications
+- ACP: https://agentclientprotocol.com/get-started/agents.md

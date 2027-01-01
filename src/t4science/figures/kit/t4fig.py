@@ -1,18 +1,17 @@
-"""t4fig : liaison entre un script de figure, le gabarit choisi et l'export.
+"""t4fig: link between a figure script, the chosen publication template and the exports.
 
-Le script reste relançable sans l'application : il lui suffit du dossier `kit/`
-(t4fig.py, t4style.py, figpapier.py, gabarits.json) et des fichiers figure.json et style.json
-placés à côté de lui.
+The script can be run again without the application. It only needs the `kit/` folder (t4fig.py,
+t4style.py, paperfig.py, templates.json) and the figure.json and style.json files next to it.
 
     import t4fig as t4
-    import figpapier as fp
+    import paperfig as fp
 
     t4.style()
-    fig, ax = t4.figure(1, 1, hauteur=2.4)
-    donnees = pandas.read_csv(t4.chemin("mesures.csv.gz"))
+    fig, ax = t4.figure(1, 1, height=2.4)
+    data = pandas.read_csv(t4.path("measurements.csv.gz"))
     ...
-    t4.resultat("mediane", donnees.latence.median(), "ms")
-    t4.exporter(fig)
+    t4.result("median", data.latency.median(), "ms")
+    t4.export(fig)
 """
 
 from __future__ import annotations
@@ -27,8 +26,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-import figpapier as fp
 import matplotlib
+import paperfig as fp
 
 matplotlib.use("Agg")
 
@@ -39,331 +38,357 @@ from matplotlib.collections import PathCollection
 from matplotlib.transforms import Bbox
 
 KIT = Path(__file__).resolve().parent
-RACINE = KIT.parent.parent  # dossier de données ouvert dans l'application
-DOSSIER = Path(sys.argv[0]).resolve().parent  # dossier de la figure
-GABARITS = json.loads((KIT / "gabarits.json").read_text(encoding="utf-8"))
-MARGE = 0.02  # marge autour du dessin, en pouces
-TOLERANCE_RECOUVREMENT = 0.12  # part du plus petit texte couverte à partir de laquelle on signale
+ROOT = KIT.parent.parent  # data folder opened in the application
+FOLDER = Path(sys.argv[0]).resolve().parent  # folder of the figure
+TEMPLATES = json.loads((KIT / "templates.json").read_text(encoding="utf-8"))
+MARGIN = 0.02  # margin around the drawing, in inches
+OVERLAP_TOLERANCE = 0.12  # share of the smaller text covered before a defect is reported
 
-RESULTATS_MAX = 40
+MAX_RESULTS = 40
 
-_lues: set[str] = set()
-_resultats: dict[tuple[str, str], dict] = {}
-_captees: list | None = None  # figures retenues par l'atelier au lieu d'être écrites
-
-
-def _reglages() -> dict:
-    fichier = DOSSIER / "figure.json"
-    lus = json.loads(fichier.read_text(encoding="utf-8")) if fichier.exists() else {}
-    return {"gabarit": "sigmetrics", "largeur": "pleine", "virgule": False} | lus
+_read_files: set[str] = set()
+_results: dict[tuple[str, str], dict] = {}
+_captured: list | None = None  # figures kept by the worker instead of being written
 
 
-def _gabarit() -> dict:
-    return GABARITS[_reglages()["gabarit"]]
+def _settings() -> dict:
+    file = FOLDER / "figure.json"
+    read = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    return {"template": "sigmetrics", "width": "full", "decimal_comma": False} | read
 
 
-def largeur() -> float:
-    """Largeur finale imposée par le gabarit, en pouces."""
-    largeurs = _gabarit()["largeurs_po"]
-    return largeurs.get(_reglages()["largeur"], largeurs["pleine"])
+def _template() -> dict:
+    return TEMPLATES[_settings()["template"]]
 
 
-# --- données ----------------------------------------------------------------
+def width() -> float:
+    """Final width set by the template, in inches."""
+    widths = _template()["widths_in"]
+    return widths.get(_settings()["width"], widths["full"])
 
 
-def chemin(nom: str) -> Path:
-    """Chemin absolu d'un fichier du projet ; « archive.zip::membre » extrait le membre."""
-    archive, _, membre = nom.partition("::")
-    fichier = RACINE / archive
-    if not fichier.exists():
-        raise FileNotFoundError(nom)
-    _lues.add(nom)
-    return _extraire(fichier, membre) if membre else fichier
+def __getattr__(name: str):
+    """Former French function names, kept for the scripts written before version 0.2."""
+    if name.startswith("_"):
+        raise AttributeError(name)
+    import figpapier
+
+    if name not in figpapier.T4_FUNCTIONS:
+        raise AttributeError(f"t4fig has no function {name}")
+    return globals()[name]
 
 
-def chemins(motif: str) -> list[Path]:
-    """Chemins triés des fichiers du projet qui suivent un motif, ex. « profils/*.yaml »."""
-    trouves = sorted(
-        p for p in RACINE.glob(motif) if p.is_file() and not p.is_relative_to(KIT.parent)
-    )
-    if not trouves:
-        raise FileNotFoundError(motif)
-    _lues.update(str(p.relative_to(RACINE)) for p in trouves)
-    return trouves
+# --- data ---------------------------------------------------------------------
 
 
-def _extraire(archive: Path, membre: str) -> Path:
-    cible = Path(tempfile.mkdtemp()) / Path(membre).name
+def _locate(name: str) -> tuple[str, Path, str]:
+    """Prefix, folder and rest of a name: "@alias/file" is in a folder added to the project."""
+    if not name.startswith("@"):
+        return "", ROOT, name
+    alias, _, rest = name[1:].partition("/")
+    folders = json.loads((KIT.parent / "folders.json").read_text(encoding="utf-8"))
+    if alias not in folders:
+        raise FileNotFoundError(name)
+    return f"@{alias}/", Path(folders[alias]), rest
+
+
+def path(name: str) -> Path:
+    """Absolute path of a project file, such as "runs.csv" or "@other-folder/runs.csv".
+    "archive.zip::member" extracts the member."""
+    archive, _, member = name.partition("::")
+    _, folder, rest = _locate(archive)
+    file = folder / rest
+    if not file.exists():
+        raise FileNotFoundError(name)
+    _read_files.add(name)
+    return _extract(file, member) if member else file
+
+
+def paths(pattern: str) -> list[Path]:
+    """Sorted paths of the project files that match a pattern, such as "profiles/*.yaml" or
+    "@other-folder/*.csv"."""
+    prefix, folder, rest = _locate(pattern)
+    found = sorted(p for p in folder.glob(rest) if p.is_file() and not p.is_relative_to(KIT.parent))
+    if not found:
+        raise FileNotFoundError(pattern)
+    _read_files.update(f"{prefix}{p.relative_to(folder)}" for p in found)
+    return found
+
+
+def _extract(archive: Path, member: str) -> Path:
+    target = Path(tempfile.mkdtemp()) / Path(member).name
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as z:
-            cible.write_bytes(z.read(membre))
+            target.write_bytes(z.read(member))
     else:
         with tarfile.open(archive) as t:
-            flux = t.extractfile(membre)
-            if flux is None:
-                raise FileNotFoundError(membre)
-            cible.write_bytes(flux.read())
-    return cible
+            stream = t.extractfile(member)
+            if stream is None:
+                raise FileNotFoundError(member)
+            target.write_bytes(stream.read())
+    return target
 
 
-# --- résultats --------------------------------------------------------------
+# --- results ------------------------------------------------------------------
 
 
-def resultat(cle: str, valeur: float, unite: str = "", groupe: str = "") -> None:
-    """Enregistre un nombre calculé, cité dans l'explication de la figure. `cle` : minuscules sans
-    accent, chiffres et tirets bas (« latence_mediane »). `groupe` : catégorie concernée, qui peut
-    venir des données."""
-    if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", cle) or cle == "groupe":
-        raise ValueError(f"clé de résultat invalide : {cle}")
-    nombre = float(valeur)
-    if not math.isfinite(nombre):
-        raise ValueError(f"le résultat {cle} n'est pas un nombre fini")
-    identite = (cle, str(groupe)[:120])
-    if identite not in _resultats and len(_resultats) >= RESULTATS_MAX:
-        raise ValueError(f"plus de {RESULTATS_MAX} résultats")
-    _resultats[identite] = {
-        "cle": cle,
-        "valeur": nombre,
-        "unite": str(unite)[:30],
-        "groupe": identite[1],
+def result(key: str, value: float, unit: str = "", group: str = "") -> None:
+    """Record a computed number, quoted in the explanation of the figure. `key`: lowercase letters
+    without accents, digits and underscores ("median_latency"). `group`: the category concerned,
+    which may come from the data."""
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", key) or key == "group":
+        raise ValueError(f"invalid result key: {key}")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"result {key} is not a finite number")
+    identity = (key, str(group)[:120])
+    if identity not in _results and len(_results) >= MAX_RESULTS:
+        raise ValueError(f"more than {MAX_RESULTS} results")
+    _results[identity] = {
+        "key": key,
+        "value": number,
+        "unit": str(unit)[:30],
+        "group": identity[1],
     }
 
 
-# --- mise en page -----------------------------------------------------------
+# --- layout -------------------------------------------------------------------
 
 
 def style(**kw) -> None:
-    """Applique le style du gabarit choisi (police, tailles, traits)."""
-    g = _gabarit()
-    options = {"taille": g["taille"], "gabarit": g["style"], "virgule": _reglages()["virgule"]}
+    """Apply the style of the chosen template (font, sizes, lines)."""
+    g = _template()
+    options = {
+        "size": g["size"],
+        "template": g["style"],
+        "decimal_comma": _settings()["decimal_comma"],
+    }
     fp.style(**(options | kw))
-    plt.rcParams["savefig.bbox"] = None  # la taille finale est fixée par exporter()
-    plt.rcParams["svg.hashsalt"] = "t4"  # SVG identique d'une exécution à l'autre
+    plt.rcParams["savefig.bbox"] = None  # the final size is set by export()
+    plt.rcParams["svg.hashsalt"] = "t4"  # same SVG from one run to the next
 
 
-def figure(nl: int = 1, nc: int = 1, hauteur: float | None = None, **kw):
-    """Grille de panneaux à la largeur du gabarit. `hauteur` en pouces."""
-    return fp.figure(nl, nc, largeur=largeur(), hauteur=hauteur, **kw)
+def figure(rows: int = 1, cols: int = 1, height: float | None = None, **kw):
+    """Grid of panels at the width of the template. `height` in inches."""
+    return fp.figure(rows, cols, width=width(), height=height, **kw)
 
 
-def _boite(fig) -> Bbox:
-    """Étendue du dessin en pouces, légendes déplacées à la main comprises."""
-    rendu = fig.canvas.get_renderer()
-    libres = [leg.get_window_extent(rendu) for leg in t4style.deplacees(fig)]
-    en_pouces = fig.dpi_scale_trans.inverted()
-    return Bbox.union([fig.get_tightbbox(rendu), *(b.transformed(en_pouces) for b in libres)])
+def _box(fig) -> Bbox:
+    """Extent of the drawing in inches, including legends moved by hand."""
+    renderer = fig.canvas.get_renderer()
+    free = [leg.get_window_extent(renderer) for leg in t4style.moved_legends(fig)]
+    in_inches = fig.dpi_scale_trans.inverted()
+    return Bbox.union([fig.get_tightbbox(renderer), *(b.transformed(in_inches) for b in free)])
 
 
-def _cadrer(fig) -> Bbox:
-    """Ajuste la largeur jusqu'à ce que le dessin, légendes comprises, ait la largeur voulue."""
-    cible = largeur()
-    mise_en_page = fig.get_layout_engine()
+def _fit(fig) -> Bbox:
+    """Adjust the width until the drawing, legends included, has the wanted width."""
+    target = width()
+    layout = fig.get_layout_engine()
     for _ in range(8):
-        t4style.decaler_textes(fig, actif=False)
-        if mise_en_page is not None:
-            mise_en_page.execute(fig)
-        t4style.decaler_textes(fig, actif=True)
-        boite = _boite(fig)
-        ecart = cible - (boite.width + 2 * MARGE)
-        if abs(ecart) < 0.004:
+        t4style.shift_texts(fig, active=False)
+        if layout is not None:
+            layout.execute(fig)
+        t4style.shift_texts(fig, active=True)
+        box = _box(fig)
+        shift = target - (box.width + 2 * MARGIN)
+        if abs(shift) < 0.004:
             break
-        fig.set_figwidth(max(fig.get_figwidth() + ecart, 0.5))
-    fig.set_layout_engine(
-        "none"
-    )  # la mise en page est faite, les exports la reprennent telle quelle
-    fig.canvas.draw()  # place les textes de légende, dont le contrôle lit la position
-    centre = (boite.x0 + boite.x1) / 2
-    return Bbox([[centre - cible / 2, boite.y0 - MARGE], [centre + cible / 2, boite.y1 + MARGE]])
+        fig.set_figwidth(max(fig.get_figwidth() + shift, 0.5))
+    fig.set_layout_engine("none")  # the layout is done, the exports reuse it as it is
+    fig.canvas.draw()  # places the legend texts, whose position the check reads
+    center = (box.x0 + box.x1) / 2
+    return Bbox([[center - target / 2, box.y0 - MARGIN], [center + target / 2, box.y1 + MARGIN]])
 
 
-def exporter(fig) -> None:
-    """Écrit out/figure.{pdf,svg,png}, le rapport de contrôle, les données lues et les résultats."""
-    if _captees is not None:
-        _captees.append(fig)
+def export(fig) -> None:
+    """Write out/figure.{pdf,svg,png}, the report, the list of files read and the results."""
+    if _captured is not None:
+        _captured.append(fig)
         return
-    preparer(fig)  # même point de départ que dans l'atelier, pour un dessin identique
-    fichier = DOSSIER / "style.json"
-    ecrire(fig, json.loads(fichier.read_text(encoding="utf-8")) if fichier.exists() else {})
+    prepare(fig)  # same starting point as in the worker, for an identical drawing
+    file = FOLDER / "style.json"
+    write(fig, json.loads(file.read_text(encoding="utf-8")) if file.exists() else {})
 
 
-def capturer(executer):
-    """Exécute un script et rend sa figure sans l'écrire."""
-    global _captees
-    _captees = []
-    executer()
-    if not _captees:
-        raise RuntimeError("Le script s'est terminé sans appeler t4.exporter(fig).")
-    return _captees[-1]
+def capture(run):
+    """Run a script and return its figure without writing it."""
+    global _captured
+    _captured = []
+    run()
+    if not _captured:
+        raise RuntimeError("The script ended without calling t4.export(fig).")
+    return _captured[-1]
 
 
-def preparer(fig) -> None:
-    """Met la figure à la bonne largeur et charge les polices, pour des copies rapides."""
-    mise_en_page = fig.get_layout_engine()
-    _cadrer(fig)
-    fig.set_layout_engine(mise_en_page)
+def prepare(fig) -> None:
+    """Give the figure its width and load the fonts, so that copies are fast."""
+    layout = fig.get_layout_engine()
+    _fit(fig)
+    fig.set_layout_engine(layout)
 
 
-def ecrire(fig, retouches: dict, *, complet: bool = True) -> None:
-    """Applique les retouches puis écrit l'aperçu de l'interface et, si `complet`, les exports."""
-    sortie = DOSSIER / "out"
-    sortie.mkdir(exist_ok=True)
-    elements = t4style.appliquer(fig, retouches)
-    cadre = _cadrer(fig)
-    rapport = _controler(fig, cadre)
-    description = t4style.decrire(fig, elements, cadre)
-    (sortie / "elements.json").write_text(
+def write(fig, edits: dict, *, full: bool = True) -> None:
+    """Apply the style edits, then write the preview and, if `full`, the exports."""
+    out = FOLDER / "out"
+    out.mkdir(exist_ok=True)
+    elements = t4style.apply(fig, edits)
+    frame = _fit(fig)
+    report = _check(fig, frame)
+    description = t4style.describe(fig, elements, frame)
+    (out / "elements.json").write_text(
         json.dumps(description, ensure_ascii=False), encoding="utf-8"
     )
-    (sortie / "rapport.json").write_text(json.dumps(rapport, ensure_ascii=False), encoding="utf-8")
-    t4style.marquer(fig, elements)
-    with plt.rc_context({"svg.fonttype": "path"}):  # même dessin sur tous les écrans
+    (out / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
+    t4style.tag(fig, elements)
+    with plt.rc_context({"svg.fonttype": "path"}):  # same drawing on every screen
         fig.savefig(
-            sortie / "apercu.svg", bbox_inches=cadre, facecolor="white", metadata={"Date": None}
+            out / "preview.svg", bbox_inches=frame, facecolor="white", metadata={"Date": None}
         )
-    if not complet:
+    if not full:
         return
-    sans_date = {"pdf": {"CreationDate": None}, "svg": {"Date": None}, "png": {}}
-    for ext, meta in sans_date.items():
+    undated = {"pdf": {"CreationDate": None}, "svg": {"Date": None}, "png": {}}
+    for ext, meta in undated.items():
         fig.savefig(
-            sortie / f"figure.{ext}", bbox_inches=cadre, facecolor="white", dpi=300, metadata=meta
+            out / f"figure.{ext}", bbox_inches=frame, facecolor="white", dpi=300, metadata=meta
         )
-    (sortie / "donnees.json").write_text(
-        json.dumps(sorted(_lues), ensure_ascii=False), encoding="utf-8"
+    (out / "data.json").write_text(
+        json.dumps(sorted(_read_files), ensure_ascii=False), encoding="utf-8"
     )
-    (sortie / "resultats.json").write_text(
-        json.dumps(list(_resultats.values()), ensure_ascii=False), encoding="utf-8"
+    (out / "results.json").write_text(
+        json.dumps(list(_results.values()), ensure_ascii=False), encoding="utf-8"
     )
 
 
-# --- contrôle ---------------------------------------------------------------
+# --- checks -------------------------------------------------------------------
 
 
-def _sous_figures(fig):
+def _subfigures(fig):
     yield fig
-    for sous in fig.subfigs:
-        yield from _sous_figures(sous)
+    for sub in fig.subfigs:
+        yield from _subfigures(sub)
 
 
-def _textes_axe(ax):
-    yield from (("titre", t) for t in (ax.title, ax._left_title, ax._right_title))
+def _axes_texts(ax):
+    yield from (("title", t) for t in (ax.title, ax._left_title, ax._right_title))
     if ax.axison:
-        for nom, axe in (("x", ax.xaxis), ("y", ax.yaxis)):
-            if not axe.get_visible():
+        for name, axis in (("x", ax.xaxis), ("y", ax.yaxis)):
+            if not axis.get_visible():
                 continue
-            yield f"nom d'axe {nom}", axe.label
-            yield f"multiplicateur {nom}", axe.get_offset_text()
-            for grad in axe._update_ticks():
-                yield from ((f"graduation {nom}", t) for t in (grad.label1, grad.label2))
+            yield f"{name} label", axis.label
+            yield f"{name} multiplier", axis.get_offset_text()
+            for tick in axis._update_ticks():
+                yield from ((f"{name} tick", t) for t in (tick.label1, tick.label2))
     yield from (("annotation", t) for t in ax.texts)
-    for legende in [ax.get_legend(), *[a for a in ax.artists if hasattr(a, "get_texts")]]:
-        if legende is not None:
-            yield from (("légende", t) for t in legende.get_texts())
+    for legend in [ax.get_legend(), *[a for a in ax.artists if hasattr(a, "get_texts")]]:
+        if legend is not None:
+            yield from (("legend", t) for t in legend.get_texts())
 
 
-def _textes(fig):
-    """Textes réellement dessinés, sous la forme (rôle, numéro de panneau, objet)."""
+def _texts(fig):
+    """Texts that are really drawn, as (role, panel number, object)."""
     for i, ax in enumerate(fig.axes, 1):
         if ax.get_visible():
-            yield from ((role, i, t) for role, t in _textes_axe(ax))
-    for sous in _sous_figures(fig):
-        yield from (("texte de figure", 0, t) for t in sous.texts)
-        for legende in sous.legends:
-            yield from (("légende", 0, t) for t in legende.get_texts())
+            yield from ((role, i, t) for role, t in _axes_texts(ax))
+    for sub in _subfigures(fig):
+        yield from (("figure text", 0, t) for t in sub.texts)
+        for legend in sub.legends:
+            yield from (("legend", 0, t) for t in legend.get_texts())
 
 
 def _points(ax) -> np.ndarray:
-    """Positions à l'écran des marqueurs d'un panneau."""
-    blocs = [
+    """Screen positions of the markers of a panel."""
+    blocks = [
         c.get_offset_transform().transform(np.ma.filled(c.get_offsets(), np.nan))
         for c in ax.collections
         if isinstance(c, PathCollection) and c.get_visible() and len(c.get_offsets())
     ]
-    blocs += [
-        ligne.get_transform().transform(ligne.get_xydata())
-        for ligne in ax.lines
-        if ligne.get_visible()
-        and ligne.get_marker() not in ("None", "none", "", " ", None)
-        and len(ligne.get_xydata())
+    blocks += [
+        line.get_transform().transform(line.get_xydata())
+        for line in ax.lines
+        if line.get_visible()
+        and line.get_marker() not in ("None", "none", "", " ", None)
+        and len(line.get_xydata())
     ]
-    return np.vstack(blocs) if blocs else np.empty((0, 2))
+    return np.vstack(blocks) if blocks else np.empty((0, 2))
 
 
-def _controler(fig, cadre: Bbox) -> dict:
-    g = _gabarit()
-    rendu = fig.canvas.get_renderer()
-    textes = [
-        (role, panneau, t, t.get_window_extent(rendu))
-        for role, panneau, t in _textes(fig)
+def _check(fig, frame: Bbox) -> dict:
+    g = _template()
+    renderer = fig.canvas.get_renderer()
+    texts = [
+        (role, panel, t, t.get_window_extent(renderer))
+        for role, panel, t in _texts(fig)
         if t.get_visible() and t.get_text().strip()
     ]
-    defauts: list[dict] = []
-    if g["hauteur_max_po"] and cadre.height > g["hauteur_max_po"] + 0.005:
-        defauts.append({"code": "hauteur"})
-    if cadre.width > largeur() + 0.005:
-        defauts.append({"code": "largeur"})
-    mini, maxi = g["texte_pt"]
-    for role, panneau, t, _ in textes:
-        taille = t.get_fontsize()
-        if taille < mini - 0.01 or taille > maxi + 0.01:
-            code = "texte_petit" if taille < mini else "texte_grand"
-            defauts.append(
+    defects: list[dict] = []
+    if g["max_height_in"] and frame.height > g["max_height_in"] + 0.005:
+        defects.append({"code": "height"})
+    if frame.width > width() + 0.005:
+        defects.append({"code": "width"})
+    smallest, largest = g["text_pt"]
+    for role, panel, t, _ in texts:
+        size = t.get_fontsize()
+        if size < smallest - 0.01 or size > largest + 0.01:
+            code = "text_small" if size < smallest else "text_large"
+            defects.append(
                 {
                     "code": code,
-                    "panneau": panneau,
+                    "panel": panel,
                     "roles": [role],
-                    "detail": f"« {t.get_text()} », {taille:.1f} pt",
+                    "detail": f"“{t.get_text()}”, {size:.1f} pt",
                 }
             )
-    defauts += _chevauchements(textes)
-    defauts += _points_sur_texte(fig, textes)
+    defects += _overlaps(texts)
+    defects += _points_on_text(fig, texts)
     return {
-        "largeur_mm": round(cadre.width * 25.4, 1),
-        "hauteur_mm": round(cadre.height * 25.4, 1),
-        "defauts": defauts,
+        "width_mm": round(frame.width * 25.4, 1),
+        "height_mm": round(frame.height * 25.4, 1),
+        "defects": defects,
     }
 
 
-def _droit(t) -> bool:
-    return t.get_rotation() % 90 == 0  # la boîte d'un texte oblique est trop grande pour conclure
+def _upright(t) -> bool:
+    return t.get_rotation() % 90 == 0  # the box of a slanted text is too large to conclude
 
 
-def _chevauchements(textes) -> list[dict]:
-    defauts = []
-    droits = [x for x in textes if _droit(x[2])]
-    for (r1, p1, t1, b1), (r2, p2, t2, b2) in itertools.combinations(droits, 2):
-        commun = Bbox.intersection(b1, b2)
-        if commun is None:
+def _overlaps(texts) -> list[dict]:
+    defects = []
+    upright = [x for x in texts if _upright(x[2])]
+    for (r1, p1, t1, b1), (r2, p2, t2, b2) in itertools.combinations(upright, 2):
+        common = Bbox.intersection(b1, b2)
+        if common is None:
             continue
-        petit = min(b1.width * b1.height, b2.width * b2.height)
-        if petit > 0 and commun.width * commun.height / petit > TOLERANCE_RECOUVREMENT:
-            defauts.append(
+        smaller = min(b1.width * b1.height, b2.width * b2.height)
+        if smaller > 0 and common.width * common.height / smaller > OVERLAP_TOLERANCE:
+            defects.append(
                 {
-                    "code": "chevauchement",
-                    "panneau": p1 or p2,
+                    "code": "overlap",
+                    "panel": p1 or p2,
                     "roles": [r1, r2],
-                    "detail": f"« {t1.get_text()} » et « {t2.get_text()} »",
+                    "detail": f"“{t1.get_text()}” / “{t2.get_text()}”",
                 }
             )
-    return defauts
+    return defects
 
 
-def _points_sur_texte(fig, textes) -> list[dict]:
-    defauts = []
+def _points_on_text(fig, texts) -> list[dict]:
+    defects = []
     for i, ax in enumerate(fig.axes, 1):
         pts = _points(ax)
-        for role, panneau, t, b in textes:
-            if not len(pts) or panneau not in (0, i) or role.startswith("graduation"):
+        for role, panel, t, b in texts:
+            if not len(pts) or panel not in (0, i) or role.endswith("tick"):
                 continue
-            dedans = (
+            inside = (
                 (pts[:, 0] > b.x0) & (pts[:, 0] < b.x1) & (pts[:, 1] > b.y0) & (pts[:, 1] < b.y1)
             )
-            if dedans.any():
-                defauts.append(
+            if inside.any():
+                defects.append(
                     {
-                        "code": "point_sur_texte",
-                        "panneau": i,
+                        "code": "point_on_text",
+                        "panel": i,
                         "roles": [role],
-                        "detail": f"« {t.get_text()} »",
+                        "detail": f"“{t.get_text()}”",
                     }
                 )
-    return defauts
+    return defects

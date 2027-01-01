@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatNumber, withUnit } from "./i18n";
 import { SWATCHES } from "./presets";
 
 interface FieldProps {
@@ -6,7 +7,7 @@ interface FieldProps {
   children: ReactNode;
 }
 
-/** Ligne de réglage : nom à gauche, commande à droite. */
+/** Setting: name on the left, control on the right. */
 export function Field({ label, children }: FieldProps) {
   return (
     <div className="field" role="group" aria-label={label}>
@@ -27,7 +28,7 @@ interface SliderProps {
 }
 
 export function Slider({ label, value, min, max, step, unit = "", onChange }: SliderProps) {
-  const shown = Number(value.toFixed(step < 1 ? 1 : 0)).toLocaleString("fr-FR");
+  const shown = formatNumber(Number(value.toFixed(step < 1 ? 1 : 0)));
   return (
     <Field label={label}>
       <input
@@ -41,7 +42,7 @@ export function Slider({ label, value, min, max, step, unit = "", onChange }: Sl
       />
       <output>
         {shown}
-        {unit && `\u00a0${unit}`}
+        {unit && withUnit(unit)}
       </output>
     </Field>
   );
@@ -118,7 +119,7 @@ export function Toggle(props: { label: string; checked: boolean; onChange: (on: 
   );
 }
 
-/** Trait dessiné dans un bouton. */
+/** Line drawn in a button. */
 export function LineIcon({ dash }: { dash: string }) {
   return (
     <svg width="26" height="12" aria-hidden="true">
@@ -134,7 +135,7 @@ const SHAPES: Record<string, string> = {
   v: "M6 10l4.5-8h-9z",
   D: "M6 1l5 5-5 5-5-5z",
   P: "M4 1h4v3h3v4h-3v3h-4v-3h-3v-4h3z",
-  aucun: "",
+  none: "",
 };
 
 export function MarkerIcon({ shape }: { shape: string }) {

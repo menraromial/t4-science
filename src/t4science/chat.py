@@ -1,13 +1,17 @@
-"""La conversation d'un projet : déroulé, diffusion à l'écran et enregistrement."""
+"""The conversations of a project: their course, their display and their storage."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+import re
+import time
+import uuid
+from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing, suppress
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, Final, Literal
 
 from t4science.agents.base import (
@@ -20,34 +24,67 @@ from t4science.agents.base import (
     ToolFinished,
     ToolStarted,
 )
-from t4science.errors import BusyError, InvalidInputError
-from t4science.project import Project, write_atomic
+from t4science.errors import BusyError, InvalidInputError, NotFoundError, T4Error
+from t4science.files import write_atomic
+from t4science.i18n import DEFAULT_LANGUAGE, Language, translate
+from t4science.project import Project
 
 logger = logging.getLogger(__name__)
 
 Role = Literal["user", "assistant", "tool", "error"]
 COALESCE_SECONDS: Final = 0.05
 KEEPALIVE_SECONDS: Final = 15
+HISTORY_CHARS: Final = 20_000
+TITLE_CHARS: Final = 60
+IDENTIFIER: Final = re.compile(r"[0-9a-f]{12}")
+
+
+@dataclass(frozen=True)
+class Choice:
+    """Who answers: a provider, one of its models and an effort. Empty means its default."""
+
+    provider: str
+    model: str = ""
+    effort: str = ""
+
+
+Connect = Callable[[Choice], AgentConnector]
 
 
 @dataclass
 class Item:
-    """Une entrée de la conversation. `revision` augmente à chaque changement."""
+    """An entry of the conversation. `revision` grows at each change."""
 
     role: Role
     text: str = ""
     tool: str = ""
     figure: str = ""
-    status: Literal["en_cours", "ok", "echec"] = "ok"
+    status: Literal["running", "ok", "failed"] = "ok"
     revision: int = 0
+    at: float = 0
 
 
 class Conversation:
-    """Une conversation à la fois par projet ; la réponse continue si la page est fermée."""
+    """One thread of messages. The answer goes on if the page is closed."""
 
-    def __init__(self, project: Project, agent: AgentConnector) -> None:
+    def __init__(
+        self,
+        project: Project,
+        file: Path,
+        connect: Connect,
+        language: Callable[[], Language] = lambda: DEFAULT_LANGUAGE,
+        on_change: Callable[[], None] = lambda: None,
+    ) -> None:
+        self.id = file.stem
+        self.title = ""
+        self.updated = 0.0
+        self.choice: Choice | None = None
+        self._file = file
+        self._on_change = on_change
         self._project = project
-        self._agent = agent
+        self._connect = connect
+        self._language = language
+        self._agent_key = ""
         self._items: list[Item] = []
         self._session: str | None = None
         self._revision = 0
@@ -60,72 +97,128 @@ class Conversation:
     def running(self) -> bool:
         return self._task is not None and not self._task.done()
 
-    # --- enregistrement -----------------------------------------------------
+    # --- storage ------------------------------------------------------------
 
     def _load(self) -> None:
         try:
-            raw = json.loads(self._project.conversation_file.read_text(encoding="utf-8"))
+            raw = json.loads(self._file.read_text(encoding="utf-8"))
             self._session = raw["session"]
+            self._agent_key = raw.get("agent", "claude:claude")
             self._items = [Item(**item) for item in raw["items"]]
+            self.title = str(raw.get("title") or self._first_words())
+            self.updated = float(raw.get("updated") or self._file.stat().st_mtime)
+            self.choice = Choice(**raw["choice"]) if raw.get("choice") else None
         except FileNotFoundError:
             return
         except (json.JSONDecodeError, KeyError, TypeError):
-            logger.warning("Conversation illisible, ignorée : %s", self._project.conversation_file)
+            logger.warning("Unreadable conversation, ignored: %s", self._file)
         self._revision = max((i.revision for i in self._items), default=0)
 
     def _save(self) -> None:
-        data = {"session": self._session, "items": [asdict(i) for i in self._items]}
-        write_atomic(self._project.conversation_file, json.dumps(data, ensure_ascii=False))
+        data = {
+            "title": self.title,
+            "updated": self.updated,
+            "choice": asdict(self.choice) if self.choice else None,
+            "agent": self._agent_key,
+            "session": self._session,
+            "items": [asdict(i) for i in self._items],
+        }
+        self._file.parent.mkdir(exist_ok=True)
+        write_atomic(self._file, json.dumps(data, ensure_ascii=False))
 
-    # --- commandes ----------------------------------------------------------
+    def _first_words(self) -> str:
+        """Title made from the first message."""
+        text = " ".join(next((i.text for i in self._items if i.role == "user"), "").split())
+        if len(text) <= TITLE_CHARS:
+            return text
+        return text[:TITLE_CHARS].rsplit(" ", 1)[0] + "…"
 
-    def send(self, text: str, prompt: str, image_png: bytes | None = None) -> None:
-        """Affiche `text` et transmet à l'agent `prompt`, qui y ajoute le contexte d'écran."""
+    def summary(self) -> dict[str, Any]:
+        """What the sidebar shows."""
+        return {
+            "id": self.id,
+            "title": self.title,
+            "updated": self.updated,
+            "running": self.running,
+            "choice": asdict(self.choice) if self.choice else None,
+        }
+
+    # --- commands -----------------------------------------------------------
+
+    def rename(self, title: str) -> None:
+        self.title = " ".join(title.split())[:120] or self._first_words()
+        self._save()
+        self._on_change()
+
+    def send(self, text: str, prompt: str, choice: Choice, image_png: bytes | None = None) -> None:
+        """Display `text` and send `prompt`, which adds the context of the screen, to the agent."""
         if self.running:
-            raise BusyError("L'agent répond encore à la demande précédente.")
+            raise BusyError("The agent is still answering the previous message.")
         if not text.strip():
-            raise InvalidInputError("La demande est vide.")
-        if not self._agent.available():
-            raise InvalidInputError(f"{self._agent.name} n'est pas installé sur cette machine.")
+            raise InvalidInputError("The message is empty.")
+        agent = self._connect(choice)
+        if not agent.available():
+            raise InvalidInputError("{name} is not installed on this machine.", name=agent.name)
+        if agent.key != self._agent_key:
+            # a session belongs to its agent: another one starts from the text of the exchanges
+            self._agent_key, self._session = agent.key, None
+        self.choice = choice
+        history = self._history()
         self._append(Item("user", text))
-        request = AgentRequest(prompt, str(self._project.root), self._session, image_png)
-        self._task = asyncio.create_task(self._run(request))
+        self.title = self.title or self._first_words()
+        request = AgentRequest(
+            prompt,
+            str(self._project.root),
+            self._session,
+            image_png,
+            history,
+            tuple(map(str, self._project.folders().values())),
+        )
+        self._task = asyncio.create_task(self._run(agent, request))
+        self._mark()
 
     async def stop(self) -> None:
-        """Interrompt la réponse en cours."""
+        """Interrupt the current answer."""
         if self._task is not None and not self._task.done():
             self._task.cancel()
             with suppress(asyncio.CancelledError):
                 await self._task
 
-    async def reset(self) -> None:
-        """Commence une nouvelle conversation ; les figures restent."""
-        await self.stop()
-        self._items, self._session = [], None
+    def _mark(self) -> None:
+        """Date the conversation, save it and tell the sidebar."""
+        self.updated = time.time()
         self._save()
-        self._touch()
+        self._on_change()
 
-    # --- déroulé ------------------------------------------------------------
+    def _history(self) -> str:
+        """Former exchanges as text, the latest ones if they are long."""
+        names = {"user": "User", "assistant": "Assistant"}
+        parts = [f"{names[i.role]}: {i.text}" for i in self._items if i.role in names and i.text]
+        return "\n\n".join(parts)[-HISTORY_CHARS:]
 
-    async def _run(self, request: AgentRequest) -> None:
+    # --- course -------------------------------------------------------------
+
+    async def _run(self, agent: AgentConnector, request: AgentRequest) -> None:
         try:
-            async with aclosing(self._agent.run(request)) as events:  # type: ignore[type-var]
+            async with aclosing(agent.run(request)) as events:  # type: ignore[type-var]
                 async for event in events:
                     self._apply(event)
         except asyncio.CancelledError:
-            self._append(Item("error", "Réponse interrompue."))
+            self._append(self._error("Answer interrupted."))
             raise
+        except T4Error as error:
+            self._fail(AgentFailed.of(error))
         except Exception:
-            logger.exception("Échec de l'agent")
-            self._append(Item("error", "L'agent s'est arrêté sur une erreur inattendue."))
+            logger.exception("The agent failed")
+            self._fail(AgentFailed("The agent stopped on an unexpected error."))
         finally:
             for item in self._calls.values():
-                if item.status == "en_cours":
-                    item.status = "echec"
+                if item.status == "running":
+                    item.status = "failed"
                     self._touch(item)
             self._calls.clear()
-            self._save()
             self._task = None
+            self._mark()
             self._touch()
 
     def _apply(self, event: AgentEvent) -> None:
@@ -140,19 +233,29 @@ class Conversation:
                 last.text += text
                 self._touch(last)
             case ToolStarted(call_id, tool, arguments):
-                figure = str(arguments.get("nom", "")) if "figure" in tool else ""
-                target = str(arguments.get("fichier") or arguments.get("nom") or "")
-                item = Item("tool", target, tool=tool, figure=figure, status="en_cours")
+                figure = str(arguments.get("name", "")) if "figure" in tool else ""
+                target = str(arguments.get("file") or arguments.get("name") or "")
+                item = Item("tool", target, tool=tool, figure=figure, status="running")
                 self._calls[call_id] = item
                 self._append(item)
             case ToolFinished(call_id, ok):
                 if call_id in self._calls:
-                    self._calls[call_id].status = "ok" if ok else "echec"
+                    self._calls[call_id].status = "ok" if ok else "failed"
                     self._touch(self._calls[call_id])
-            case AgentFailed(message):
-                self._append(Item("error", message))
+            case AgentFailed():
+                self._fail(event)
+
+    def _fail(self, failure: AgentFailed) -> None:
+        """Show an error. If nothing was answered, the next message opens a new session."""
+        if self._items[-1].role == "user":
+            self._session = None
+        self._append(self._error(failure.message, **failure.values))
+
+    def _error(self, message: str, **values: Any) -> Item:
+        return Item("error", translate(message, self._language(), **values))
 
     def _append(self, item: Item) -> None:
+        item.at = time.time()
         self._items.append(item)
         self._touch(item)
 
@@ -163,10 +266,10 @@ class Conversation:
         self._changed.set()
         self._changed = asyncio.Event()
 
-    # --- diffusion ----------------------------------------------------------
+    # --- display ------------------------------------------------------------
 
     async def updates(self) -> AsyncIterator[dict[str, Any] | None]:
-        """Entrées nouvelles ou modifiées, avec leur rang ; None sert à garder la liaison."""
+        """New or changed entries with their position. None keeps the connection open."""
         seen = -1
         while True:
             changed = self._changed
@@ -184,3 +287,54 @@ class Conversation:
                 except TimeoutError:
                     yield None
             await asyncio.sleep(COALESCE_SECONDS)
+
+
+class Conversations:
+    """The conversations of a project, one file each."""
+
+    def __init__(
+        self,
+        project: Project,
+        connect: Connect,
+        language: Callable[[], Language],
+        on_change: Callable[[], None],
+    ) -> None:
+        self._folder = project.conversations_dir
+        self._make: Callable[[Path], Conversation] = lambda file: Conversation(
+            project, file, connect, language, on_change
+        )
+        self._on_change = on_change
+        files = self._folder.glob("*.json") if self._folder.is_dir() else []
+        self._all = {f.stem: self._make(f) for f in files if IDENTIFIER.fullmatch(f.stem)}
+
+    def summaries(self) -> list[dict[str, Any]]:
+        """The latest first."""
+        ordered = sorted(self._all.values(), key=lambda c: c.updated, reverse=True)
+        return [c.summary() for c in ordered]
+
+    def get(self, identifier: str) -> Conversation:
+        found = self._all.get(identifier)
+        if found is None:
+            raise NotFoundError("This conversation does not exist.")
+        return found
+
+    def create(self) -> Conversation:
+        """New conversation. Its file appears with its first message."""
+        return self._make(self._folder / f"{uuid.uuid4().hex[:12]}.json")
+
+    def keep(self, conversation: Conversation) -> None:
+        """Add a conversation to the list, once its first message is accepted."""
+        self._all[conversation.id] = conversation
+        self._on_change()
+
+    async def delete(self, identifier: str) -> None:
+        """Delete a conversation. The figures stay."""
+        conversation = self.get(identifier)
+        await conversation.stop()
+        del self._all[identifier]
+        (self._folder / f"{identifier}.json").unlink(missing_ok=True)
+        self._on_change()
+
+    async def stop(self) -> None:
+        for conversation in self._all.values():
+            await conversation.stop()

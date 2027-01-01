@@ -1,114 +1,132 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, message } from "./api";
+import { message, type ProjectApi } from "./api";
+import { t } from "./i18n";
 
 export type LineStyle = "-" | "--" | ":" | "-.";
-export type Marker = "aucun" | "o" | "s" | "^" | "v" | "D" | "P" | "X" | "*";
+export type Marker = "none" | "o" | "s" | "^" | "v" | "D" | "P" | "X" | "*";
 
 export interface FigurePart {
-  hauteur?: number;
-  texte?: number;
-  traits?: number;
-  police?: "sans" | "serif";
+  height?: number;
+  text?: number;
+  lines?: number;
+  font?: "sans" | "serif";
 }
 export interface AxesPart {
-  grille?: "aucune" | "x" | "y" | "xy";
-  grille_trait?: LineStyle;
-  grille_couleur?: string;
-  grille_epaisseur?: number;
-  cadre?: "ouvert" | "ferme" | "sans";
-  graduations?: "dehors" | "dedans" | "aucune";
-  couleur?: string;
-  epaisseur?: number;
+  grid?: "none" | "x" | "y" | "xy";
+  grid_line?: LineStyle;
+  grid_color?: string;
+  grid_width?: number;
+  frame?: "open" | "closed" | "none";
+  ticks?: "out" | "in" | "none";
+  color?: string;
+  width?: number;
 }
 export interface LegendPart {
   visible?: boolean;
-  cadre?: boolean;
-  colonnes?: number;
+  frame?: boolean;
+  columns?: number;
   position?: [number, number];
 }
 export interface Trace {
-  couleur?: string;
-  epaisseur?: number;
-  trait?: LineStyle;
-  marqueur?: Marker;
-  taille?: number;
-  opacite?: number;
-  remplissage?: number;
-  palette?: string;
+  color?: string;
+  width?: number;
+  line?: LineStyle;
+  marker?: Marker;
+  size?: number;
+  opacity?: number;
+  fill?: number;
+  colormap?: string;
 }
 export interface TextPart {
-  texte?: string;
-  taille?: number;
-  gras?: boolean;
-  italique?: boolean;
-  couleur?: string;
-  decalage?: [number, number];
+  text?: string;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  offset?: [number, number];
 }
 
-/** Retouches enregistrées dans style.json. Un réglage absent suit le script. */
+/** Edits saved in style.json. A missing setting follows the script. */
 export interface Style {
   figure?: FigurePart;
   axes?: AxesPart;
-  legendes?: Record<string, LegendPart>;
+  legends?: Record<string, LegendPart>;
   series?: Record<string, Trace>;
   elements?: Record<string, Trace>;
-  textes?: Record<string, TextPart>;
+  texts?: Record<string, TextPart>;
 }
 
-export type Genre =
-  | "courbe"
-  | "points"
-  | "bande"
-  | "barres"
-  | "forme"
-  | "carte"
-  | "repere"
-  | "texte"
-  | "legende";
+export type TextRole =
+  | "title"
+  | "x_label"
+  | "y_label"
+  | "annotation"
+  | "figure_text"
+  | "legend"
+  | "legend_title";
 
-/** Élément de la figure et ses réglages actuels. */
+export type Kind =
+  | "curve"
+  | "points"
+  | "band"
+  | "bars"
+  | "shape"
+  | "map"
+  | "handle"
+  | "text"
+  | "legend";
+
+/** Element of the figure and its current settings. */
 export interface FigureElement {
   id: string;
-  genre: Genre;
-  panneau: number;
+  kind: Kind;
+  panel: number;
   series: string[];
-  couleur: string | null;
-  role?: string;
-  texte?: string;
-  taille?: number | null;
-  gras?: boolean;
-  italique?: boolean;
-  epaisseur?: number | null;
-  trait?: LineStyle | "" | null;
-  marqueur?: Marker | "";
-  opacite?: number;
-  palette?: string;
+  color: string | null;
+  role?: TextRole;
+  text?: string;
+  size?: number | null;
+  bold?: boolean;
+  italic?: boolean;
+  width?: number | null;
+  line?: LineStyle | "" | null;
+  marker?: Marker | "";
+  opacity?: number;
+  colormap?: string;
 }
 
 export interface Preview {
   svg: string;
   elements: FigureElement[];
-  series: { cle: string; nom: string }[];
+  series: Series[];
   axes: Required<AxesPart> | null;
-  legendes: {
+  legends: {
     id: string;
     visible: boolean;
-    cadre: boolean;
-    colonnes: number;
-    entrees: number;
-    boite: Box;
+    frame: boolean;
+    columns: number;
+    entries: number;
+    box: Box;
   }[];
-  hauteur: number;
-  zone: Box;
+  height: number;
+  area: Box;
 }
-/** x, y, largeur, hauteur, dans les unités du SVG. */
+/** Colour of the script, and its name. Without one, the panel and the rank of the colour. */
+export interface Series {
+  key: string;
+  name: string;
+  panel?: number;
+  rank?: number;
+}
+
+/** x, y, width, height, in the units of the SVG. */
 export type Box = [number, number, number, number];
 
 const EXPORT_DELAY = 900;
 const MERGE_DELAY = 900;
 const HISTORY = 100;
 
-/** Retire les réglages absents et les parties vides, pour comparer deux styles. */
+/** Remove the missing settings and the empty parts, to compare two styles. */
 export function clean(style: Style): Style {
   const prune = (value: unknown): unknown => {
     if (!isRecord(value)) return value;
@@ -130,21 +148,26 @@ export interface StyleEditor {
   error: string;
   canUndo: boolean;
   canRedo: boolean;
-  /** `merge` réunit en une seule étape d'historique les pas d'un même curseur. */
+  /** `merge` groups the steps of one slider into a single step of the history. */
   change: (next: Style, merge?: string) => void;
   undo: () => void;
   redo: () => void;
 }
 
-/** Style d'une figure : aperçu immédiat, historique, puis mise à jour des exports. */
-export function useStyle(name: string, revision: number, onExported: () => void): StyleEditor {
+/** Style of a figure: immediate preview, history, then update of the exports. */
+export function useStyle(
+  api: ProjectApi,
+  name: string,
+  revision: number,
+  onExported: () => void,
+): StyleEditor {
   const [style, setStyle] = useState<Style>({});
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [past, setPast] = useState<Style[]>([]);
   const [future, setFuture] = useState<Style[]>([]);
-  const session = useRef(newSession(name));
+  const session = useRef(newSession(api, name));
   const exported = useRef(onExported);
   exported.current = onExported;
 
@@ -154,12 +177,12 @@ export function useStyle(name: string, revision: number, onExported: () => void)
     s.sending = true;
     const shown = () => session.current === s;
     setBusy(true);
-    // une retouche déjà demandée est enregistrée même si l'on change de figure entre-temps
+    // an edit already requested is saved even if another figure is opened meanwhile
     while (s.queued) {
       const wanted = s.queued;
       s.queued = null;
       try {
-        const result = await api.setStyle(s.name, wanted);
+        const result = await s.api.setStyle(s.name, wanted);
         if (result.ok) {
           s.saved = wanted;
           s.dirty = true;
@@ -185,9 +208,9 @@ export function useStyle(name: string, revision: number, onExported: () => void)
     s.timer = window.setTimeout(() => finish(s, exported.current), EXPORT_DELAY);
   }, []);
 
-  // changement de figure : la précédente est exportée tout de suite si elle a été retouchée
+  // change of figure: the previous one is exported at once if it was edited
   useEffect(() => {
-    const s = newSession(name);
+    const s = newSession(api, name);
     session.current = s;
     setStyle({});
     setPreview(null);
@@ -199,7 +222,7 @@ export function useStyle(name: string, revision: number, onExported: () => void)
       window.clearTimeout(s.timer);
       finish(s, exported.current);
     };
-  }, [name]);
+  }, [api, name]);
 
   useEffect(() => {
     const s = session.current;
@@ -212,14 +235,14 @@ export function useStyle(name: string, revision: number, onExported: () => void)
         setError("");
         if (found.preview) setPreview(found.preview);
         else {
-          // figure produite avant les retouches à la souris : elle est dessinée une fois
+          // figure that has no drawing to edit yet: it is drawn once
           s.queued = found.style;
           void flush();
         }
       },
       () => undefined,
     );
-  }, [name, revision, flush]);
+  }, [api, name, revision, flush]);
 
   const apply = useCallback(
     (next: Style) => {
@@ -279,6 +302,7 @@ export function useStyle(name: string, revision: number, onExported: () => void)
 }
 
 interface Session {
+  api: ProjectApi;
   name: string;
   saved: Style;
   queued: Style | null;
@@ -289,7 +313,8 @@ interface Session {
   changedAt: number;
 }
 
-const newSession = (name: string): Session => ({
+const newSession = (api: ProjectApi, name: string): Session => ({
+  api,
   name,
   saved: {},
   queued: null,
@@ -300,15 +325,15 @@ const newSession = (name: string): Session => ({
   changedAt: 0,
 });
 
-/** Dernière ligne de la sortie du script, ou une phrase claire pour une formule mal écrite. */
+/** Last line of the output of the script, or a clear sentence for a badly written formula. */
 function explain(output: string) {
   const last = output.trim().split("\n").pop() ?? "";
-  return /Parse\w*Exception|mathtext/.test(output) ? "la formule LaTeX n'est pas valide." : last;
+  return /Parse\w*Exception|mathtext/.test(output) ? t("the LaTeX formula is not valid.") : last;
 }
 
-/** Réécrit PDF, SVG et PNG. En cas d'échec, le serveur les refera au téléchargement. */
+/** Write PDF, SVG and PNG again. If it fails, the server does it at download time. */
 function finish(s: Session, done: () => void) {
   if (!s.dirty) return;
   s.dirty = false;
-  api.exportStyle(s.name).then(done, () => undefined);
+  s.api.exportStyle(s.name).then(done, () => undefined);
 }

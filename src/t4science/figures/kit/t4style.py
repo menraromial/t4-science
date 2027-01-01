@@ -1,16 +1,15 @@
-"""t4style : retouches de style appliquées après le script, sans toucher aux données.
+"""t4style: style edits applied after the script, without touching the data.
 
-Les retouches viennent du fichier style.json placé à côté du script, écrit par l'application.
-Une série réunit tous les éléments d'une même couleur d'origine : courbe, points, bande et repère
-de légende changent ensemble, dans tous les panneaux.
+The edits come from the style.json file next to the script, written by the application. A series
+groups every element with the same original colour: curve, points, band and legend handle change
+together, in every panel.
 
-    figure    {hauteur, texte, traits, police}
-    axes      {grille, grille_trait, grille_couleur, grille_epaisseur, cadre, graduations,
-               couleur, epaisseur}
-    legendes  {"legende1": {visible, cadre, colonnes, position}}
-    series    {"#2f6db5": {couleur, epaisseur, trait, marqueur, taille, opacite, remplissage}}
-    elements  {"p1.courbe2": même contenu que series, et palette pour une carte de couleurs}
-    textes    {"p1.nom_x": {texte, taille, gras, italique, couleur, decalage}}
+    figure    {height, text, lines, font}
+    axes      {grid, grid_line, grid_color, grid_width, frame, ticks, color, width}
+    legends   {"legend1": {visible, frame, columns, position}}
+    series    {"#2f6db5": {color, width, line, marker, size, opacity, fill}}
+    elements  {"p1.curve2": same content as series, plus colormap for a colour map}
+    texts     {"p1.x_label": {text, size, bold, italic, color, offset}}
 """
 
 from __future__ import annotations
@@ -31,9 +30,9 @@ from matplotlib.offsetbox import VPacker
 from matplotlib.text import Annotation, Text
 from matplotlib.transforms import Bbox, ScaledTranslation
 
-PREFIXE = "t4-"
-TRAITS = ("-", "--", ":", "-.")
-POLICES = {
+PREFIX = "t4-"
+LINES = ("-", "--", ":", "-.")
+FONTS = {
     "sans": ("sans-serif", "Liberation Sans"),
     "serif": ("serif", "Liberation Serif"),
 }
@@ -41,36 +40,36 @@ POLICES = {
 
 @dataclass
 class Element:
-    """Partie de la figure que l'on peut choisir à la souris."""
+    """Part of the figure that can be picked with the mouse."""
 
     id: str
-    genre: str  # courbe, points, bande, barres, forme, carte, repere, texte, legende
-    panneau: int
-    artistes: list[Any]
-    couleurs: list[str] = field(default_factory=list)  # couleurs d'origine, la principale en tête
+    kind: str  # curve, points, band, bars, shape, map, handle, text, legend
+    panel: int
+    artists: list[Any]
+    colors: list[str] = field(default_factory=list)  # original colours, the main one first
     role: str = ""
-    nom: str = ""
+    name: str = ""
 
 
-# --- couleurs -----------------------------------------------------------------
+# --- colours ------------------------------------------------------------------
 
 
-def _acces(artiste: Any) -> list[tuple[Callable[[], Any], Callable[[Any], None]]]:
-    """Lecteurs et modificateurs des couleurs d'un élément, la principale en tête."""
-    if isinstance(artiste, Line2D):
-        couples = [("color", _a_un_trait(artiste))]
-        couples += [(f"marker{n}color", _a_un_marqueur(artiste)) for n in ("face", "edge")]
-        noms = [nom for nom, utile in couples if utile]
-    elif isinstance(artiste, Text):
-        noms = ["color"]
-    elif isinstance(artiste, LineCollection):
-        noms = ["edgecolor"]
+def _accessors(artist: Any) -> list[tuple[Callable[[], Any], Callable[[Any], None]]]:
+    """Getters and setters of the colours of an element, the main one first."""
+    if isinstance(artist, Line2D):
+        pairs = [("color", _has_line(artist))]
+        pairs += [(f"marker{n}color", _has_marker(artist)) for n in ("face", "edge")]
+        names = [name for name, wanted in pairs if wanted]
+    elif isinstance(artist, Text):
+        names = ["color"]
+    elif isinstance(artist, LineCollection):
+        names = ["edgecolor"]
     else:
-        noms = ["facecolor", "edgecolor"]
+        names = ["facecolor", "edgecolor"]
     return [
-        (getattr(artiste, f"get_{n}"), getattr(artiste, f"set_{n}"))
-        for n in noms
-        if hasattr(artiste, f"get_{n}")
+        (getattr(artist, f"get_{n}"), getattr(artist, f"set_{n}"))
+        for n in names
+        if hasattr(artist, f"get_{n}")
     ]
 
 
@@ -78,608 +77,602 @@ def _hex(rgba: Any) -> str:
     return to_hex(rgba, keep_alpha=False).lower()
 
 
-def _tableau(valeur: Any) -> np.ndarray:
-    if isinstance(valeur, str) and valeur in ("none", "None", "face"):
+def _as_array(value: Any) -> np.ndarray:
+    if isinstance(value, str) and value in ("none", "None", "face"):
         return np.empty((0, 4))
-    return to_rgba_array(valeur)
+    return to_rgba_array(value)
 
 
-def _couleurs(artistes: list[Any]) -> list[str]:
-    """Couleurs visibles, sans le blanc, qui sert de fond ou de liseré."""
-    trouvees: dict[str, None] = {}
-    for artiste in artistes:
-        for lire, _ in _acces(artiste):
-            for rgba in _tableau(lire()):
+def _colors(artists: list[Any]) -> list[str]:
+    """Visible colours without white, which is used for backgrounds and outlines."""
+    found: dict[str, None] = {}
+    for artist in artists:
+        for read, _ in _accessors(artist):
+            for rgba in _as_array(read()):
                 if rgba[3] > 0 and _hex(rgba) != "#ffffff":
-                    trouvees[_hex(rgba)] = None
-    return list(trouvees)
+                    found[_hex(rgba)] = None
+    return list(found)
 
 
-def _recolorer(artiste: Any, ancienne: str, nouvelle: str) -> None:
-    """Remplace une couleur par une autre en gardant la transparence."""
-    for lire, ecrire in _acces(artiste):
-        rgba = _tableau(lire()).copy()
-        vises = np.array([_hex(c) == ancienne and c[3] > 0 for c in rgba], dtype=bool)
-        if vises.any():
-            rgba[vises, :3] = to_rgba(nouvelle)[:3]
-            ecrire(rgba if isinstance(artiste, Collection) else tuple(rgba[0]))
+def _recolor(artist: Any, old: str, new: str) -> None:
+    """Replace a colour with another and keep the transparency."""
+    for read, write in _accessors(artist):
+        rgba = _as_array(read()).copy()
+        targets = np.array([_hex(c) == old and c[3] > 0 for c in rgba], dtype=bool)
+        if targets.any():
+            rgba[targets, :3] = to_rgba(new)[:3]
+            write(rgba if isinstance(artist, Collection) else tuple(rgba[0]))
 
 
 # --- recensement --------------------------------------------------------------
 
 
-def _a_un_trait(ligne: Line2D) -> bool:
-    return ligne.get_linestyle() not in ("None", "none", "", " ") and ligne.get_linewidth() > 0
+def _has_line(line: Line2D) -> bool:
+    return line.get_linestyle() not in ("None", "none", "", " ") and line.get_linewidth() > 0
 
 
-def _a_un_marqueur(ligne: Line2D) -> bool:
-    return ligne.get_marker() not in ("None", "none", "", " ", None)
+def _has_marker(line: Line2D) -> bool:
+    return line.get_marker() not in ("None", "none", "", " ", None)
 
 
-def _sous_figures(fig: Any) -> Iterator[Any]:
+def _subfigures(fig: Any) -> Iterator[Any]:
     yield fig
-    for sous in fig.subfigs:
-        yield from _sous_figures(sous)
+    for sub in fig.subfigs:
+        yield from _subfigures(sub)
 
 
-def _est_barre_de_couleur(ax: Any) -> bool:
+def _is_colorbar(ax: Any) -> bool:
     return ax.get_label() == "<colorbar>"
 
 
 def _axes(fig: Any) -> list[Any]:
-    """Panneaux de données, sans les barres de couleur ni les axes masqués."""
-    return [a for a in fig.axes if a.get_visible() and a.axison and not _est_barre_de_couleur(a)]
+    """Data panels, without colour bars or hidden axes."""
+    return [a for a in fig.axes if a.get_visible() and a.axison and not _is_colorbar(a)]
 
 
-def _genre(artiste: Any) -> str:
-    if isinstance(artiste, Line2D):
-        return "courbe" if _a_un_trait(artiste) else "points"
-    if getattr(artiste, "get_array", lambda: None)() is not None:
-        return "carte"
-    if isinstance(artiste, PathCollection):
+def _kind(artist: Any) -> str:
+    if isinstance(artist, Line2D):
+        return "curve" if _has_line(artist) else "points"
+    if getattr(artist, "get_array", lambda: None)() is not None:
+        return "map"
+    if isinstance(artist, PathCollection):
         return "points"
-    if isinstance(artiste, LineCollection):
-        return "courbe"
-    return "bande" if isinstance(artiste, Collection) else "forme"
+    if isinstance(artist, LineCollection):
+        return "curve"
+    return "band" if isinstance(artist, Collection) else "shape"
 
 
-def _traces(ax: Any) -> Iterator[tuple[str, list[Any]]]:
-    """Tracés d'un panneau ; une courbe garde ses barres d'erreur avec elle."""
-    pris: set[int] = set()
-    for conteneur in ax.containers:
-        if isinstance(conteneur, ErrorbarContainer):
-            ligne, chapeaux, barres = conteneur.lines
-            groupe = [a for a in (ligne, *chapeaux, *barres) if a is not None]
-            pris.update(map(id, groupe))
-            yield _genre(groupe[0]), groupe
-        elif isinstance(conteneur, BarContainer):
-            pris.update(map(id, conteneur.patches))
-            par_couleur: dict[str, list[Any]] = {}
-            for barre in conteneur.patches:
-                par_couleur.setdefault(next(iter(_couleurs([barre])), ""), []).append(barre)
-            for barres_unies in par_couleur.values():
-                yield "barres", barres_unies
-    for artiste in [*ax.lines, *ax.collections, *ax.images, *ax.patches]:
-        if id(artiste) not in pris:
-            yield _genre(artiste), [artiste]
+def _marks(ax: Any) -> Iterator[tuple[str, list[Any]]]:
+    """Marks of a panel. A curve keeps its error bars with it."""
+    taken: set[int] = set()
+    for container in ax.containers:
+        if isinstance(container, ErrorbarContainer):
+            line, caps, bars = container.lines
+            group = [a for a in (line, *caps, *bars) if a is not None]
+            taken.update(map(id, group))
+            yield _kind(group[0]), group
+        elif isinstance(container, BarContainer):
+            taken.update(map(id, container.patches))
+            by_color: dict[str, list[Any]] = {}
+            for bar in container.patches:
+                by_color.setdefault(next(iter(_colors([bar])), ""), []).append(bar)
+            for same_color in by_color.values():
+                yield "bars", same_color
+    for artist in [*ax.lines, *ax.collections, *ax.images, *ax.patches]:
+        if id(artist) not in taken:
+            yield _kind(artist), [artist]
 
 
-def _textes_axe(ax: Any) -> Iterator[tuple[str, str, Text]]:
-    for cle, nom, texte in (
-        ("titre", "Titre", ax.title),
-        ("titre_gauche", "Titre à gauche", ax._left_title),
-        ("titre_droite", "Titre à droite", ax._right_title),
-    ):
-        yield cle, nom, texte
+def _axes_texts(ax: Any) -> Iterator[tuple[str, str, Text]]:
+    """Identifier, role and object of each text of a panel."""
+    yield "title", "title", ax.title
+    yield "title_left", "title", ax._left_title
+    yield "title_right", "title", ax._right_title
     if ax.axison:
-        yield "nom_x", "Nom de l'axe horizontal", ax.xaxis.label
-        yield "nom_y", "Nom de l'axe vertical", ax.yaxis.label
-    for j, texte in enumerate(ax.texts, 1):
-        yield f"texte{j}", "Annotation", texte
+        yield "x_label", "x_label", ax.xaxis.label
+        yield "y_label", "y_label", ax.yaxis.label
+    for j, text in enumerate(ax.texts, 1):
+        yield f"text{j}", "annotation", text
 
 
-def legendes(fig: Any) -> list[Legend]:
-    """Légendes de la figure et des panneaux."""
-    trouvees = [leg for sous in _sous_figures(fig) for leg in sous.legends]
+def legends(fig: Any) -> list[Legend]:
+    """Legends of the figure and of its panels."""
+    found = [leg for sub in _subfigures(fig) for leg in sub.legends]
     for ax in fig.axes:
         candidates = [ax.get_legend(), *ax.artists]
-        trouvees += [a for a in candidates if isinstance(a, Legend) and a not in trouvees]
-    return trouvees
+        found += [a for a in candidates if isinstance(a, Legend) and a not in found]
+    return found
 
 
-def recenser(fig: Any) -> list[Element]:
-    """Éléments de la figure, dans un ordre stable d'une exécution à l'autre."""
+def inventory(fig: Any) -> list[Element]:
+    """Elements of the figure, in an order that is stable from one run to the next."""
     elements: list[Element] = []
     for i, ax in enumerate(fig.axes, 1):
-        if not ax.get_visible() or _est_barre_de_couleur(ax):
+        if not ax.get_visible() or _is_colorbar(ax):
             continue
-        compte: dict[str, int] = {}
-        for genre, artistes in _traces(ax):
-            compte[genre] = compte.get(genre, 0) + 1
-            couleurs = [] if genre == "carte" else _couleurs(artistes)
-            nom = str(artistes[0].get_label() or "")
+        count: dict[str, int] = {}
+        for kind, artists in _marks(ax):
+            count[kind] = count.get(kind, 0) + 1
+            colors = [] if kind == "map" else _colors(artists)
+            name = str(artists[0].get_label() or "")
             elements.append(
                 Element(
-                    f"p{i}.{genre}{compte[genre]}",
-                    genre,
+                    f"p{i}.{kind}{count[kind]}",
+                    kind,
                     i,
-                    artistes,
-                    couleurs,
-                    nom="" if nom.startswith("_") else nom,
+                    artists,
+                    colors,
+                    name="" if name.startswith("_") else name,
                 )
             )
-        for cle, role, texte in _textes_axe(ax):
-            if texte.get_text().strip():
-                couleurs = _couleurs([texte])
-                elements.append(Element(f"p{i}.{cle}", "texte", i, [texte], couleurs, role))
-    for sous in _sous_figures(fig):
-        for j, texte in enumerate((t for t in sous.texts if t.get_text().strip()), 1):
+        for key, role, text in _axes_texts(ax):
+            if text.get_text().strip():
+                colors = _colors([text])
+                elements.append(Element(f"p{i}.{key}", "text", i, [text], colors, role))
+    for sub in _subfigures(fig):
+        for j, text in enumerate((t for t in sub.texts if t.get_text().strip()), 1):
             elements.append(
-                Element(f"fig.texte{j}", "texte", 0, [texte], _couleurs([texte]), "Texte")
+                Element(f"fig.text{j}", "text", 0, [text], _colors([text]), "figure_text")
             )
-    for k, leg in enumerate(legendes(fig), 1):
-        elements.append(Element(f"legende{k}", "legende", 0, [leg]))
-        for j, (repere, texte) in enumerate(zip(leg.legend_handles, leg.texts, strict=False), 1):
-            if repere is not None and hasattr(repere, "get_visible"):
+    for k, leg in enumerate(legends(fig), 1):
+        elements.append(Element(f"legend{k}", "legend", 0, [leg]))
+        for j, (handle, text) in enumerate(zip(leg.legend_handles, leg.texts, strict=False), 1):
+            if handle is not None and hasattr(handle, "get_visible"):
                 elements.append(
                     Element(
-                        f"legende{k}.repere{j}",
-                        "repere",
+                        f"legend{k}.handle{j}",
+                        "handle",
                         0,
-                        [repere],
-                        _couleurs([repere]),
-                        nom=texte.get_text(),
+                        [handle],
+                        _colors([handle]),
+                        name=text.get_text(),
                     )
                 )
-            couleurs = _couleurs([texte])
-            elements.append(
-                Element(f"legende{k}.texte{j}", "texte", 0, [texte], couleurs, "Légende")
-            )
-        titre = leg.get_title()
-        if titre.get_text().strip():
-            elements.append(
-                Element(f"legende{k}.titre", "texte", 0, [titre], role="Titre de légende")
-            )
+            colors = _colors([text])
+            elements.append(Element(f"legend{k}.text{j}", "text", 0, [text], colors, "legend"))
+        title = leg.get_title()
+        if title.get_text().strip():
+            elements.append(Element(f"legend{k}.title", "text", 0, [title], role="legend_title"))
     return elements
 
 
-def _encre(fig: Any) -> set[str]:
-    """Couleurs des textes et des axes, qui ne désignent pas une série quand un texte les porte."""
+def _ink(fig: Any) -> set[str]:
+    """Colours of texts and axes, which do not denote a series when a text has them."""
     return {_hex(mpl.rcParams[c]) for c in ("text.color", "axes.labelcolor")} | {"#000000"}
 
 
 # --- application ----------------------------------------------------------------
 
 
-def appliquer(fig: Any, retouches: dict[str, Any]) -> list[Element]:
-    """Applique les retouches ; celles qui visent un élément disparu sont ignorées."""
-    elements = recenser(fig)
-    encre = _encre(fig)
-    _appliquer_figure(fig, elements, retouches.get("figure") or {})
-    _appliquer_axes(fig, retouches.get("axes") or {})
-    for cle, trace in (retouches.get("series") or {}).items():
-        vises = [e for e in elements if cle in e.couleurs]
-        _appliquer_trace([e for e in vises if e.genre != "texte"], cle, trace)
-        if trace.get("couleur") and cle not in encre:
-            for e in vises:
-                if e.genre == "texte":
-                    _recolorer(e.artistes[0], cle, trace["couleur"])
-    par_id = {e.id: e for e in elements}
-    for cle, trace in (retouches.get("elements") or {}).items():
-        if cle in par_id:
-            _appliquer_trace([par_id[cle]], None, trace)
-    for cle, reglages in (retouches.get("textes") or {}).items():
-        if cle in par_id:
-            _appliquer_texte(fig, par_id[cle].artistes[0], reglages)
-    for cle, reglages in (retouches.get("legendes") or {}).items():
-        if cle in par_id:
-            _appliquer_legende(fig, par_id[cle].artistes[0], reglages)
+def apply(fig: Any, edits: dict[str, Any]) -> list[Element]:
+    """Apply the edits. Those that target a missing element are ignored."""
+    elements = inventory(fig)
+    ink = _ink(fig)
+    _apply_figure(fig, elements, edits.get("figure") or {})
+    _apply_axes(fig, edits.get("axes") or {})
+    for key, trace in (edits.get("series") or {}).items():
+        targets = [e for e in elements if key in e.colors]
+        _apply_trace([e for e in targets if e.kind != "text"], key, trace)
+        if trace.get("color") and key not in ink:
+            for e in targets:
+                if e.kind == "text":
+                    _recolor(e.artists[0], key, trace["color"])
+    by_id = {e.id: e for e in elements}
+    for key, trace in (edits.get("elements") or {}).items():
+        if key in by_id:
+            _apply_trace([by_id[key]], None, trace)
+    for key, settings in (edits.get("texts") or {}).items():
+        if key in by_id:
+            _apply_text(fig, by_id[key].artists[0], settings)
+    for key, settings in (edits.get("legends") or {}).items():
+        if key in by_id:
+            _apply_legend(fig, by_id[key].artists[0], settings)
     return elements
 
 
-def _appliquer_figure(fig: Any, elements: list[Element], r: dict[str, Any]) -> None:
-    if r.get("hauteur"):
-        fig.set_figheight(r["hauteur"])
-    if r.get("traits"):
+def _apply_figure(fig: Any, elements: list[Element], r: dict[str, Any]) -> None:
+    if r.get("height"):
+        fig.set_figheight(r["height"])
+    if r.get("lines"):
         for e in elements:
-            for a in e.artistes:
-                if e.genre not in ("texte", "legende", "carte"):
-                    a.set_linewidth(np.asarray(a.get_linewidth()) * r["traits"])
-    textes = [e.artistes[0] for e in elements if e.genre == "texte"]
-    if r.get("police"):
-        famille, police = POLICES[r["police"]]
-        mpl.rcParams.update({"font.family": famille, f"font.{famille}": [police, "DejaVu Sans"]})
+            for a in e.artists:
+                if e.kind not in ("text", "legend", "map"):
+                    a.set_linewidth(np.asarray(a.get_linewidth()) * r["lines"])
+    texts = [e.artists[0] for e in elements if e.kind == "text"]
+    if r.get("font"):
+        family, font = FONTS[r["font"]]
+        mpl.rcParams.update({"font.family": family, f"font.{family}": [font, "DejaVu Sans"]})
         styles = {"rm": "", "sf": "", "cal": "", "it": ":italic", "bf": ":bold"}
-        mpl.rcParams.update({f"mathtext.{k}": police + suffixe for k, suffixe in styles.items()})
-        for t in [*textes, *(a.get_offset_text() for ax in fig.axes for a in (ax.xaxis, ax.yaxis))]:
-            t.set_fontfamily(police)
+        mpl.rcParams.update({f"mathtext.{k}": font + suffix for k, suffix in styles.items()})
+        for t in [*texts, *(a.get_offset_text() for ax in fig.axes for a in (ax.xaxis, ax.yaxis))]:
+            t.set_fontfamily(font)
         for ax in fig.axes:
-            ax.tick_params(which="both", labelfontfamily=police)
-    if r.get("texte"):
-        for t in textes:
-            t.set_fontsize(t.get_fontsize() * r["texte"])
+            ax.tick_params(which="both", labelfontfamily=font)
+    if r.get("text"):
+        for t in texts:
+            t.set_fontsize(t.get_fontsize() * r["text"])
         for ax in fig.axes:
-            for nom, axe in (("x", ax.xaxis), ("y", ax.yaxis)):
-                axe.get_offset_text().set_fontsize(
-                    axe.get_offset_text().get_fontsize() * r["texte"]
+            for name, axis in (("x", ax.xaxis), ("y", ax.yaxis)):
+                axis.get_offset_text().set_fontsize(
+                    axis.get_offset_text().get_fontsize() * r["text"]
                 )
-                if graduations := axe.get_ticklabels():
-                    taille = graduations[0].get_fontsize() * r["texte"]
-                    ax.tick_params(axis=nom, which="both", labelsize=taille)
+                if ticks := axis.get_ticklabels():
+                    size = ticks[0].get_fontsize() * r["text"]
+                    ax.tick_params(axis=name, which="both", labelsize=size)
 
 
-def _appliquer_axes(fig: Any, r: dict[str, Any]) -> None:
+def _apply_axes(fig: Any, r: dict[str, Any]) -> None:
     if not r:
         return
     for ax in _axes(fig):
-        _appliquer_grille(ax, r)
-        if r.get("cadre"):
-            cotes = {
-                "ouvert": ("left", "bottom"),
-                "ferme": ("left", "bottom", "top", "right"),
-                "sans": (),
-            }[r["cadre"]]
-            for cote, epine in ax.spines.items():
-                if r["cadre"] == "ferme":
-                    _recoller(epine)
-                epine.set_visible(cote in cotes)
-        if r.get("graduations") == "aucune":
+        _apply_grid(ax, r)
+        if r.get("frame"):
+            sides = {
+                "open": ("left", "bottom"),
+                "closed": ("left", "bottom", "top", "right"),
+                "none": (),
+            }[r["frame"]]
+            for side, spine in ax.spines.items():
+                if r["frame"] == "closed":
+                    _reattach(spine)
+                spine.set_visible(side in sides)
+        if r.get("ticks") == "none":
             ax.tick_params(which="both", length=0)
-        elif r.get("graduations"):
-            sens = {"dehors": "out", "dedans": "in"}[r["graduations"]]
-            ax.tick_params(which="both", direction=sens)
-        if r.get("couleur"):
-            ax.tick_params(which="both", colors=r["couleur"])
-            for epine in ax.spines.values():
-                epine.set_edgecolor(r["couleur"])
-            for axe in (ax.xaxis, ax.yaxis):
-                axe.label.set_color(r["couleur"])
-        if r.get("epaisseur"):
-            ax.tick_params(which="both", width=r["epaisseur"])
-            for epine in ax.spines.values():
-                epine.set_linewidth(r["epaisseur"])
+        elif r.get("ticks"):
+            direction = {"out": "out", "in": "in"}[r["ticks"]]
+            ax.tick_params(which="both", direction=direction)
+        if r.get("color"):
+            ax.tick_params(which="both", colors=r["color"])
+            for spine in ax.spines.values():
+                spine.set_edgecolor(r["color"])
+            for axis in (ax.xaxis, ax.yaxis):
+                axis.label.set_color(r["color"])
+        if r.get("width"):
+            ax.tick_params(which="both", width=r["width"])
+            for spine in ax.spines.values():
+                spine.set_linewidth(r["width"])
 
 
-def _recoller(epine: Any) -> None:
-    """Ramène au bord du panneau une épine décollée ou rognée."""
-    epine._bounds = None
-    if epine.axis is None or epine._position in (None, ("outward", 0.0)):
+def _reattach(spine: Any) -> None:
+    """Bring a detached or clipped spine back to the edge of the panel."""
+    spine._bounds = None
+    if spine.axis is None or spine._position in (None, ("outward", 0.0)):
         return
-    # le déplacement recrée les graduations : l'inclinaison des étiquettes est remise ensuite
-    proprietes = ("rotation", "horizontalalignment", "rotation_mode", "fontstyle")
-    avant = [{p: getattr(t, f"get_{p}")() for p in proprietes} for t in epine.axis.get_ticklabels()]
-    epine.set_position(("outward", 0.0))
-    for texte, garde in zip(epine.axis.get_ticklabels(), avant, strict=False):
-        texte.set(**garde)
+    # moving the spine creates new ticks: the label rotation is restored afterwards
+    properties = ("rotation", "horizontalalignment", "rotation_mode", "fontstyle")
+    ticks = spine.axis.get_ticklabels()
+    before = [{p: getattr(t, f"get_{p}")() for p in properties} for t in ticks]
+    spine.set_position(("outward", 0.0))
+    for text, saved in zip(spine.axis.get_ticklabels(), before, strict=False):
+        text.set(**saved)
 
 
-def _grille_actuelle(ax: Any) -> str:
-    """Grille visible : aucune, x (verticales), y (horizontales) ou xy."""
-    visibles = [
-        nom
-        for nom, axe in (("x", ax.xaxis), ("y", ax.yaxis))
-        if any(g.get_visible() for g in axe.get_gridlines())
+def _current_grid(ax: Any) -> str:
+    """Visible grid: none, x (vertical lines), y (horizontal lines) or xy."""
+    visible = [
+        name
+        for name, axis in (("x", ax.xaxis), ("y", ax.yaxis))
+        if any(g.get_visible() for g in axis.get_gridlines())
     ]
-    return "".join(visibles) or "aucune"
+    return "".join(visible) or "none"
 
 
-def _appliquer_grille(ax: Any, r: dict[str, Any]) -> None:
-    if not any(cle.startswith("grille") for cle in r):
+def _apply_grid(ax: Any, r: dict[str, Any]) -> None:
+    if not any(key.startswith("grid") for key in r):
         return
-    voulue = r.get("grille") or _grille_actuelle(ax)
+    wanted = r.get("grid") or _current_grid(ax)
     options = {
-        "color": r.get("grille_couleur") or "#e0e0e0",
-        "linestyle": r.get("grille_trait") or "-",
-        "linewidth": r.get("grille_epaisseur") or 0.5,
+        "color": r.get("grid_color") or "#e0e0e0",
+        "linestyle": r.get("grid_line") or "-",
+        "linewidth": r.get("grid_width") or 0.5,
     }
-    for nom in "xy":
-        ax.grid(visible=False, which="both", axis=nom)
-        if nom in voulue and voulue != "aucune":
-            ax.grid(visible=True, which="major", axis=nom, **options)
+    for name in "xy":
+        ax.grid(visible=False, which="both", axis=name)
+        if name in wanted and wanted != "none":
+            ax.grid(visible=True, which="major", axis=name, **options)
     ax.set_axisbelow(True)
 
 
-def _appliquer_trace(elements: list[Element], serie: str | None, r: dict[str, Any]) -> None:
-    """Retouche une série (`serie` est sa couleur d'origine) ou un seul élément."""
-    artistes = [a for e in elements for a in e.artistes]
-    lignes = [a for a in artistes if isinstance(a, Line2D)]
-    if r.get("couleur"):
+def _apply_trace(elements: list[Element], series: str | None, r: dict[str, Any]) -> None:
+    """Edit a series (`series` is its original colour) or a single element."""
+    artists = [a for e in elements for a in e.artists]
+    lines = [a for a in artists if isinstance(a, Line2D)]
+    if r.get("color"):
         for e in elements:
-            ancienne = serie or next(iter(_couleurs(e.artistes)), None)
-            for a in e.artistes:
-                if ancienne:
-                    _recolorer(a, ancienne, r["couleur"])
-    traits = [a for a in lignes if _a_un_trait(a)]
-    traits += [e.artistes[0] for e in elements if isinstance(e.artistes[0], LineCollection)]
-    for a in traits:
-        if r.get("epaisseur"):
-            a.set_linewidth(r["epaisseur"])
-        if r.get("trait"):
-            a.set_linestyle(r["trait"])
-    nuages = [a for a in artistes if isinstance(a, PathCollection) and a.get_array() is None]
-    if r.get("marqueur"):
-        _changer_marqueur(elements, nuages, r["marqueur"])
-    if r.get("taille"):
-        for a in lignes:
-            a.set_markersize(r["taille"])
-        for a in nuages:
-            # un nuage à tailles variables garde ses proportions
-            a.set_sizes(a.get_sizes() * r["taille"] ** 2 / np.median(a.get_sizes()))
+            old = series or next(iter(_colors(e.artists)), None)
+            for a in e.artists:
+                if old:
+                    _recolor(a, old, r["color"])
+    drawn = [a for a in lines if _has_line(a)]
+    drawn += [e.artists[0] for e in elements if isinstance(e.artists[0], LineCollection)]
+    for a in drawn:
+        if r.get("width"):
+            a.set_linewidth(r["width"])
+        if r.get("line"):
+            a.set_linestyle(r["line"])
+    clouds = [a for a in artists if isinstance(a, PathCollection) and a.get_array() is None]
+    if r.get("marker"):
+        _change_marker(elements, clouds, r["marker"])
+    if r.get("size"):
+        for a in lines:
+            a.set_markersize(r["size"])
+        for a in clouds:
+            # a scatter with varying sizes keeps its proportions
+            a.set_sizes(a.get_sizes() * r["size"] ** 2 / np.median(a.get_sizes()))
     for e in elements:
-        cle = "remplissage" if e.genre == "bande" else "opacite"
-        if r.get(cle) is not None:
-            for a in e.artistes:
-                a.set_alpha(r[cle])
-        if r.get("palette") and e.genre == "carte":
-            e.artistes[0].set_cmap(r["palette"])
+        key = "fill" if e.kind == "band" else "opacity"
+        if r.get(key) is not None:
+            for a in e.artists:
+                a.set_alpha(r[key])
+        if r.get("colormap") and e.kind == "map":
+            e.artists[0].set_cmap(r["colormap"])
 
 
-def _changer_marqueur(elements: list[Element], nuages: list[Any], marqueur: str) -> None:
-    principales = [e.artistes[0] for e in elements if isinstance(e.artistes[0], Line2D)]
-    marquees = [a for a in principales if _a_un_marqueur(a)]
-    if marqueur == "aucun":
-        for a in marquees:
-            if _a_un_trait(a):  # sans trait ni marqueur, la série disparaîtrait
+def _change_marker(elements: list[Element], clouds: list[Any], marker: str) -> None:
+    main_artists = [e.artists[0] for e in elements if isinstance(e.artists[0], Line2D)]
+    marked = [a for a in main_artists if _has_marker(a)]
+    if marker == "none":
+        for a in marked:
+            if _has_line(a):  # without line or marker, the series would disappear
                 a.set_marker("None")
         return
-    for a in marquees or ([] if nuages else principales):
-        a.set_marker(marqueur)
-    forme = MarkerStyle(marqueur)
-    for a in nuages:
-        a.set_paths([forme.get_path().transformed(forme.get_transform())])
+    for a in marked or ([] if clouds else main_artists):
+        a.set_marker(marker)
+    shape = MarkerStyle(marker)
+    for a in clouds:
+        a.set_paths([shape.get_path().transformed(shape.get_transform())])
 
 
-def _appliquer_texte(fig: Any, t: Text, r: dict[str, Any]) -> None:
-    if r.get("texte") is not None:
-        t.set_text(r["texte"])
-    if r.get("taille"):
-        t.set_fontsize(r["taille"])
-    if r.get("gras") is not None:
-        t.set_fontweight("bold" if r["gras"] else "normal")
-    if r.get("italique") is not None:
-        t.set_fontstyle("italic" if r["italique"] else "normal")
-    if r.get("couleur"):
-        t.set_color(r["couleur"])
-    if r.get("decalage"):
-        ecart = ScaledTranslation(0, 0, fig.dpi_scale_trans)
-        dx, dy = r["decalage"]
-        fig._t4_decalages = [*_decalages(fig), (ecart, (dx / 72, dy / 72))]
+def _apply_text(fig: Any, t: Text, r: dict[str, Any]) -> None:
+    if r.get("text") is not None:
+        t.set_text(r["text"])
+    if r.get("size"):
+        t.set_fontsize(r["size"])
+    if r.get("bold") is not None:
+        t.set_fontweight("bold" if r["bold"] else "normal")
+    if r.get("italic") is not None:
+        t.set_fontstyle("italic" if r["italic"] else "normal")
+    if r.get("color"):
+        t.set_color(r["color"])
+    if r.get("offset"):
+        shift = ScaledTranslation(0, 0, fig.dpi_scale_trans)
+        dx, dy = r["offset"]
+        fig._t4_shifts = [*_shifts(fig), (shift, (dx / 72, dy / 72))]
         if t.axes is not None and t in (t.axes.title, t.axes._left_title, t.axes._right_title):
-            # matplotlib remonte un titre qui touche le panneau : il ne le fait plus une fois posé
-            fig._t4_titres = [*getattr(fig, "_t4_titres", []), (t.axes, t.axes._autotitlepos)]
+            # matplotlib lifts a title that touches the panel: not once it has been placed by hand
+            fig._t4_titles = [*getattr(fig, "_t4_titles", []), (t.axes, t.axes._autotitlepos)]
         if isinstance(t, Annotation):
-            repere = t.anncoords
-            t.anncoords = lambda rendu: t._get_xy_transform(rendu, repere) + ecart
+            handle = t.anncoords
+            t.anncoords = lambda renderer: t._get_xy_transform(renderer, handle) + shift
         else:
-            t.set_transform(t.get_transform() + ecart)
+            t.set_transform(t.get_transform() + shift)
 
 
-def _decalages(fig: Any) -> list[tuple[ScaledTranslation, tuple[float, float]]]:
-    return getattr(fig, "_t4_decalages", [])
+def _shifts(fig: Any) -> list[tuple[ScaledTranslation, tuple[float, float]]]:
+    return getattr(fig, "_t4_shifts", [])
 
 
-def decaler_textes(fig: Any, actif: bool) -> None:
-    """Met les textes déplacés à leur place d'origine ou à la place choisie.
+def shift_texts(fig: Any, active: bool) -> None:
+    """Put moved texts at their original place or at the chosen one.
 
-    La mise en page se fait à leur place d'origine. Sinon elle bougerait les panneaux pour
-    compenser, et le texte ne resterait pas là où l'utilisateur l'a posé."""
-    for ecart, voulu in _decalages(fig):
-        ecart._t = voulu if actif else (0.0, 0.0)
-        ecart.invalidate()
-    for ax, automatique in getattr(fig, "_t4_titres", []):
-        ax._autotitlepos = False if actif else automatique
+    The layout is computed with the texts at their original place. Otherwise it would move the
+    panels to compensate, and the text would not stay where the user dropped it."""
+    for shift, chosen in _shifts(fig):
+        shift._t = chosen if active else (0.0, 0.0)
+        shift.invalidate()
+    for ax, automatic in getattr(fig, "_t4_titles", []):
+        ax._autotitlepos = False if active else automatic
 
 
-def _appliquer_legende(fig: Any, leg: Legend, r: dict[str, Any]) -> None:
+def _apply_legend(fig: Any, leg: Legend, r: dict[str, Any]) -> None:
     if r.get("visible") is not None:
         leg.set_visible(r["visible"])
-    if r.get("cadre") is not None:
-        leg.set_frame_on(r["cadre"])
+    if r.get("frame") is not None:
+        leg.set_frame_on(r["frame"])
         leg.get_frame().set(facecolor="white", alpha=0.9, edgecolor="#bdbdbd", linewidth=0.5)
-    if r.get("colonnes"):
-        _mettre_en_colonnes(leg, r["colonnes"])
+    if r.get("columns"):
+        _set_columns(leg, r["columns"])
     if r.get("position"):
-        _placer(fig, leg, r["position"])
+        _place(fig, leg, r["position"])
 
 
-def _mettre_en_colonnes(leg: Legend, nombre: int) -> None:
-    boite = leg._legend_handle_box
-    colonnes = boite.get_children()
-    entrees = [e for colonne in colonnes for e in colonne.get_children()]
-    modele = colonnes[0]
-    nouvelles = [
-        VPacker(pad=0, sep=modele.sep, align=modele.align, children=list(part))
-        for part in np.array_split(np.array(entrees, dtype=object), min(nombre, len(entrees)))
+def _set_columns(leg: Legend, number: int) -> None:
+    box = leg._legend_handle_box
+    columns = box.get_children()
+    entries = [e for column in columns for e in column.get_children()]
+    model = columns[0]
+    created = [
+        VPacker(pad=0, sep=model.sep, align=model.align, children=list(part))
+        for part in np.array_split(np.array(entries, dtype=object), min(number, len(entries)))
     ]
-    for colonne in nouvelles:
-        colonne.set_figure(leg.get_figure(root=False))
-    boite._children = nouvelles
+    for column in created:
+        column.set_figure(leg.get_figure(root=False))
+    box._children = created
 
 
-def zone_de_trace(fig: Any) -> Bbox:
-    """Rectangle qui entoure tous les panneaux, en pixels."""
+def plot_area(fig: Any) -> Bbox:
+    """Rectangle around all panels, in pixels."""
     return Bbox.union([ax.get_window_extent() for ax in _axes(fig) or fig.axes])
 
 
-def _placer(fig: Any, leg: Legend, position: tuple[float, float]) -> None:
-    """Centre la légende en un point de la zone de tracé (0 à 1, dépassement permis)."""
+def _place(fig: Any, leg: Legend, position: tuple[float, float]) -> None:
+    """Centre the legend on a point of the plot area (0 to 1, may lie outside)."""
 
-    def coin(largeur: float, hauteur: float, dx: float, dy: float, _rendu: Any) -> Any:
-        zone = zone_de_trace(fig)
-        x = zone.x0 + position[0] * zone.width - largeur / 2
-        y = zone.y0 + position[1] * zone.height - hauteur / 2
+    def corner(width: float, height: float, dx: float, dy: float, _renderer: Any) -> Any:
+        area = plot_area(fig)
+        x = area.x0 + position[0] * area.width - width / 2
+        y = area.y0 + position[1] * area.height - height / 2
         return x + dx, y + dy
 
-    leg._legend_box.set_offset(coin)
-    leg.set_in_layout(False)  # sinon la mise en page lui réserve une place ailleurs
+    leg._legend_box.set_offset(corner)
+    leg.set_in_layout(False)  # otherwise the layout reserves room for it elsewhere
 
 
-def deplacees(fig: Any) -> list[Legend]:
-    """Légendes posées à la main, à compter dans la taille finale."""
-    return [leg for leg in legendes(fig) if leg.get_visible() and not leg.get_in_layout()]
+def moved_legends(fig: Any) -> list[Legend]:
+    """Legends placed by hand, to be counted in the final size."""
+    return [leg for leg in legends(fig) if leg.get_visible() and not leg.get_in_layout()]
 
 
-# --- description pour l'interface -------------------------------------------------
+# --- description for the interface ------------------------------------------------
 
 
-def marquer(fig: Any, elements: list[Element]) -> None:
-    """Nomme les éléments dans le SVG, pour que l'interface sache ce qui est sous la souris."""
+def tag(fig: Any, elements: list[Element]) -> None:
+    """Name the elements in the SVG, so the interface knows what is under the mouse."""
     for ax in fig.axes:
-        ax.patch.set_gid(f"{PREFIXE}axes")
-        for partie in (ax.xaxis, ax.yaxis, *ax.spines.values()):
-            partie.set_gid(f"{PREFIXE}axes")
+        ax.patch.set_gid(f"{PREFIX}axes")
+        for part in (ax.xaxis, ax.yaxis, *ax.spines.values()):
+            part.set_gid(f"{PREFIX}axes")
     for e in elements:
-        for a in e.artistes:
-            a.set_gid(PREFIXE + e.id)
+        for a in e.artists:
+            a.set_gid(PREFIX + e.id)
 
 
-def decrire(fig: Any, elements: list[Element], cadre: Bbox) -> dict[str, Any]:
-    """Réglages actuels de chaque élément, lus sur la figure retouchée."""
-    noms = _noms_des_series(elements, _encre(fig))
-    zone = zone_de_trace(fig)
-    ppp = fig.dpi / 72
+def describe(fig: Any, elements: list[Element], frame: Bbox) -> dict[str, Any]:
+    """Current settings of each element, read on the edited figure."""
+    names = _series_names(elements, _ink(fig))
+    area = plot_area(fig)
+    scale = fig.dpi / 72
 
-    def en_points(b: Bbox) -> list[float]:
-        """Rectangle en points, origine en haut à gauche, comme dans le SVG."""
-        x, y = b.x0 / ppp - cadre.x0 * 72, cadre.y1 * 72 - b.y1 / ppp
-        return [round(v, 2) for v in (x, y, b.width / ppp, b.height / ppp)]
+    def in_points(b: Bbox) -> list[float]:
+        """Rectangle in points from the top left corner, as in the SVG."""
+        x, y = b.x0 / scale - frame.x0 * 72, frame.y1 * 72 - b.y1 / scale
+        return [round(v, 2) for v in (x, y, b.width / scale, b.height / scale)]
 
     axes = _axes(fig)
     return {
         "elements": [
-            _decrire(e)
-            | (
-                {"boite": en_points(e.artistes[0].get_window_extent())}
-                if e.genre == "texte"
-                else {}
-            )
+            _describe(e)
+            | ({"box": in_points(e.artists[0].get_window_extent())} if e.kind == "text" else {})
             for e in elements
         ],
-        "series": [{"cle": c, "nom": nom} for c, nom in noms.items()],
-        "axes": _decrire_axes(axes[0]) if axes else None,
-        "legendes": [
+        "series": [{"key": c} | found for c, found in names.items()],
+        "axes": _describe_axes(axes[0]) if axes else None,
+        "legends": [
             {
                 "id": e.id,
-                "visible": e.artistes[0].get_visible(),
-                "cadre": e.artistes[0].get_frame_on(),
-                "colonnes": len(e.artistes[0]._legend_handle_box.get_children()),
-                "entrees": len(e.artistes[0].texts),
-                "boite": en_points(e.artistes[0].get_window_extent()),
+                "visible": e.artists[0].get_visible(),
+                "frame": e.artists[0].get_frame_on(),
+                "columns": len(e.artists[0]._legend_handle_box.get_children()),
+                "entries": len(e.artists[0].texts),
+                "box": in_points(e.artists[0].get_window_extent()),
             }
             for e in elements
-            if e.genre == "legende"
+            if e.kind == "legend"
         ],
-        "hauteur": round(fig.get_figheight(), 3),
-        "zone": en_points(zone),
+        "height": round(fig.get_figheight(), 3),
+        "area": in_points(area),
     }
 
 
-def _noms_des_series(elements: list[Element], encre: set[str]) -> dict[str, str]:
-    """Nom de chaque couleur : légende, sinon étiquette, texte de même couleur ou panneau."""
-    noms: dict[str, str] = {}
-    panneaux: dict[str, int] = {}
-    textes = {e.couleurs[0]: e for e in elements if e.genre == "texte" and e.couleurs}
-    titres = {
-        e.panneau: e.artistes[0].get_text()
+def _series_names(elements: list[Element], ink: set[str]) -> dict[str, dict[str, Any]]:
+    """Name of each colour: legend entry, else label, else a text of the same colour.
+
+    Failing that, the title or the number of the panel, and the rank of the colour in it. The
+    interface turns them into a sentence in the language of the user."""
+    names: dict[str, str] = {}
+    panels: dict[str, int] = {}
+    texts = {e.colors[0]: e for e in elements if e.kind == "text" and e.colors}
+    titles = {
+        e.panel: e.artists[0].get_text()
         for e in elements
-        if e.genre == "texte" and e.id.partition(".")[2].startswith("titre") and e.panneau
+        if e.kind == "text" and e.role == "title" and e.panel
     }
-    traces = [e for e in elements if e.genre not in ("texte", "legende", "carte")]
-    for e in sorted(traces, key=lambda e: e.genre != "repere"):  # la légende d'abord
-        for couleur in e.couleurs:
-            if e.nom and couleur == e.couleurs[0]:
-                connus = noms.get(couleur, "")
-                if e.genre == "repere" and connus:
-                    if e.nom not in connus.split(" / "):
-                        noms[couleur] = f"{connus} / {e.nom}"
-                elif not connus:
-                    noms[couleur] = e.nom
-            if e.panneau:
-                panneaux.setdefault(couleur, e.panneau)
-    rangs: dict[int, int] = {}
-    for couleur, panneau in panneaux.items():
-        rangs[panneau] = rangs.get(panneau, 0) + 1
-        if couleur in noms:
-            continue
-        if couleur in textes and couleur not in encre:
-            noms[couleur] = textes[couleur].artistes[0].get_text()
+    marks = [e for e in elements if e.kind not in ("text", "legend", "map")]
+    for e in sorted(marks, key=lambda e: e.kind != "handle"):  # the legend first
+        for color in e.colors:
+            if e.name and color == e.colors[0]:
+                known = names.get(color, "")
+                if e.kind == "handle" and known:
+                    if e.name not in known.split(" / "):
+                        names[color] = f"{known} / {e.name}"
+                elif not known:
+                    names[color] = e.name
+            if e.panel:
+                panels.setdefault(color, e.panel)
+    found: dict[str, dict[str, Any]] = {}
+    ranks: dict[int, int] = {}
+    for color, panel in panels.items():
+        ranks[panel] = ranks.get(panel, 0) + 1
+        if color in names:
+            found[color] = {"name": names[color]}
+        elif color in texts and color not in ink:
+            found[color] = {"name": texts[color].artists[0].get_text()}
         else:
-            lieu = titres.get(panneau, f"Panneau {panneau}")
-            seule = list(panneaux.values()).count(panneau) == 1
-            noms[couleur] = lieu if seule else f"{lieu}, couleur {rangs[panneau]}"
-    ordre = dict.fromkeys([*panneaux, *noms])
-    return {couleur: noms[couleur] for couleur in ordre}
+            alone = list(panels.values()).count(panel) == 1
+            rank = 0 if alone else ranks[panel]
+            found[color] = {"name": titles.get(panel, ""), "panel": panel, "rank": rank}
+    return found | {color: {"name": name} for color, name in names.items() if color not in found}
 
 
-def _decrire(e: Element) -> dict[str, Any]:
-    a = e.artistes[0]
-    fiche: dict[str, Any] = {
+def _describe(e: Element) -> dict[str, Any]:
+    a = e.artists[0]
+    sheet: dict[str, Any] = {
         "id": e.id,
-        "genre": e.genre,
-        "panneau": e.panneau,
-        "series": [] if e.genre == "texte" else e.couleurs,
-        "couleur": next(iter(_couleurs(e.artistes)), None) if e.genre != "carte" else None,
+        "kind": e.kind,
+        "panel": e.panel,
+        "series": [] if e.kind == "text" else e.colors,
+        "color": next(iter(_colors(e.artists)), None) if e.kind != "map" else None,
     }
-    if e.genre == "texte":
-        return fiche | {
+    if e.kind == "text":
+        return sheet | {
             "role": e.role,
-            "texte": a.get_text(),
-            "taille": round(a.get_fontsize(), 2),
-            "gras": a.get_fontweight() in ("bold", 700),
-            "italique": a.get_fontstyle() == "italic",
+            "text": a.get_text(),
+            "size": round(a.get_fontsize(), 2),
+            "bold": a.get_fontweight() in ("bold", 700),
+            "italic": a.get_fontstyle() == "italic",
         }
-    if e.genre in ("legende", "forme", "barres", "bande"):
-        return fiche | ({} if e.genre == "legende" else {"opacite": _opacite(a)})
-    if e.genre == "carte":
-        return fiche | {"palette": a.get_cmap().name}
+    if e.kind in ("legend", "shape", "bars", "band"):
+        return sheet | ({} if e.kind == "legend" else {"opacity": _opacity(a)})
+    if e.kind == "map":
+        return sheet | {"colormap": a.get_cmap().name}
     if isinstance(a, Line2D):
-        return fiche | {
-            "epaisseur": round(float(a.get_linewidth()), 2) if _a_un_trait(a) else None,
-            "trait": _nom_du_trait(a) if _a_un_trait(a) else None,
-            "marqueur": str(a.get_marker()) if _a_un_marqueur(a) else "aucun",
-            "taille": round(float(a.get_markersize()), 2) if _a_un_marqueur(a) else None,
-            "opacite": _opacite(a),
+        return sheet | {
+            "width": round(float(a.get_linewidth()), 2) if _has_line(a) else None,
+            "line": _line_name(a) if _has_line(a) else None,
+            "marker": str(a.get_marker()) if _has_marker(a) else "none",
+            "size": round(float(a.get_markersize()), 2) if _has_marker(a) else None,
+            "opacity": _opacity(a),
         }
     if isinstance(a, PathCollection):
-        tailles = a.get_sizes()
-        taille = round(float(np.sqrt(np.median(tailles))), 2) if len(tailles) else None
-        return fiche | {"marqueur": "", "taille": taille, "opacite": _opacite(a)}
+        sizes = a.get_sizes()
+        size = round(float(np.sqrt(np.median(sizes))), 2) if len(sizes) else None
+        return sheet | {"marker": "", "size": size, "opacity": _opacity(a)}
     if isinstance(a, LineCollection):
-        largeurs = np.atleast_1d(a.get_linewidth())
-        return fiche | {
-            "epaisseur": round(float(largeurs[0]), 2) if len(largeurs) else None,
-            "trait": "",
-            "opacite": _opacite(a),
+        widths = np.atleast_1d(a.get_linewidth())
+        return sheet | {
+            "width": round(float(widths[0]), 2) if len(widths) else None,
+            "line": "",
+            "opacity": _opacity(a),
         }
-    return fiche | {"opacite": _opacite(a)}
+    return sheet | {"opacity": _opacity(a)}
 
 
-def _opacite(a: Any) -> float:
+def _opacity(a: Any) -> float:
     alpha = a.get_alpha()
-    if alpha is None and hasattr(a, "get_facecolor") and len(fonds := _tableau(a.get_facecolor())):
-        alpha = fonds[0][3]
+    if alpha is None and hasattr(a, "get_facecolor") and len(fills := _as_array(a.get_facecolor())):
+        alpha = fills[0][3]
     return round(float(np.max(alpha)), 2) if alpha is not None else 1.0
 
 
-def _nom_du_trait(ligne: Line2D) -> str:
-    """Un motif de tirets réglé au point près se présente comme des tirets."""
-    trait = ligne.get_linestyle()
-    return trait if trait in TRAITS else "--"
+def _line_name(line: Line2D) -> str:
+    """A dash pattern set to the point is presented as dashes."""
+    line_style = line.get_linestyle()
+    return line_style if line_style in LINES else "--"
 
 
-def _decrire_axes(ax: Any) -> dict[str, Any]:
-    visibles = {cote for cote, epine in ax.spines.items() if epine.get_visible()}
-    grille = [g for axe in (ax.xaxis, ax.yaxis) for g in axe.get_gridlines() if g.get_visible()]
-    grads = ax.yaxis.get_major_ticks() or ax.xaxis.get_major_ticks()
-    sens = {"out": "dehors", "in": "dedans"}.get(grads[0].get_tickdir(), "") if grads else ""
-    sans = not grads or not grads[0].tick1line.get_markersize()
+def _describe_axes(ax: Any) -> dict[str, Any]:
+    visible = {side for side, spine in ax.spines.items() if spine.get_visible()}
+    grid = [g for axis in (ax.xaxis, ax.yaxis) for g in axis.get_gridlines() if g.get_visible()]
+    ticks = ax.yaxis.get_major_ticks() or ax.xaxis.get_major_ticks()
+    direction = {"out": "out", "in": "in"}.get(ticks[0].get_tickdir(), "") if ticks else ""
+    without = not ticks or not ticks[0].tick1line.get_markersize()
     return {
-        "grille": _grille_actuelle(ax),
-        "grille_trait": _nom_du_trait(grille[0]) if grille else "-",
-        "grille_couleur": _hex(grille[0].get_color()) if grille else "#e0e0e0",
-        "grille_epaisseur": round(grille[0].get_linewidth(), 2) if grille else 0.5,
-        "cadre": "ferme" if len(visibles) == 4 else "ouvert" if visibles else "sans",
-        "graduations": "aucune" if sans else sens,
-        "couleur": _hex(ax.spines["left"].get_edgecolor()),
-        "epaisseur": round(ax.spines["left"].get_linewidth(), 2),
+        "grid": _current_grid(ax),
+        "grid_line": _line_name(grid[0]) if grid else "-",
+        "grid_color": _hex(grid[0].get_color()) if grid else "#e0e0e0",
+        "grid_width": round(grid[0].get_linewidth(), 2) if grid else 0.5,
+        "frame": "closed" if len(visible) == 4 else "open" if visible else "none",
+        "ticks": "none" if without else direction,
+        "color": _hex(ax.spines["left"].get_edgecolor()),
+        "width": round(ax.spines["left"].get_linewidth(), 2),
     }

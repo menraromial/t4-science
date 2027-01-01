@@ -1,140 +1,233 @@
-import { useMemo, useState } from "react";
-import { api, exportUrl, type DataFile, type Mode, type Project } from "./api";
-import type { Selection } from "./App";
+import {
+  ChevronRight,
+  Ellipsis,
+  FolderPlus,
+  House,
+  PanelLeft,
+  Pencil,
+  Settings as Gear,
+  SquarePen,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { projectApi, type ConversationSummary, type Project } from "./api";
+import { ago, count, t } from "./i18n";
+import { ProjectMenu } from "./ProjectMenu";
+import { go, type Route } from "./router";
+import { useShared } from "./shared";
+import { IconButton, Menu, MenuItem, Spinner } from "./ui";
+import { UpdateButton } from "./Update";
 
-const SHOWN = 300;
+const SHOWN = 6;
 
 interface Props {
-  project: Project;
-  files: DataFile[];
-  figures: string[];
-  revision: number;
-  selection: Selection;
-  onSelect: (selection: Selection) => void;
-  onProject: (project: Project | null) => void;
+  projects: Project[];
+  route: Route;
+  unread: ReadonlySet<string>;
+  onHide: () => void;
+  onCreate: () => void;
+  onEdit: (project: Project) => void;
 }
 
-function size(bytes: number) {
-  if (bytes < 1000) return `${bytes} o`;
-  const units = ["ko", "Mo", "Go", "To"];
-  let value = bytes;
-  let unit = -1;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit += 1;
-  }
-  return `${value.toFixed(value < 10 ? 1 : 0).replace(".", ",")} ${units[unit]}`;
-}
-
-export function Sidebar(props: Props) {
-  const { project, files, figures, revision, selection, onSelect, onProject } = props;
-  const [filter, setFilter] = useState("");
-  const shown = useMemo(() => {
-    const wanted = filter.toLowerCase();
-    return files.filter((f) => f.path.toLowerCase().includes(wanted));
-  }, [files, filter]);
-  const isCurrent = (kind: "figure" | "file", name: string) =>
-    selection?.kind === kind && selection.name === name ? "true" : undefined;
-
+export function Sidebar({ projects, route, unread, onHide, onCreate, onEdit }: Props) {
+  const { configure } = useShared();
   return (
-    <nav className="sidebar" aria-label="Projet">
-      <header>
-        <strong title={project.root}>{project.name}</strong>
-        <button className="quiet" onClick={() => onProject(null)}>
-          Changer
-        </button>
-      </header>
-      <Privacy mode={project.mode} onProject={onProject} />
-      <h2>Figures</h2>
-      {figures.length === 0 && <p className="hint">Elles apparaîtront ici.</p>}
-      <ul className="figure-list">
-        {figures.map((name) => (
-          <li key={name}>
-            <button
-              aria-current={isCurrent("figure", name)}
-              onClick={() => onSelect({ kind: "figure", name })}
-            >
-              <span className="thumb">
-                <img
-                  src={exportUrl(name, "png", revision)}
-                  alt=""
-                  onLoad={(e) => (e.currentTarget.style.visibility = "visible")}
-                  onError={(e) => (e.currentTarget.style.visibility = "hidden")}
-                />
-              </span>
-              {name}
+    <nav className="sidebar" aria-label={t("Projects")}>
+      <div className="sidebar-inner">
+        <header className="sidebar-head">
+          <a className="brand" href="#/">
+            <img src="/icon.svg" alt="" width={20} height={20} />
+            T4 Science
+          </a>
+          <IconButton icon={PanelLeft} label={t("Hide the sidebar (Ctrl+B)")} onClick={onHide} />
+        </header>
+        <a className="row" href="#/" aria-current={route.project ? undefined : "page"}>
+          <House size={16} aria-hidden="true" />
+          {t("Home")}
+        </a>
+        <div className="sidebar-title">
+          <h2>{t("Projects")}</h2>
+          <IconButton icon={FolderPlus} label={t("New project")} onClick={onCreate} />
+        </div>
+        <div className="sidebar-list">
+          {projects.length === 0 && (
+            <button type="button" className="row muted" onClick={onCreate}>
+              <FolderPlus size={16} aria-hidden="true" />
+              {t("Create a first project")}
             </button>
-          </li>
-        ))}
-      </ul>
-      <h2>Données</h2>
-      {files.length > 12 && (
-        <input
-          className="filter"
-          aria-label="Filtrer les fichiers"
-          placeholder="Filtrer"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      )}
-      <ul className="file-list">
-        {shown.slice(0, SHOWN).map((file) => (
-          <li key={file.path}>
-            <button
-              aria-current={isCurrent("file", file.path)}
-              title={file.path}
-              onClick={() => onSelect({ kind: "file", name: file.path })}
-            >
-              <span>{file.path}</span>
-              <small>{size(file.size)}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {shown.length > SHOWN && (
-        <p className="hint">{shown.length - SHOWN} autres fichiers, utilise le filtre.</p>
-      )}
+          )}
+          {projects.map((project) => (
+            <ProjectRow key={project.id} project={project} route={route} unread={unread} onEdit={onEdit} />
+          ))}
+        </div>
+        <div className="sidebar-foot">
+          <UpdateButton working={projects.some((p) => p.conversations.some((c) => c.running))} />
+          <button type="button" className="row" onClick={() => configure()}>
+            <Gear size={16} aria-hidden="true" />
+            {t("Settings")}
+          </button>
+        </div>
+      </div>
     </nav>
   );
 }
 
-function Privacy({ mode, onProject }: { mode: Mode; onProject: (project: Project) => void }) {
-  const [asking, setAsking] = useState(false);
-  const choose = (next: Mode) => {
-    setAsking(false);
-    api.setMode(next).then(onProject, () => undefined);
+interface ProjectRowProps {
+  project: Project;
+  route: Route;
+  unread: ReadonlySet<string>;
+  onEdit: (project: Project) => void;
+}
+
+function ProjectRow({ project, route, unread, onEdit }: ProjectRowProps) {
+  const current = route.project === project.id;
+  const [open, setOpen] = useState(current);
+  const [all, setAll] = useState(false);
+  useEffect(() => void (current && setOpen(true)), [current]);
+
+  const { conversations } = project;
+  const shown = conversations.filter((c, i) => all || i < SHOWN || c.id === route.conversation);
+  const busy = conversations.some((c) => c.running);
+  const fresh = conversations.some((c) => unread.has(c.id));
+  const select = () => {
+    if (!project.available) return;
+    if (current) return setOpen(!open);
+    setOpen(true);
+    go(project.id, conversations[0]?.id);
   };
   return (
-    <div className="privacy">
-      <div className="segmented" role="group" aria-label="Confidentialité">
-        <button aria-pressed={mode === "protege"} onClick={() => choose("protege")}>
-          Protégé
-        </button>
+    <section className="project" data-open={open} data-missing={!project.available}>
+      <div className="project-row">
         <button
-          aria-pressed={mode === "ouvert"}
-          onClick={() => mode !== "ouvert" && setAsking(true)}
+          type="button"
+          className="row"
+          aria-expanded={open}
+          title={project.available ? project.root : t("This folder is not there any more: {path}", { path: project.root })}
+          onClick={select}
         >
-          Ouvert
+          <ChevronRight className="chevron" size={14} aria-hidden="true" />
+          <span className="label">{project.name}</span>
+          {!open && busy && <Spinner size={13} />}
+          {!open && !busy && fresh && <i className="dot" />}
         </button>
+        <ProjectMenu project={project} onEdit={onEdit} />
+        {project.available && (
+          <IconButton
+            icon={SquarePen}
+            label={t("New conversation")}
+            onClick={() => {
+              setOpen(true);
+              go(project.id);
+            }}
+          />
+        )}
       </div>
-      {asking ? (
-        <div className="confirm">
-          <p>
-            L'agent pourra lire des extraits, les messages d'erreur et les images. Ils partiront
-            chez son fournisseur.
-          </p>
-          <button onClick={() => choose("ouvert")}>Passer en ouvert</button>
-          <button className="quiet" onClick={() => setAsking(false)}>
-            Annuler
-          </button>
-        </div>
-      ) : (
-        <p className="hint">
-          {mode === "protege"
-            ? "L'agent reçoit les noms de fichiers et de champs, les types, des statistiques et les nombres calculés par les scripts, jamais les valeurs textuelles."
-            : "L'agent peut lire des extraits de données et voir les figures."}
-        </p>
+      {open && project.available && (
+        <ul className="threads">
+          {conversations.length === 0 && <li className="muted nothing">{t("No conversation yet")}</li>}
+          {shown.map((conversation) => (
+            <Thread
+              key={conversation.id}
+              project={project}
+              conversation={conversation}
+              current={route.conversation === conversation.id}
+              unread={unread.has(conversation.id)}
+            />
+          ))}
+          {conversations.length > SHOWN && (
+            <li>
+              <button type="button" className="row muted" onClick={() => setAll(!all)}>
+                {all ? t("Show less") : count(conversations.length - SHOWN, "{n} more", "{n} more")}
+              </button>
+            </li>
+          )}
+        </ul>
       )}
-    </div>
+    </section>
+  );
+}
+
+interface ThreadProps {
+  project: Project;
+  conversation: ConversationSummary;
+  current: boolean;
+  unread: boolean;
+}
+
+function Thread({ project, conversation, current, unread }: ThreadProps) {
+  const { confirm, report } = useShared();
+  const [naming, setNaming] = useState(false);
+  const { id, title, running, updated } = conversation;
+  const requests = projectApi(project.id);
+
+  const rename = (wanted: string) => {
+    setNaming(false);
+    if (wanted.trim() && wanted !== title) requests.rename(id, wanted).catch(report);
+  };
+  const remove = async () => {
+    const yes = await confirm({
+      title: t("Delete this conversation?"),
+      text: t("The messages are lost. The figures stay in the project."),
+      action: t("Delete"),
+      danger: true,
+    });
+    if (!yes) return;
+    if (current) go(project.id, "", true);
+    await requests.remove(id).catch(report);
+  };
+
+  if (naming) {
+    return (
+      <li>
+        <input
+          className="rename"
+          aria-label={t("Name of the conversation")}
+          defaultValue={title}
+          maxLength={120}
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => rename(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") rename(e.currentTarget.value);
+            if (e.key === "Escape") setNaming(false);
+          }}
+        />
+      </li>
+    );
+  }
+  return (
+    <li className="thread" data-unread={unread}>
+      <a
+        className="row"
+        href={`#/p/${project.id}/c/${id}`}
+        title={title}
+        aria-current={current ? "page" : undefined}
+        onDoubleClick={() => setNaming(true)}
+      >
+        <span className="label">{title || t("Untitled")}</span>
+        {running ? (
+          <Spinner size={13} />
+        ) : unread ? (
+          <i className="dot" title={t("New answer")} />
+        ) : (
+          <time>{ago(updated)}</time>
+        )}
+      </a>
+      <Menu
+        align="start"
+        trigger={
+          <button type="button" className="icon-button" aria-label={t("Actions on {name}", { name: title })}>
+            <Ellipsis size={16} aria-hidden="true" />
+          </button>
+        }
+      >
+        <MenuItem icon={Pencil} onSelect={() => window.setTimeout(() => setNaming(true))}>
+          {t("Rename")}
+        </MenuItem>
+        <MenuItem icon={Trash2} danger onSelect={() => void remove()}>
+          {t("Delete")}
+        </MenuItem>
+      </Menu>
+    </li>
   );
 }

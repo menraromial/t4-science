@@ -6,7 +6,7 @@ export default defineConfig({
   build: {
     outDir: "../src/t4science/web_dist",
     emptyOutDir: true,
-    // la politique de sécurité refuse les polices en data:
+    // the security policy refuses data: fonts
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1200,
   },

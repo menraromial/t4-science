@@ -1,11 +1,14 @@
 [project]
 name = "t4-science"
-version = "0.1.0"
-description = "Figures et analyses de recherche assistées par un agent IA, en local"
+version = "0.3.0"
+description = "Research figures and analyses assisted by an AI agent, on your own machine"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE", "web/src/logos/LICENSE"]
 dependencies = [
     "duckdb>=1.1",
     "fastapi>=0.115",
+    "httpx>=0.29.0",
     "matplotlib>=3.9",
     "mcp>=1.2,<2",
     "numpy>=2",
@@ -14,6 +17,7 @@ dependencies = [
     "pillow>=10",
     "pyarrow>=17",
     "pydantic>=2.9",
+    "pywhispercpp>=1.5.3",
     "pyyaml>=6",
     "scipy>=1.14",
     "uvicorn>=0.32",
@@ -25,7 +29,6 @@ t4 = "t4science.cli:main"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.27",
     "mypy>=1.13",
     "pytest>=8",
     "ruff>=0.8",
@@ -40,20 +43,23 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/t4science"]
+# the built interface, which git ignores
+artifacts = ["src/t4science/web_dist"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["src/t4science/figures/kit/figpapier.py", "src/t4science/figures/gallery"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM", "RUF", "PT"]
-# RUF001-003 : apostrophes et signes typographiques français ; S603/S607 : sous-processus
-# lancés avec une liste d'arguments fixe.
+# RUF001-003: typographic signs in figures and French texts. S603/S607: subprocesses started with a
+# fixed argument list.
 ignore = ["RUF001", "RUF002", "RUF003", "S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]
+"src/t4science/figures/kit/paperfig.py" = ["B905", "E741", "N806"]
+"src/t4science/figures/gallery/*" = ["B007", "B905", "E741", "N806", "N999", "RUF005"]
 
 [tool.mypy]
 strict = true
@@ -66,5 +72,5 @@ module = ["duckdb.*", "openpyxl.*", "zstandard.*", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-addopts = "-ra --strict-markers -n 4"
+addopts = "-ra --strict-markers -n auto --maxprocesses 10"
 testpaths = ["tests"]

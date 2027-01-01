@@ -1,4 +1,4 @@
-"""Accès aux gabarits de publication fournis avec le kit."""
+"""Access to the publication templates shipped with the kit."""
 
 from __future__ import annotations
 
@@ -8,19 +8,26 @@ from pathlib import Path
 from typing import Any
 
 KIT_DIR = Path(__file__).resolve().parent / "kit"
-KIT_FILES = ("t4fig.py", "t4style.py", "t4atelier.py", "figpapier.py", "gabarits.json")
+KIT_FILES = (
+    "t4fig.py",
+    "t4style.py",
+    "t4worker.py",
+    "paperfig.py",
+    "figpapier.py",
+    "templates.json",
+)
 
 
 @cache
 def load_templates() -> dict[str, dict[str, Any]]:
-    """Gabarits indexés par identifiant (sigmetrics, acm, osdi, nature)."""
+    """Templates by identifier (sigmetrics, acm, osdi, nature)."""
     data: dict[str, dict[str, Any]] = json.loads(
-        (KIT_DIR / "gabarits.json").read_text(encoding="utf-8")
+        (KIT_DIR / "templates.json").read_text(encoding="utf-8")
     )
     return data
 
 
 def is_valid_format(template: str, width: str) -> bool:
-    """Vrai si le gabarit existe et propose cette largeur."""
+    """True if the template exists and offers this width."""
     found = load_templates().get(template)
-    return found is not None and width in found["largeurs_po"]
+    return found is not None and width in found["widths_in"]

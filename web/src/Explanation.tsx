@@ -1,7 +1,16 @@
-import type { Figure } from "./api";
+import type { Figure, SectionId } from "./api";
 import { RichText } from "./RichText";
+import { count, t, type TextKey } from "./i18n";
 
 const FILES_SHOWN = 6;
+const TITLES: Record<SectionId, TextKey> = {
+  summary: "In short",
+  reading: "How to read the figure",
+  data: "Data",
+  transformations: "Transformations",
+  findings: "What the figure shows",
+  limits: "Limits",
+};
 
 interface Props {
   figure: Figure;
@@ -13,51 +22,59 @@ export function Explanation({ figure, onAsk }: Props) {
   if (!figure.rendered_at) return null;
   if (!explanation) {
     return (
-      <section className="explanation" aria-label="Explication de la figure">
-        <p className="hint">Cette figure n'a pas encore d'explication.</p>
+      <section className="explanation" aria-label={t("Explanation of the figure")}>
+        <p className="hint">{t("This figure has no explanation yet.")}</p>
         <button
+          type="button"
+          className="button small"
           onClick={() =>
             onAsk(
-              `Explique la figure ${name} : axes, données, transformations et ce qu'elle montre. ` +
-                "Ajoute au script les résultats numériques nécessaires, sans changer le tracé.",
+              t(
+                "Explain the figure {name}: axes, data, transformations and what it shows. Add to the script the numerical results you need, without changing the drawing.",
+                { name },
+              ),
             )
           }
         >
-          Demander l'explication
+          {t("Ask for the explanation")}
         </button>
       </section>
     );
   }
   return (
-    <section className="explanation" aria-label="Explication de la figure">
+    <section className="explanation" aria-label={t("Explanation of the figure")}>
       {explanation.stale && (
         <div className="notice">
-          <p>Le code a changé depuis cette explication.</p>
-          <button onClick={() => onAsk(`Mets à jour l'explication de la figure ${name}.`)}>
-            Demander la mise à jour
+          <p>{t("The code has changed since this explanation.")}</p>
+          <button type="button" className="button small" onClick={() => onAsk(t("Update the explanation of the figure {name}.", { name }))}>
+            {t("Ask for the update")}
           </button>
         </div>
       )}
       {!explanation.stale && explanation.restyled && (
         <div className="notice">
-          <p>Des couleurs ou des traits ont changé depuis cette explication.</p>
+          <p>{t("Colours or lines have changed since this explanation.")}</p>
           <button
+            type="button"
+            className="button small"
             onClick={() =>
               onAsk(
-                `J'ai changé l'aspect de la figure ${name}. Mets à jour son explication avec les ` +
-                  "couleurs, traits et marqueurs actuels, sans modifier le script.",
+                t(
+                  "I changed the look of the figure {name}. Update its explanation with the current colours, lines and markers, without changing the script.",
+                  { name },
+                ),
               )
             }
           >
-            Demander la mise à jour
+            {t("Ask for the update")}
           </button>
         </div>
       )}
-      {explanation.sections.map(({ id, title, text }) => (
+      {explanation.sections.map(({ id, text }) => (
         <section key={id} data-section={id}>
-          <h2>{title}</h2>
+          <h3>{t(TITLES[id])}</h3>
           <RichText text={text} />
-          {id === "donnees" && <Files names={figure.data} />}
+          {id === "data" && <Files names={figure.data} />}
         </section>
       ))}
       {results.length > 0 && <Results results={results} />}
@@ -70,8 +87,8 @@ function Files({ names }: { names: string[] }) {
   const others = names.length - FILES_SHOWN;
   return (
     <p className="hint" title={names.join("\n")}>
-      Fichiers lus par le script : {names.slice(0, FILES_SHOWN).join(", ")}
-      {others > 0 && ` et ${others} autre${others > 1 ? "s" : ""}`}.
+      {t("Files read by the script: {files}", { files: names.slice(0, FILES_SHOWN).join(", ") })}
+      {others > 0 && ` ${count(others, "and {n} other", "and {n} others")}`}.
     </p>
   );
 }
@@ -80,15 +97,15 @@ function Results({ results }: { results: Figure["results"] }) {
   const grouped = results.some((r) => r.group);
   return (
     <details>
-      <summary>Nombres calculés par le script ({results.length})</summary>
-      <p className="hint">Ils sont transmis à l'agent, qui s'appuie dessus pour l'explication.</p>
+      <summary>{t("Numbers computed by the script ({n})", { n: results.length })}</summary>
+      <p className="hint">{t("They are passed on to the agent, which relies on them for the explanation.")}</p>
       <div className="table-scroll">
         <table>
           <thead>
             <tr>
-              <th>Résultat</th>
-              {grouped && <th>Groupe</th>}
-              <th className="num">Valeur</th>
+              <th>{t("Result")}</th>
+              {grouped && <th>{t("Group")}</th>}
+              <th className="num">{t("Value")}</th>
             </tr>
           </thead>
           <tbody>

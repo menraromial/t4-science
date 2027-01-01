@@ -7,10 +7,14 @@ __pycache__/
 web/node_modules/
 src/t4science/web_dist/
 
-# Figures et conversations créées dans les projets ouverts
+# Figures and conversations created in the opened projects
 t4-figures/
 
-# Divers
+# Desktop application
+desktop/node_modules/
+desktop/build/
+
+# Others
 dist/
 *.egg-info/
 .env

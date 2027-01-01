@@ -1,4 +1,4 @@
-"""Rapport d'une exécution : ce que voit l'utilisateur et ce que reçoit l'agent."""
+"""Report of a run: what the user sees and what the agent receives."""
 
 from __future__ import annotations
 
@@ -10,47 +10,52 @@ from typing import Any, Final
 from pydantic import BaseModel, ConfigDict, Field
 
 from t4science.figures.explanation import Result, describe_results
+from t4science.i18n import Language, translate
 from t4science.project import Mode
 
 MESSAGES: Final = {
-    "hauteur": "la figure dépasse la hauteur maximale du gabarit",
-    "largeur": "la figure dépasse la largeur du gabarit",
-    "texte_petit": "texte plus petit que le minimum du gabarit",
-    "texte_grand": "texte plus grand que le maximum du gabarit",
-    "chevauchement": "deux textes se chevauchent",
-    "point_sur_texte": "des points couvrent un texte",
+    "height": "the figure exceeds the maximum height of the template",
+    "width": "the figure exceeds the width of the template",
+    "text_small": "text smaller than the minimum of the template",
+    "text_large": "text larger than the maximum of the template",
+    "overlap": "two texts overlap",
+    "point_on_text": "points cover a text",
 }
-ROLES: Final = re.compile(
-    r"(titre|annotation|légende|texte de figure|(nom d'axe|multiplicateur|graduation) [xy])"
-)
+ROLES: Final = {
+    "title",
+    "annotation",
+    "legend",
+    "figure text",
+    *(f"{axis} {part}" for axis in "xy" for part in ("label", "multiplier", "tick")),
+}
 MAX_REPORTED: Final = 25
 OUTPUT_TAIL: Final = 4000
 
 
 class Defect(BaseModel):
-    """Défaut relevé par le kit. `detail` cite des textes de la figure."""
+    """Defect found by the kit. `detail` quotes texts of the figure."""
 
     model_config = ConfigDict(extra="ignore")
 
     code: str
-    panneau: int = 0
+    panel: int = 0
     roles: list[str] = Field(default_factory=list)
     detail: str = ""
 
 
 class Report(BaseModel):
-    """Contenu de out/rapport.json."""
+    """Content of out/report.json."""
 
     model_config = ConfigDict(extra="ignore")
 
-    largeur_mm: float = 0
-    hauteur_mm: float = 0
-    defauts: list[Defect] = Field(default_factory=list)
+    width_mm: float = 0
+    height_mm: float = 0
+    defects: list[Defect] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class RunResult:
-    """Résultat complet d'une exécution, destiné à l'utilisateur."""
+    """Complete result of a run, meant for the user."""
 
     ok: bool
     report: Report | None = None
@@ -60,58 +65,65 @@ class RunResult:
     script: str = ""
 
 
-def describe_defect(defect: Defect, *, with_detail: bool) -> str:
-    """Phrase lisible pour un défaut ; seuls les codes et rôles connus sont repris."""
-    text = MESSAGES.get(defect.code, "défaut inconnu")
-    roles = [r for r in defect.roles if ROLES.fullmatch(r)]
+def describe_defect(defect: Defect, *, with_detail: bool, language: Language = "en") -> str:
+    """Readable sentence for a defect. Only known codes and roles are used."""
+    text = translate(MESSAGES.get(defect.code, "unknown defect"), language)
+    roles = [translate(r, language) for r in defect.roles if r in ROLES]
     if roles:
         text += f" ({' / '.join(roles)})"
-    if defect.panneau:
-        text += f", panneau {defect.panneau}"
+    if defect.panel:
+        text += translate(", panel {number}", language, number=defect.panel)
     if with_detail and defect.detail:
-        text += f" : {defect.detail}"
+        text += f"{'\u00a0' if language == 'fr' else ''}: {defect.detail}"
     return text
 
 
-def list_defects(defects: list[Defect], *, with_detail: bool) -> list[str]:
-    """Défauts en clair, les répétitions regroupées."""
-    counts = Counter(describe_defect(d, with_detail=with_detail) for d in defects)
-    return [f"{text} ({n} fois)" if n > 1 else text for text, n in counts.items()]
+def list_defects(
+    defects: list[Defect], *, with_detail: bool, language: Language = "en"
+) -> list[str]:
+    """Defects in plain words, with repetitions grouped."""
+    counts = Counter(
+        describe_defect(d, with_detail=with_detail, language=language) for d in defects
+    )
+    return [
+        f"{text} ({translate('{count} times', language, count=n)})" if n > 1 else text
+        for text, n in counts.items()
+    ]
 
 
 def summarize_error(output: str) -> str:
-    """Type d'exception et lignes du script, sans le message, qui peut citer des données."""
+    """Exception type and script line, without the message, which may quote data."""
     lines = re.findall(r'File "[^"]*/figure\.py", line (\d+)', output)
     kinds = re.findall(
         r"^(?:\w+\.)*([A-Z]\w{2,40}(?:Error|Exception|Warning|Interrupt))\b",
         output,
         flags=re.MULTILINE,
     )
-    kind = kinds[-1] if kinds else "erreur"
-    where = f" à la ligne {lines[-1]} de figure.py" if lines else ""
+    kind = kinds[-1] if kinds else "error"
+    where = f" at line {lines[-1]} of figure.py" if lines else ""
     return f"{kind}{where}"
 
 
 def for_agent(result: RunResult, mode: Mode) -> dict[str, Any]:
-    """Version transmise à l'agent, expurgée en mode protégé."""
-    is_open = mode == "ouvert"
+    """Version passed on to the agent, stripped in protected mode."""
+    is_open = mode == "open"
     if not result.ok:
         if is_open:
-            return {"reussi": False, "sortie": result.output[-OUTPUT_TAIL:]}
+            return {"ok": False, "output": result.output[-OUTPUT_TAIL:]}
         return {
-            "reussi": False,
-            "erreur": summarize_error(result.output),
-            "remarque": "Message masqué (projet protégé). L'utilisateur le voit à l'écran.",
+            "ok": False,
+            "error": summarize_error(result.output),
+            "note": "Message hidden (protected project). The user sees it on screen.",
         }
     report = result.report or Report()
     answer: dict[str, Any] = {
-        "reussi": True,
-        "largeur_mm": report.largeur_mm,
-        "hauteur_mm": report.hauteur_mm,
-        "defauts": list_defects(report.defauts, with_detail=is_open)[:MAX_REPORTED],
-        "nombre_de_defauts": len(report.defauts),
-        "resultats": describe_results(result.results, result.script, mode),
+        "ok": True,
+        "width_mm": report.width_mm,
+        "height_mm": report.height_mm,
+        "defects": list_defects(report.defects, with_detail=is_open)[:MAX_REPORTED],
+        "defect_count": len(report.defects),
+        "results": describe_results(result.results, result.script, mode),
     }
     if is_open:
-        answer["sortie"] = result.output[-OUTPUT_TAIL:]
+        answer["output"] = result.output[-OUTPUT_TAIL:]
     return answer

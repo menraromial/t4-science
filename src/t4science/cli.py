@@ -1,12 +1,15 @@
-"""Commande `t4` : lance le serveur local et ouvre le navigateur."""
+"""The `t4` command: starts the local server and opens the browser."""
 
 from __future__ import annotations
 
 import argparse
-import asyncio
 import logging
 import os
+import re
+import secrets
+import signal
 import socket
+import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -14,9 +17,10 @@ from typing import Final
 
 import uvicorn
 
-from t4science.agents.claude import ClaudeConnector
+from t4science import __version__
 from t4science.api.app import create_app
 from t4science.errors import T4Error
+from t4science.files import write_atomic
 from t4science.workspace import Workspace
 
 DEFAULT_PORT: Final = 4747
@@ -28,9 +32,9 @@ def _directory(variable: str, fallback: str) -> Path:
 
 
 def _free_port(wanted: int) -> int:
-    """Le port voulu, ou un port libre s'il est déjà pris."""
+    """The wanted port, or a free one if it is already taken."""
     with socket.socket() as probe:
-        # sans cette option, une relance juste après un arrêt changerait de port
+        # without this option, a restart right after a stop would change the port
         probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(("127.0.0.1", wanted))
@@ -39,33 +43,67 @@ def _free_port(wanted: int) -> int:
         return int(probe.getsockname()[1])
 
 
-def main() -> None:
-    """Point d'entrée de la commande `t4`."""
-    parser = argparse.ArgumentParser(prog="t4", description="Figures de recherche assistées par IA")
-    parser.add_argument("dossier", nargs="?", help="dossier de données à ouvrir")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--sans-navigateur", action="store_true")
-    options = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s : %(message)s")
+def _token(config_dir: Path) -> str:
+    """Secret shared with the browser. It is kept, so that a bookmark still works tomorrow."""
+    file = config_dir / "token"
+    try:
+        found = file.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        found = ""
+    if re.fullmatch(r"[\w-]{40,}", found):
+        return found
+    config_dir.mkdir(parents=True, exist_ok=True)
+    token = secrets.token_urlsafe(32)
+    write_atomic(file, token, mode=0o600)
+    return token
 
-    agent_dir = _directory("XDG_DATA_HOME", ".local/share") / "agent"
-    workspace = Workspace(
-        _directory("XDG_CONFIG_HOME", ".config"), lambda: ClaudeConnector(agent_dir)
+
+def _stop_with_input() -> None:
+    """Stop when the standard input closes, which also happens when the parent process crashes."""
+    while sys.stdin.buffer.read(1024):
+        pass
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
+def main() -> None:
+    """Entry point of the `t4` command."""
+    parser = argparse.ArgumentParser(prog="t4", description="AI assisted figures for research")
+    parser.add_argument("folder", nargs="?", help="data folder to open")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--no-browser", action="store_true", help="only print the address")
+    parser.add_argument(
+        "--stop-with-input", action="store_true", help="stop when the standard input closes"
     )
-    if options.dossier:
+    parser.add_argument("--version", action="version", version=f"T4 Science {__version__}")
+    options = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+    config_dir = _directory("XDG_CONFIG_HOME", ".config")
+    workspace = Workspace(config_dir, _directory("XDG_DATA_HOME", ".local/share"))
+    project = ""
+    if options.folder:
         try:
-            asyncio.run(workspace.open(options.dossier))
+            project = workspace.add([Path(options.folder)]).id
         except T4Error as error:
-            parser.error(str(error))
+            parser.error(error.localized(workspace.settings.load().language))
+    token = _token(config_dir)
     port = _free_port(options.port)
-    url = f"http://127.0.0.1:{port}"
-    print(f"T4 Science : {url}  (Ctrl+C pour arrêter)", flush=True)
-    if not options.sans_navigateur:
+    url = f"http://127.0.0.1:{port}/api/login?token={token}"
+    if project:
+        url += f"&project={project}"
+    print(f"T4 Science: {url}\n(Ctrl+C to stop)", flush=True)
+    if not options.no_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()
+    if options.stop_with_input:
+        threading.Thread(target=_stop_with_input, daemon=True).start()
     uvicorn.run(
-        create_app(workspace, WEB_DIR),
+        create_app(workspace, WEB_DIR, token),
         host="127.0.0.1",
         port=port,
         log_level="warning",
         timeout_graceful_shutdown=2,
     )
+
+
+if __name__ == "__main__":
+    main()

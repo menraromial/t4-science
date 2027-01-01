@@ -1,3 +1,4 @@
+import { Redo2, Undo2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Choice, ColorField, Field, GridIcon, LineIcon, MarkerIcon, Slider, Toggle } from "./controls";
 import { AXES_PRESETS, COLORMAPS, PALETTES, withPalette, type AxesPreset } from "./presets";
@@ -7,90 +8,117 @@ import type {
   LineStyle,
   Marker,
   Preview,
+  Series,
   Style,
   StyleEditor,
   TextPart,
+  TextRole,
   Trace,
 } from "./style";
+import { t, type TextKey } from "./i18n";
+import { IconButton } from "./ui";
 
-type Section = "figure" | "series" | "axes" | "legende" | "textes";
+type Section = "figure" | "series" | "axes" | "legend" | "texts";
 
-const SECTIONS: { id: Section; name: string }[] = [
-  { id: "figure", name: "Ensemble" },
-  { id: "series", name: "Courbes" },
-  { id: "axes", name: "Axes et grille" },
-  { id: "legende", name: "Légende" },
-  { id: "textes", name: "Textes" },
+const SECTIONS: { id: Section; name: TextKey }[] = [
+  { id: "figure", name: "Whole figure" },
+  { id: "series", name: "Curves" },
+  { id: "axes", name: "Axes and grid" },
+  { id: "legend", name: "Legend" },
+  { id: "texts", name: "Texts" },
 ];
 
-const LINE_OPTIONS: { value: LineStyle; label: string; icon: ReactNode }[] = [
-  { value: "-", label: "Plein", icon: <LineIcon dash="" /> },
-  { value: "--", label: "Tirets", icon: <LineIcon dash="6 3" /> },
-  { value: ":", label: "Pointillé", icon: <LineIcon dash="2 2.5" /> },
-  { value: "-.", label: "Tiret et point", icon: <LineIcon dash="7 2.5 2 2.5" /> },
+const LINE_OPTIONS: { value: LineStyle; label: TextKey; icon: ReactNode }[] = [
+  { value: "-", label: "Solid", icon: <LineIcon dash="" /> },
+  { value: "--", label: "Dashes", icon: <LineIcon dash="6 3" /> },
+  { value: ":", label: "Dots", icon: <LineIcon dash="2 2.5" /> },
+  { value: "-.", label: "Dash and dot", icon: <LineIcon dash="7 2.5 2 2.5" /> },
 ];
 const MARKER_OPTIONS = (
   [
-    ["aucun", "Sans marqueur"],
-    ["o", "Rond"],
-    ["s", "Carré"],
+    ["none", "No marker"],
+    ["o", "Circle"],
+    ["s", "Square"],
     ["^", "Triangle"],
-    ["v", "Triangle inversé"],
-    ["D", "Losange"],
-    ["P", "Croix"],
-  ] as [Marker, string][]
+    ["v", "Inverted triangle"],
+    ["D", "Diamond"],
+    ["P", "Cross"],
+  ] as [Marker, TextKey][]
 ).map(([value, label]) => ({ value, label, icon: <MarkerIcon shape={value} /> }));
+
+const translated = <T extends { label: TextKey }>(options: T[]) =>
+  options.map((o) => ({ ...o, label: t(o.label) }));
+
+const ROLES: Record<TextRole, TextKey> = {
+  title: "title",
+  x_label: "x axis name",
+  y_label: "y axis name",
+  annotation: "annotation",
+  figure_text: "text",
+  legend: "legend",
+  legend_title: "legend title",
+};
+const roleName = (element: FigureElement) => t(ROLES[element.role ?? "annotation"]);
+
+/** Name of a series. Without one, it is told by its panel and its rank in it. */
+function seriesName({ name, panel, rank }: Series) {
+  if (!panel) return name;
+  const place = name || t("Panel {panel}", { panel });
+  return rank ? `${place}, ${t("series {rank}", { rank })}` : place;
+}
 
 interface Props {
   editor: StyleEditor;
   selected: string;
   onSelect: (id: string) => void;
+  onClose: () => void;
 }
 
-/** Section où se règle un élément choisi sur la figure. */
+/** Section that adjusts an element chosen on the figure. */
 function sectionOf(id: string, preview: Preview | null): Section | null {
   if (id === "axes") return "axes";
   const element = preview?.elements.find((e) => e.id === id);
   if (!element) return null;
-  if (element.genre === "texte") return "textes";
-  return element.genre === "legende" ? "legende" : "series";
+  if (element.kind === "text") return "texts";
+  return element.kind === "legend" ? "legend" : "series";
 }
 
-export function StylePanel({ editor, selected, onSelect }: Props) {
+export function StylePanel({ editor, selected, onSelect, onClose }: Props) {
   const { preview, style, change } = editor;
   const [section, setSection] = useState<Section>("figure");
   const target = sectionOf(selected, preview);
   useEffect(() => {
     if (target) setSection(target);
-    // une nouvelle sélection ouvre sa section, même si c'est le même type d'élément
+    // a new selection opens its section, even for the same kind of element
   }, [selected, target]);
 
   if (!preview) {
     return (
-      <p className="hint style-empty">
-        {editor.error ? "Ce script doit d'abord produire une figure." : "Préparation de la figure…"}
-      </p>
+      <div className="style-panel">
+        <p className="hint style-empty">
+          {editor.error ? t("This script must produce a figure first.") : t("Preparing the figure…")}
+        </p>
+      </div>
     );
   }
   const common = { preview, style, change, selected, onSelect };
   return (
     <div className="style-panel">
-      <div className="style-actions">
-        <button disabled={!editor.canUndo} onClick={editor.undo} title="Ctrl+Z">
-          Annuler
-        </button>
-        <button disabled={!editor.canRedo} onClick={editor.redo} title="Ctrl+Maj+Z">
-          Rétablir
-        </button>
+      <header className="bar">
+        <h2>{t("Style")}</h2>
+        <IconButton icon={Undo2} label={t("Undo (Ctrl+Z)")} disabled={!editor.canUndo} onClick={editor.undo} />
+        <IconButton icon={Redo2} label={t("Redo (Ctrl+Shift+Z)")} disabled={!editor.canRedo} onClick={editor.redo} />
         <button
-          className="quiet"
+          type="button"
+          className="button quiet small"
           disabled={Object.keys(style).length === 0}
           onClick={() => change({})}
         >
-          Tout remettre d'origine
+          {t("Reset everything")}
         </button>
-      </div>
-      <div className="section-tabs" role="tablist" aria-label="Partie de la figure">
+        <IconButton icon={X} label={t("Close the style")} onClick={onClose} />
+      </header>
+      <div className="section-tabs" role="tablist" aria-label={t("Part of the figure")}>
         {SECTIONS.map(({ id, name }) => (
           <button
             key={id}
@@ -101,7 +129,7 @@ export function StylePanel({ editor, selected, onSelect }: Props) {
               onSelect("");
             }}
           >
-            {name}
+            {t(name)}
           </button>
         ))}
       </div>
@@ -109,12 +137,12 @@ export function StylePanel({ editor, selected, onSelect }: Props) {
         {section === "figure" && <WholeFigure {...common} />}
         {section === "series" && <Traces {...common} />}
         {section === "axes" && <Axes {...common} />}
-        {section === "legende" && <Legend {...common} />}
-        {section === "textes" && <Texts {...common} />}
+        {section === "legend" && <Legend {...common} />}
+        {section === "texts" && <Texts {...common} />}
       </div>
       {editor.error && (
         <p className="error-text" role="alert">
-          Ce réglage n'a pas pu être dessiné : {editor.error}
+          {t("This setting could not be drawn: {reason}", { reason: editor.error })}
         </p>
       )}
     </div>
@@ -136,7 +164,10 @@ function WholeFigure({ preview, style, change }: SectionProps) {
   const active = AXES_PRESETS.find((p) => JSON.stringify(p.axes) === JSON.stringify(style.axes ?? {}));
   return (
     <>
-      <h3>Habillage</h3>
+      <p className="hint">
+        {t("Click a curve, an axis, a text or the legend to change its style. Texts and legend can be moved with the mouse.")}
+      </p>
+      <h3>{t("Look")}</h3>
       <div className="presets">
         {AXES_PRESETS.map((preset) => (
           <button
@@ -145,13 +176,13 @@ function WholeFigure({ preview, style, change }: SectionProps) {
             onClick={() => change({ ...style, axes: preset.axes })}
           >
             <PresetIcon preset={preset} />
-            {preset.name}
+            {t(preset.name)}
           </button>
         ))}
       </div>
-      <h3>Couleurs</h3>
+      <h3>{t("Colours")}</h3>
       <div className="palettes">
-        <button onClick={() => change(withPalette(style, preview, null))}>Origine</button>
+        <button onClick={() => change(withPalette(style, preview, null))}>{t("Original")}</button>
         {PALETTES.map((palette) => (
           <button key={palette.id} onClick={() => change(withPalette(style, preview, palette))}>
             <span className="palette" aria-hidden="true">
@@ -159,105 +190,105 @@ function WholeFigure({ preview, style, change }: SectionProps) {
                 <i key={c} style={{ background: c }} />
               ))}
             </span>
-            {palette.name}
+            {t(palette.name)}
           </button>
         ))}
       </div>
-      <h3>Proportions</h3>
+      <h3>{t("Proportions")}</h3>
       <Slider
-        label="Traits"
+        label={t("Lines")}
         unit="%"
         min={40}
         max={250}
         step={5}
-        value={Math.round((part.traits ?? 1) * 100)}
-        onChange={(v) => set({ traits: v / 100 }, "traits")}
+        value={Math.round((part.lines ?? 1) * 100)}
+        onChange={(v) => set({ lines: v / 100 }, "lines")}
       />
       <Slider
-        label="Taille du texte"
+        label={t("Text size")}
         unit="%"
         min={70}
         max={150}
         step={5}
-        value={Math.round((part.texte ?? 1) * 100)}
-        onChange={(v) => set({ texte: v / 100 }, "texte")}
+        value={Math.round((part.text ?? 1) * 100)}
+        onChange={(v) => set({ text: v / 100 }, "text")}
       />
       <Slider
-        label="Hauteur"
+        label={t("Height")}
         unit="mm"
         min={25}
         max={170}
         step={1}
-        value={Math.round((part.hauteur ?? preview.hauteur) * 25.4)}
-        onChange={(v) => set({ hauteur: v / 25.4 }, "hauteur")}
+        value={Math.round((part.height ?? preview.height) * 25.4)}
+        onChange={(v) => set({ height: v / 25.4 }, "height")}
       />
       <Choice
-        label="Police"
-        value={part.police ?? null}
+        label={t("Font")}
+        value={part.font ?? null}
         options={[
-          { value: "sans", label: "Sans empattement" },
+          { value: "sans", label: t("Sans serif") },
           { value: "serif", label: "Times" },
         ]}
-        onChange={(police) => set({ police })}
+        onChange={(font) => set({ font })}
       />
     </>
   );
 }
 
 function PresetIcon({ preset }: { preset: AxesPreset }) {
-  const { grille, grille_trait, cadre } = preset.axes;
-  const dash = grille_trait === ":" ? "1.5 1.5" : undefined;
-  const grid = { stroke: "currentColor", strokeWidth: 0.7, opacity: 0.3, strokeDasharray: dash };
+  const { grid, grid_line, frame } = preset.axes;
+  const dash = grid_line === ":" ? "1.5 1.5" : undefined;
+  const ruling = { stroke: "currentColor", strokeWidth: 0.7, opacity: 0.3, strokeDasharray: dash };
   return (
     <svg viewBox="0 0 60 38" aria-hidden="true">
-      {(grille === "y" || grille === "xy") &&
-        [10, 18, 26].map((y) => <line key={y} x1="6" x2="56" y1={y} y2={y} {...grid} />)}
-      {grille === "xy" &&
-        [18, 31, 44].map((x) => <line key={x} x1={x} x2={x} y1="4" y2="33" {...grid} />)}
-      {cadre !== "sans" && <path d="M6 4V33H56" fill="none" stroke="currentColor" />}
-      {cadre === "ferme" && <path d="M6 4H56V33" fill="none" stroke="currentColor" />}
+      {(grid === "y" || grid === "xy") &&
+        [10, 18, 26].map((y) => <line key={y} x1="6" x2="56" y1={y} y2={y} {...ruling} />)}
+      {grid === "xy" &&
+        [18, 31, 44].map((x) => <line key={x} x1={x} x2={x} y1="4" y2="33" {...ruling} />)}
+      {frame !== "none" && <path d="M6 4V33H56" fill="none" stroke="currentColor" />}
+      {frame === "closed" && <path d="M6 4H56V33" fill="none" stroke="currentColor" />}
       <path d="M9 29C22 27 30 12 53 9" fill="none" stroke="#2f6db5" strokeWidth="1.8" />
       <path d="M9 31C26 30 36 24 53 20" fill="none" stroke="#f08a3e" strokeWidth="1.8" />
     </svg>
   );
 }
 
-/** Valeur commune aux éléments, ou null s'ils diffèrent. */
+/** Value shared by the elements, or null if they differ. */
 function shared<K extends keyof FigureElement>(elements: FigureElement[], key: K) {
   const values = new Set(elements.map((e) => e[key]).filter((v) => v !== undefined && v !== null));
   return values.size === 1 ? ([...values][0] as NonNullable<FigureElement[K]>) : null;
 }
 
-function first(elements: FigureElement[], key: "epaisseur" | "taille" | "opacite") {
+function first(elements: FigureElement[], key: "width" | "size" | "opacity") {
   return elements.map((e) => e[key]).find((v) => typeof v === "number") as number | undefined;
 }
 
-const GENRES: Partial<Record<FigureElement["genre"], string>> = {
-  courbe: "cette courbe",
-  points: "ces points",
-  bande: "cette bande",
-  barres: "ces barres",
-  forme: "cette forme",
-  repere: "ce repère",
+const KINDS: Partial<Record<FigureElement["kind"], TextKey>> = {
+  curve: "this curve",
+  points: "these points",
+  band: "this band",
+  bars: "these bars",
+  shape: "this shape",
+  handle: "this handle",
 };
 
 function Traces({ preview, style, change, selected, onSelect }: SectionProps) {
   const element = preview.elements.find((e) => e.id === selected);
-  const clicked = element && element.genre !== "texte" && element.genre !== "legende" ? element : null;
+  const clicked = element && element.kind !== "text" && element.kind !== "legend" ? element : null;
   const [chosen, setChosen] = useState("");
   const [alone, setAlone] = useState(false);
   useEffect(() => {
     setAlone(Boolean(selected && style.elements?.[selected]));
     if (clicked?.series[0]) setChosen(clicked.series[0]);
-    // seulement quand la sélection change, pas à chaque retouche
+    // only when the selection changes, not at each edit
   }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const maps = preview.elements.filter((e) => e.genre === "carte");
-  const key = preview.series.some((s) => s.cle === chosen) ? chosen : preview.series[0]?.cle;
-  const single = clicked && (alone || clicked.genre === "carte") ? clicked : null;
+  const maps = preview.elements.filter((e) => e.kind === "map");
+  const key = preview.series.some((s) => s.key === chosen) ? chosen : preview.series[0]?.key;
+  const single = clicked && (alone || clicked.kind === "map") ? clicked : null;
   const members = single
     ? [single]
-    : preview.elements.filter((e) => e.genre !== "texte" && key && e.series.includes(key));
+    : preview.elements.filter((e) => e.kind !== "text" && key && e.series.includes(key));
   const trace = (single ? style.elements?.[single.id] : key && style.series?.[key]) || {};
 
   const set = (next: Trace, merge?: string) => {
@@ -273,58 +304,58 @@ function Traces({ preview, style, change, selected, onSelect }: SectionProps) {
     change({ ...style, [scope]: rest });
   };
 
-  const lines = members.filter((e) => typeof e.epaisseur === "number");
-  const markers = members.filter((e) => e.marqueur !== undefined);
-  const marked = markers.filter((e) => e.marqueur !== "aucun");
-  const bands = members.filter((e) => e.genre === "bande");
-  const solid = members.filter((e) => e.genre !== "bande" && e.opacite !== undefined);
-  const color = trace.couleur ?? members.find((e) => e.genre !== "repere")?.couleur ?? members[0]?.couleur;
+  const lines = members.filter((e) => typeof e.width === "number");
+  const markers = members.filter((e) => e.marker !== undefined);
+  const marked = markers.filter((e) => e.marker !== "none");
+  const bands = members.filter((e) => e.kind === "band");
+  const solid = members.filter((e) => e.kind !== "band" && e.opacity !== undefined);
+  const color = trace.color ?? members.find((e) => e.kind !== "handle")?.color ?? members[0]?.color;
 
   return (
     <>
       <ul className="series-list">
-        {preview.series.map(({ cle, nom }) => (
-          <li key={cle}>
+        {preview.series.map((series) => (
+          <li key={series.key}>
             <button
-              aria-pressed={!single && cle === key}
+              aria-pressed={!single && series.key === key}
               onClick={() => {
                 onSelect("");
                 setAlone(false);
-                setChosen(cle);
+                setChosen(series.key);
               }}
             >
-              <i style={{ background: style.series?.[cle]?.couleur ?? cle }} />
-              {nom}
+              <i style={{ background: style.series?.[series.key]?.color ?? series.key }} />
+              {seriesName(series)}
             </button>
           </li>
         ))}
         {maps.map((e, i) => (
           <li key={e.id}>
             <button aria-pressed={single?.id === e.id} onClick={() => onSelect(e.id)}>
-              Carte de couleurs{maps.length > 1 && ` ${i + 1}`}
+              {t("Colour map")}{maps.length > 1 && ` ${i + 1}`}
             </button>
           </li>
         ))}
       </ul>
-      {clicked && clicked.genre !== "carte" && (
+      {clicked && clicked.kind !== "map" && (
         <Choice
-          label="Appliquer à"
-          value={alone ? "seul" : "serie"}
+          label={t("Apply to")}
+          value={alone ? "alone" : "series"}
           options={[
-            { value: "serie", label: "toute la série" },
-            { value: "seul", label: GENRES[clicked.genre] ?? "cet élément" },
+            { value: "series", label: t("the whole series") },
+            { value: "alone", label: t(KINDS[clicked.kind] ?? "this element") },
           ]}
-          onChange={(v) => setAlone(v === "seul")}
+          onChange={(v) => setAlone(v === "alone")}
         />
       )}
-      {single?.genre === "carte" ? (
-        <Field label="Dégradé">
+      {single?.kind === "map" ? (
+        <Field label={t("Gradient")}>
           <select
-            value={trace.palette ?? single.palette}
-            aria-label="Dégradé"
-            onChange={(e) => set({ palette: e.target.value })}
+            value={trace.colormap ?? single.colormap}
+            aria-label={t("Gradient")}
+            onChange={(e) => set({ colormap: e.target.value })}
           >
-            {[...new Set([...(single.palette ? [single.palette] : []), ...COLORMAPS])].map((name) => (
+            {[...new Set([...(single.colormap ? [single.colormap] : []), ...COLORMAPS])].map((name) => (
               <option key={name}>{name}</option>
             ))}
           </select>
@@ -333,66 +364,66 @@ function Traces({ preview, style, change, selected, onSelect }: SectionProps) {
         members.length > 0 && (
           <>
             {color && (
-              <ColorField label="Couleur" value={color} onChange={(couleur) => set({ couleur }, "couleur")} />
+              <ColorField label={t("Colour")} value={color} onChange={(color) => set({ color }, "color")} />
             )}
             {lines.length > 0 && (
               <>
                 <Choice
-                  label="Trait"
-                  value={trace.trait ?? ((shared(lines, "trait") || null) as LineStyle | null)}
-                  options={LINE_OPTIONS}
-                  onChange={(trait) => set({ trait })}
+                  label={t("Line")}
+                  value={trace.line ?? ((shared(lines, "line") || null) as LineStyle | null)}
+                  options={translated(LINE_OPTIONS)}
+                  onChange={(line) => set({ line })}
                 />
                 <Slider
-                  label="Épaisseur"
+                  label={t("Thickness")}
                   unit="pt"
                   min={0.2}
                   max={5}
                   step={0.1}
-                  value={trace.epaisseur ?? first(lines, "epaisseur") ?? 1}
-                  onChange={(epaisseur) => set({ epaisseur }, "epaisseur")}
+                  value={trace.width ?? first(lines, "width") ?? 1}
+                  onChange={(width) => set({ width }, "width")}
                 />
               </>
             )}
             {markers.length > 0 && (
               <Choice
-                label="Marqueur"
-                value={trace.marqueur ?? ((shared(markers, "marqueur") || null) as Marker | null)}
-                options={lines.length > 0 ? MARKER_OPTIONS : MARKER_OPTIONS.slice(1)}
-                onChange={(marqueur) => set({ marqueur })}
+                label={t("Marker")}
+                value={trace.marker ?? ((shared(markers, "marker") || null) as Marker | null)}
+                options={translated(lines.length > 0 ? MARKER_OPTIONS : MARKER_OPTIONS.slice(1))}
+                onChange={(marker) => set({ marker })}
               />
             )}
             {marked.length > 0 && (
               <Slider
-                label="Taille des marqueurs"
+                label={t("Marker size")}
                 unit="pt"
                 min={1}
                 max={12}
                 step={0.5}
-                value={trace.taille ?? first(marked, "taille") ?? 4}
-                onChange={(taille) => set({ taille }, "taille")}
+                value={trace.size ?? first(marked, "size") ?? 4}
+                onChange={(size) => set({ size }, "size")}
               />
             )}
             {solid.length > 0 && (
               <Slider
-                label="Opacité"
+                label={t("Opacity")}
                 unit="%"
                 min={10}
                 max={100}
                 step={5}
-                value={Math.round((trace.opacite ?? first(solid, "opacite") ?? 1) * 100)}
-                onChange={(v) => set({ opacite: v / 100 }, "opacite")}
+                value={Math.round((trace.opacity ?? first(solid, "opacity") ?? 1) * 100)}
+                onChange={(v) => set({ opacity: v / 100 }, "opacity")}
               />
             )}
             {bands.length > 0 && (
               <Slider
-                label="Opacité de la bande"
+                label={t("Band opacity")}
                 unit="%"
                 min={5}
                 max={100}
                 step={5}
-                value={Math.round((trace.remplissage ?? first(bands, "opacite") ?? 0.2) * 100)}
-                onChange={(v) => set({ remplissage: v / 100 }, "remplissage")}
+                value={Math.round((trace.fill ?? first(bands, "opacity") ?? 0.2) * 100)}
+                onChange={(v) => set({ fill: v / 100 }, "fill")}
               />
             )}
           </>
@@ -404,80 +435,80 @@ function Traces({ preview, style, change, selected, onSelect }: SectionProps) {
 }
 
 function Axes({ preview, style, change }: SectionProps) {
-  if (!preview.axes) return <p className="hint">Cette figure n'a pas d'axes.</p>;
+  if (!preview.axes) return <p className="hint">{t("This figure has no axes.")}</p>;
   const now = { ...preview.axes, ...style.axes };
   const set = (next: typeof style.axes, merge?: string) =>
     change({ ...style, axes: { ...style.axes, ...next } }, merge);
   return (
     <>
       <Choice
-        label="Grille"
-        value={now.grille}
+        label={t("Grid")}
+        value={now.grid}
         options={[
-          { value: "aucune", label: "Aucune", icon: <GridIcon lines="" /> },
-          { value: "y", label: "Horizontale", icon: <GridIcon lines="y" /> },
-          { value: "x", label: "Verticale", icon: <GridIcon lines="x" /> },
-          { value: "xy", label: "Les deux", icon: <GridIcon lines="xy" /> },
+          { value: "none", label: t("None"), icon: <GridIcon lines="" /> },
+          { value: "y", label: t("Horizontal"), icon: <GridIcon lines="y" /> },
+          { value: "x", label: t("Vertical"), icon: <GridIcon lines="x" /> },
+          { value: "xy", label: t("Both"), icon: <GridIcon lines="xy" /> },
         ]}
-        onChange={(grille) => set({ grille })}
+        onChange={(grid) => set({ grid })}
       />
-      {now.grille !== "aucune" && (
+      {now.grid !== "none" && (
         <>
           <Choice
-            label="Trait de la grille"
-            value={now.grille_trait}
-            options={LINE_OPTIONS}
-            onChange={(grille_trait) => set({ grille_trait })}
+            label={t("Grid line")}
+            value={now.grid_line}
+            options={translated(LINE_OPTIONS)}
+            onChange={(grid_line) => set({ grid_line })}
           />
           <GreySlider
-            label="Gris de la grille"
-            value={now.grille_couleur}
-            onChange={(grille_couleur) => set({ grille_couleur }, "gris-grille")}
+            label={t("Grid grey")}
+            value={now.grid_color}
+            onChange={(grid_color) => set({ grid_color }, "gris-grid")}
           />
           <Slider
-            label="Épaisseur de la grille"
+            label={t("Grid thickness")}
             unit="pt"
             min={0.1}
             max={2}
             step={0.1}
-            value={now.grille_epaisseur}
-            onChange={(grille_epaisseur) => set({ grille_epaisseur }, "ep-grille")}
+            value={now.grid_width}
+            onChange={(grid_width) => set({ grid_width }, "ep-grid")}
           />
         </>
       )}
       <Choice
-        label="Cadre"
-        value={now.cadre}
+        label={t("Frame")}
+        value={now.frame}
         options={[
-          { value: "ouvert", label: "Ouvert" },
-          { value: "ferme", label: "Fermé" },
-          { value: "sans", label: "Sans" },
+          { value: "open", label: t("Open") },
+          { value: "closed", label: t("Closed") },
+          { value: "none", label: t("No frame") },
         ]}
-        onChange={(cadre) => set({ cadre })}
+        onChange={(frame) => set({ frame })}
       />
       <Choice
-        label="Graduations"
-        value={now.graduations}
+        label={t("Ticks")}
+        value={now.ticks}
         options={[
-          { value: "dehors", label: "Dehors" },
-          { value: "dedans", label: "Dedans" },
-          { value: "aucune", label: "Aucune" },
+          { value: "out", label: t("Outside") },
+          { value: "in", label: t("Inside") },
+          { value: "none", label: t("None") },
         ]}
-        onChange={(graduations) => set({ graduations })}
+        onChange={(ticks) => set({ ticks })}
       />
       <GreySlider
-        label="Gris des axes"
-        value={now.couleur}
-        onChange={(couleur) => set({ couleur }, "gris-axes")}
+        label={t("Axis grey")}
+        value={now.color}
+        onChange={(color) => set({ color }, "gris-axes")}
       />
       <Slider
-        label="Épaisseur des axes"
+        label={t("Axis thickness")}
         unit="pt"
         min={0.2}
         max={3}
         step={0.1}
-        value={now.epaisseur}
-        onChange={(epaisseur) => set({ epaisseur }, "ep-axes")}
+        value={now.width}
+        onChange={(width) => set({ width }, "ep-axes")}
       />
       <Reset
         shown={Object.keys(style.axes ?? {}).length > 0}
@@ -487,7 +518,7 @@ function Axes({ preview, style, change }: SectionProps) {
   );
 }
 
-/** Du noir (100 %) au presque blanc (5 %). */
+/** From black (100%) to almost white (5%). */
 function GreySlider(props: { label: string; value: string; onChange: (hex: string) => void }) {
   const channels = [1, 3, 5].map((i) => parseInt(props.value.slice(i, i + 2), 16));
   const level = channels.reduce((a, b) => a + b, 0) / 3;
@@ -508,27 +539,27 @@ function GreySlider(props: { label: string; value: string; onChange: (hex: strin
 }
 
 function Legend({ preview, style, change, selected, onSelect }: SectionProps) {
-  const described = preview.legendes.find((l) => l.id === selected) ?? preview.legendes[0];
-  if (!described) return <p className="hint">Cette figure n'a pas de légende.</p>;
+  const described = preview.legends.find((l) => l.id === selected) ?? preview.legends[0];
+  if (!described) return <p className="hint">{t("This figure has no legend.")}</p>;
   const { id } = described;
-  const part = style.legendes?.[id] ?? {};
+  const part = style.legends?.[id] ?? {};
   const now = { ...described, ...part };
   const set = (next: LegendPart, merge?: string) =>
     change(
-      { ...style, legendes: { ...style.legendes, [id]: { ...part, ...next } } },
+      { ...style, legends: { ...style.legends, [id]: { ...part, ...next } } },
       merge && `${merge} ${id}`,
     );
   const names = (legend: string) =>
     preview.elements
-      .filter((e) => e.id.startsWith(`${legend}.texte`))
+      .filter((e) => e.id.startsWith(`${legend}.text`))
       .slice(0, 2)
-      .map((e) => e.texte)
+      .map((e) => e.text)
       .join(", ");
   return (
     <>
-      {preview.legendes.length > 1 && (
+      {preview.legends.length > 1 && (
         <ul className="series-list">
-          {preview.legendes.map((l) => (
+          {preview.legends.map((l) => (
             <li key={l.id}>
               <button aria-pressed={l.id === id} onClick={() => onSelect(l.id)}>
                 {names(l.id)}…
@@ -537,31 +568,31 @@ function Legend({ preview, style, change, selected, onSelect }: SectionProps) {
           ))}
         </ul>
       )}
-      <Toggle label="Afficher la légende" checked={now.visible} onChange={(visible) => set({ visible })} />
+      <Toggle label={t("Show the legend")} checked={now.visible} onChange={(visible) => set({ visible })} />
       {now.visible && (
         <>
-          <Toggle label="Entourer d'un cadre" checked={now.cadre} onChange={(cadre) => set({ cadre })} />
-          {described.entrees > 1 && (
+          <Toggle label={t("Draw a frame around it")} checked={now.frame} onChange={(frame) => set({ frame })} />
+          {described.entries > 1 && (
             <Slider
-              label="Colonnes"
+              label={t("Columns")}
               min={1}
-              max={Math.min(described.entrees, 12)}
+              max={Math.min(described.entries, 12)}
               step={1}
-              value={now.colonnes}
-              onChange={(colonnes) => set({ colonnes }, "colonnes")}
+              value={now.columns}
+              onChange={(columns) => set({ columns }, "columns")}
             />
           )}
-          <p className="hint">Fais-la glisser sur la figure pour la déplacer.</p>
+          <p className="hint">{t("Drag it on the figure to move it.")}</p>
           {part.position && (
-            <button onClick={() => set({ position: undefined })}>Remettre à sa place</button>
+            <button type="button" className="button small" onClick={() => set({ position: undefined })}>{t("Put it back in place")}</button>
           )}
         </>
       )}
       <Reset
         shown={Object.keys(part).length > 0}
         onClick={() => {
-          const { [id]: _removed, ...rest } = style.legendes ?? {};
-          change({ ...style, legendes: rest });
+          const { [id]: _removed, ...rest } = style.legends ?? {};
+          change({ ...style, legends: rest });
         }}
       />
     </>
@@ -569,18 +600,18 @@ function Legend({ preview, style, change, selected, onSelect }: SectionProps) {
 }
 
 function Texts({ preview, style, change, selected, onSelect }: SectionProps) {
-  const texts = preview.elements.filter((e) => e.genre === "texte");
+  const texts = preview.elements.filter((e) => e.kind === "text");
   const element = texts.find((e) => e.id === selected);
   if (!element) {
     return (
       <>
-        <p className="hint">Clique sur un texte de la figure, ou choisis-le ici.</p>
+        <p className="hint">{t("Click a text of the figure, or choose it here.")}</p>
         <ul className="text-list">
           {texts.map((e) => (
             <li key={e.id}>
               <button onClick={() => onSelect(e.id)}>
-                <span>{e.texte}</span>
-                <small>{e.role}</small>
+                <span>{e.text}</span>
+                <small>{roleName(e)}</small>
               </button>
             </li>
           ))}
@@ -599,27 +630,27 @@ interface TextEditorProps {
 }
 
 function TextEditor({ element, style, change, onSelect }: TextEditorProps) {
-  const part = style.textes?.[element.id] ?? {};
-  const [typed, setTyped] = useState(element.texte ?? "");
-  const stored = part.texte ?? element.texte ?? "";
+  const part = style.texts?.[element.id] ?? {};
+  const [typed, setTyped] = useState(element.text ?? "");
+  const stored = part.text ?? element.text ?? "";
   useEffect(() => setTyped(stored), [stored]);
   const set = (next: TextPart, merge?: string) =>
     change(
-      { ...style, textes: { ...style.textes, [element.id]: { ...part, ...next } } },
+      { ...style, texts: { ...style.texts, [element.id]: { ...part, ...next } } },
       merge && `${merge} ${element.id}`,
     );
   const commit = () => {
-    if (typed.trim() && typed !== stored) set({ texte: typed });
+    if (typed.trim() && typed !== stored) set({ text: typed });
     else setTyped(stored);
   };
-  const inLegend = element.id.startsWith("legende");
+  const inLegend = element.id.startsWith("legend");
   return (
     <>
       <button className="link" onClick={() => onSelect("")}>
-        Tous les textes
+        {t("All texts")}
       </button>
       <label className="text-edit">
-        {element.role}
+        {roleName(element)}
         <textarea
           rows={2}
           value={typed}
@@ -633,42 +664,42 @@ function TextEditor({ element, style, change, onSelect }: TextEditorProps) {
           }}
         />
       </label>
-      <p className="hint">Entrée pour valider. Les formules s'écrivent entre dollars, ex. $x^2$.</p>
+      <p className="hint">{t("Press Enter to apply. Formulas are written between dollars, e.g. $x^2$.")}</p>
       <Slider
-        label="Taille"
+        label={t("Size")}
         unit="pt"
         min={4}
         max={16}
         step={0.5}
-        value={part.taille ?? element.taille ?? 8}
-        onChange={(taille) => set({ taille }, "taille")}
+        value={part.size ?? element.size ?? 8}
+        onChange={(size) => set({ size }, "size")}
       />
       <div className="toggles">
         <Toggle
-          label="Gras"
-          checked={part.gras ?? element.gras ?? false}
-          onChange={(gras) => set({ gras })}
+          label={t("Bold")}
+          checked={part.bold ?? element.bold ?? false}
+          onChange={(bold) => set({ bold })}
         />
         <Toggle
-          label="Italique"
-          checked={part.italique ?? element.italique ?? false}
-          onChange={(italique) => set({ italique })}
+          label={t("Italic")}
+          checked={part.italic ?? element.italic ?? false}
+          onChange={(italic) => set({ italic })}
         />
       </div>
       <ColorField
-        label="Couleur"
-        value={part.couleur ?? element.couleur ?? "#1a1a1a"}
-        onChange={(couleur) => set({ couleur }, "couleur")}
+        label={t("Colour")}
+        value={part.color ?? element.color ?? "#1a1a1a"}
+        onChange={(color) => set({ color }, "color")}
       />
-      {!inLegend && <p className="hint">Fais-le glisser sur la figure pour le déplacer.</p>}
-      {part.decalage && (
-        <button onClick={() => set({ decalage: undefined })}>Remettre à sa place</button>
+      {!inLegend && <p className="hint">{t("Drag it on the figure to move it. ")}</p>}
+      {part.offset && (
+        <button type="button" className="button small" onClick={() => set({ offset: undefined })}>{t("Put it back in place")}</button>
       )}
       <Reset
         shown={Object.keys(part).length > 0}
         onClick={() => {
-          const { [element.id]: _removed, ...rest } = style.textes ?? {};
-          change({ ...style, textes: rest });
+          const { [element.id]: _removed, ...rest } = style.texts ?? {};
+          change({ ...style, texts: rest });
         }}
       />
     </>
@@ -678,8 +709,8 @@ function TextEditor({ element, style, change, onSelect }: TextEditorProps) {
 function Reset({ shown, onClick }: { shown: boolean; onClick: () => void }) {
   if (!shown) return null;
   return (
-    <button className="quiet reset" onClick={onClick}>
-      Remettre d'origine
+    <button className="button quiet small reset" onClick={onClick}>
+      {t("Reset")}
     </button>
   );
 }

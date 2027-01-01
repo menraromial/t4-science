@@ -1,4 +1,4 @@
-"""Lecture des formats et absence de valeurs textuelles dans les profils."""
+"""Reading of the formats, and absence of text values in the profiles."""
 
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ import zstandard
 from t4science.data import reader
 from t4science.errors import InvalidInputError, NotFoundError
 
-CSV = "nom,watts\ndupont,10\nmartin,30\n"
+CSV = "name,watts\ndupont,10\nmartin,30\n"
 
 
 def _write_all(directory: Path) -> dict[str, Path]:
-    frame = pd.DataFrame({"nom": ["dupont", "martin"], "watts": [10, 30]})
+    frame = pd.DataFrame({"name": ["dupont", "martin"], "watts": [10, 30]})
     paths = {
         n: directory / n
         for n in (
@@ -56,8 +56,8 @@ def test_every_table_format_gives_the_same_profile(tmp_path: Path) -> None:
 
 def test_profiles_never_contain_text_values(tmp_path: Path) -> None:
     paths = list(_write_all(tmp_path).values())
-    (tmp_path / "d.yaml").write_text("equipe:\n  - nom: dupont\n    w: 1\n  - nom: martin\n")
-    (tmp_path / "e.log").write_text("2026-01-02 dupont a lu 3 fichiers\n" * 3)
+    (tmp_path / "d.yaml").write_text("team:\n  - name: dupont\n    w: 1\n  - name: martin\n")
+    (tmp_path / "e.log").write_text("2026-01-02 dupont read 3 files\n" * 3)
     for path in [*paths, tmp_path / "d.yaml", tmp_path / "e.log"]:
         described = json.dumps(asdict(reader.profile(path)), default=str)
 
@@ -79,18 +79,18 @@ def test_archive_members_are_listed_and_read(tmp_path: Path) -> None:
     source = tmp_path / "a.csv"
     source.write_text(CSV)
     with zipfile.ZipFile(tmp_path / "z.zip", "w") as archive:
-        archive.write(source, "dossier/a.csv")
+        archive.write(source, "folder/a.csv")
     with tarfile.open(tmp_path / "t.tar.gz", "w:gz") as tar:
-        tar.add(source, "dossier/a.csv")
+        tar.add(source, "folder/a.csv")
 
     for name in ("z.zip", "t.tar.gz"):
-        assert reader.profile(tmp_path / name).members == ["dossier/a.csv"]
-        assert reader.preview(tmp_path / name, "dossier/a.csv").rows == [
+        assert reader.profile(tmp_path / name).members == ["folder/a.csv"]
+        assert reader.preview(tmp_path / name, "folder/a.csv").rows == [
             ["dupont", 10],
             ["martin", 30],
         ]
         with pytest.raises(NotFoundError):
-            reader.preview(tmp_path / name, "absent.csv")
+            reader.preview(tmp_path / name, "missing.csv")
 
 
 def test_preview_pages_through_rows(tmp_path: Path) -> None:
@@ -100,7 +100,7 @@ def test_preview_pages_through_rows(tmp_path: Path) -> None:
 
 
 def test_unreadable_files_give_an_expected_error(tmp_path: Path) -> None:
-    (tmp_path / "a.parquet").write_bytes(b"pas du parquet")
+    (tmp_path / "a.parquet").write_bytes(b"not parquet")
     (tmp_path / "a.yaml").write_text("a: [1, 2")
     for name in ("a.parquet", "a.yaml"):
         with pytest.raises(InvalidInputError):

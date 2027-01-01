@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import type { FigureElement, Preview } from "./style";
+import { t } from "./i18n";
 
 const PREFIX = "t4-";
 const SVG = "http://www.w3.org/2000/svg";
-const DRAG_START = 4; // pixels avant qu'un clic devienne un déplacement
-const LINE_TARGET = 8; // largeur cliquable d'une courbe, en points
+const DRAG_START = 4; // pixels before a click becomes a move
+const LINE_TARGET = 8; // clickable width of a curve, in points
 
 interface Props {
   name: string;
@@ -31,12 +32,12 @@ const idOf = (node: Element) => node.id.slice(PREFIX.length);
 const find = (root: ParentNode, id: string) =>
   [...root.querySelectorAll<SVGGElement>(`[id="${PREFIX}${id}"]`)];
 
-/** Éléments mis en valeur ensemble : toute la série, ou l'élément seul. */
+/** Elements highlighted together: the whole series, or the element alone. */
 function related(id: string, elements: FigureElement[]) {
   const hit = elements.find((e) => e.id === id);
-  const serie = hit && hit.genre !== "texte" ? hit.series[0] : undefined;
+  const serie = hit && hit.kind !== "text" ? hit.series[0] : undefined;
   return serie
-    ? elements.filter((e) => e.genre !== "texte" && e.series.includes(serie)).map((e) => e.id)
+    ? elements.filter((e) => e.kind !== "text" && e.series.includes(serie)).map((e) => e.id)
     : [id];
 }
 
@@ -52,7 +53,7 @@ function addTarget(group: SVGGElement) {
   group.prepend(rect);
 }
 
-/** Dessine la figure et rend ses éléments cliquables ; textes et légende se déplacent. */
+/** Draw the figure and make its elements clickable. Texts and legend can be moved. */
 export function FigureCanvas(props: Props) {
   const { name, preview, selected } = props;
   const host = useRef<HTMLDivElement>(null);
@@ -66,7 +67,7 @@ export function FigureCanvas(props: Props) {
     const svg = parsed.documentElement as unknown as SVGSVGElement;
     if (svg.tagName !== "svg") return;
     for (const node of svg.querySelectorAll("script, style, foreignObject, metadata")) node.remove();
-    // une figure haute est réduite pour tenir à l'écran, et sa feuille avec elle
+    // a tall figure is reduced to fit the screen, and its sheet with it
     const { width, height } = svg.viewBox.baseVal;
     box.style.width = `min(100%, calc(66vh * ${(width / height).toFixed(4)} + 28px))`;
     svg.removeAttribute("width");
@@ -77,10 +78,10 @@ export function FigureCanvas(props: Props) {
 
     for (const element of preview.elements) {
       for (const group of find(svg, element.id)) {
-        if (element.genre === "texte" || element.genre === "legende") {
+        if (element.kind === "text" || element.kind === "legend") {
           addTarget(group);
           group.dataset.movable = "";
-        } else if (element.genre === "courbe") {
+        } else if (element.kind === "curve") {
           for (const path of group.querySelectorAll(":scope > path")) {
             const wide = path.cloneNode() as SVGPathElement;
             wide.setAttribute("class", "hit-line");
@@ -97,7 +98,7 @@ export function FigureCanvas(props: Props) {
     if (!svg) return;
     svg.querySelectorAll(".frame").forEach((n) => n.remove());
     const element = preview.elements.find((e) => e.id === selected);
-    if (element?.genre !== "texte" && element?.genre !== "legende") return;
+    if (element?.kind !== "text" && element?.kind !== "legend") return;
     for (const group of find(svg, selected)) {
       const box = group.getBBox();
       const frame = document.createElementNS(SVG, "rect");
@@ -110,7 +111,7 @@ export function FigureCanvas(props: Props) {
     }
   }, [preview, selected]);
 
-  return <div ref={host} className="paper live" role="img" aria-label={`Figure ${name}`} />;
+  return <div ref={host} className="paper live" role="img" aria-label={t("Figure {name}", { name })} />;
 }
 
 function attachPointer(svg: SVGSVGElement, props: { current: Props }) {
@@ -137,8 +138,8 @@ function attachPointer(svg: SVGSVGElement, props: { current: Props }) {
   const down = (e: PointerEvent) => {
     const hit = closest(e.target);
     if (!hit || e.button !== 0) return;
-    // dans une légende, c'est elle que l'on déplace, quel que soit le mot saisi
-    const legend = hit.closest<SVGGElement>(`[id^="${PREFIX}legende"]:not([id*="."])`);
+    // inside a legend, the legend itself moves, whichever word is grabbed
+    const legend = hit.closest<SVGGElement>(`[id^="${PREFIX}legend"]:not([id*="."])`);
     const group = legend ?? (hit.hasAttribute("data-movable") ? hit : null);
     if (group) drag = { group, x: e.clientX, y: e.clientY, moved: false };
   };
@@ -162,7 +163,7 @@ function attachPointer(svg: SVGSVGElement, props: { current: Props }) {
     const done = drag;
     drag = null;
     if (!done?.moved) return;
-    // le clic qui suit un déplacement ne doit pas changer la sélection
+    // the click that follows a move must not change the selection
     const swallow = (c: Event) => c.stopImmediatePropagation();
     svg.addEventListener("click", swallow, { capture: true });
     window.setTimeout(() => svg.removeEventListener("click", swallow, { capture: true }));
@@ -171,8 +172,8 @@ function attachPointer(svg: SVGSVGElement, props: { current: Props }) {
     const { preview, onMoveLegend, onMoveText } = props.current;
     if (idOf(done.group).includes(".")) return onMoveText(idOf(done.group), dx, -dy);
     const id = idOf(done.group);
-    const box = preview.legendes.find((l) => l.id === id)?.boite;
-    const [zx, zy, zw, zh] = preview.zone;
+    const box = preview.legends.find((l) => l.id === id)?.box;
+    const [zx, zy, zw, zh] = preview.area;
     if (box) {
       onMoveLegend(
         id,

@@ -1,12 +1,12 @@
 import "katex/dist/katex.min.css";
-import Markdown from "react-markdown";
+import Markdown, { type Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 const CODE = /(```[\s\S]*?(?:```|$)|`[^`\n]*`)/;
 
-/** Ramène les écritures LaTeX courantes à celles de remark-math, sans toucher au code. */
+/** Turn the usual LaTeX delimiters into those of remark-math, outside code. */
 function normalizeMath(text: string) {
   return text
     .split(CODE)
@@ -16,7 +16,7 @@ function normalizeMath(text: string) {
         : part
             .replace(/\\\[([\s\S]+?)\\\]/g, (_, body: string) => `$$${body}$$`)
             .replace(/\\\((.+?)\\\)/g, (_, body: string) => `$${body.trim()}$`)
-            // une formule seule sur sa ligne est affichée centrée
+            // a formula alone on its line is centred
             .replace(
               /^([ \t]*)\$\$([\s\S]+?)\$\$[ \t]*$/gm,
               (_, indent: string, body: string) => {
@@ -28,11 +28,21 @@ function normalizeMath(text: string) {
     .join("");
 }
 
-/** Markdown avec tableaux et formules LaTeX. */
+const REMARK = [remarkGfm, remarkMath];
+const REHYPE = [rehypeKatex];
+const COMPONENTS: Components = {
+  a: ({ href, children }) => (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  ),
+};
+
+/** Markdown with tables and LaTeX formulas. */
 export function RichText({ text }: { text: string }) {
   return (
     <div className="rich">
-      <Markdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+      <Markdown remarkPlugins={REMARK} rehypePlugins={REHYPE} components={COMPONENTS}>
         {normalizeMath(text)}
       </Markdown>
     </div>

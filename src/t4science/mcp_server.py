@@ -1,8 +1,8 @@
-"""Outils offerts à l'agent, servis en MCP sur l'entrée et la sortie standard.
+"""Tools offered to the agent, served over MCP on standard input and output.
 
-Ces outils sont le seul accès de l'agent au projet. Le mode du projet est relu à chaque appel :
-en mode protégé, aucune valeur textuelle venue des données, aucun message d'erreur et aucune image
-ne sort.
+These tools are the only access of the agent to the project. The mode of the project is read again
+at each call: in protected mode, no text value from the data, no error message and no image goes
+out.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def _json(value: Any) -> str:
 
 
 def _compact(profile: reader.Profile) -> dict[str, Any]:
-    """Profil sans les champs vides, pour limiter la longueur des réponses."""
+    """Profile without its empty fields, to keep answers short."""
     data = {k: v for k, v in asdict(profile).items() if v not in (None, [], False)}
     data["columns"] = [
         {k: v for k, v in column.items() if v is not None} for column in data.get("columns", [])
@@ -45,170 +45,159 @@ def _compact(profile: reader.Profile) -> dict[str, Any]:
     return data
 
 
-def _matches(project: Project, pattern: str) -> list[Path]:
-    paths = [
-        p
-        for p in sorted(project.root.glob(pattern))
-        if p.is_file() and not p.is_relative_to(project.app_dir)
-    ]
-    if not paths:
-        raise NotFoundError(f"Aucun fichier ne correspond à {pattern}")
-    return [project.resolve(str(p.relative_to(project.root))) for p in paths[:MAX_BATCH]]
-
-
 def build_server(project: Project) -> FastMCP:
-    """Construit le serveur d'outils d'un projet."""
+    """Build the tool server of a project."""
     server = FastMCP("t4")
     store = FigureStore(project)
 
     def require_open() -> None:
-        if project.mode() != "ouvert":
+        if project.mode() != "open":
             raise InvalidInputError(
-                "Projet protégé : ce contenu ne peut pas t'être transmis. "
-                "L'utilisateur peut passer le projet en mode ouvert."
+                "Protected project: this content cannot be passed on to you. "
+                "The user can switch the project to open mode."
             )
 
     @server.tool()
-    def lister_fichiers() -> str:
-        """Liste les fichiers de données du projet, avec leur taille, et le mode du projet."""
-        files = [f"{f.path} ({f.size} octets)" for f in project.files()]
-        return _json({"mode": project.mode(), "nombre": len(files), "fichiers": files[:400]})
+    def list_files() -> str:
+        """List the data files of the project with their size, and the mode of the project.
+
+        A project can have several folders. The files of the added ones are named "@alias/path".
+        """
+        files = [f"{f.path} ({f.size} bytes)" for f in project.files()]
+        return _json({"mode": project.mode(), "count": len(files), "files": files[:400]})
 
     @server.tool()
-    def decrire_donnees(fichier: str, membre: str = "") -> str:
-        """Décrit un fichier : colonnes, types, valeurs manquantes, plages numériques.
+    def describe_data(file: str, member: str = "") -> str:
+        """Describe a file: columns, types, missing values, numerical ranges.
 
-        `fichier` peut être un motif (« *.yaml ») pour un lot de documents YAML ou JSON de même
-        structure. `membre` désigne un fichier à l'intérieur d'une archive.
+        `file` can be a pattern ("*.yaml") for a batch of YAML or JSON documents that share a
+        structure. `member` names a file inside an archive.
         """
-        if any(c in fichier for c in "*?["):
-            paths = _matches(project, fichier)
+        if any(c in file for c in "*?["):
+            names = project.glob(file)[:MAX_BATCH]
+            if not names:
+                raise NotFoundError("No file matches {path}", path=file)
+            paths = [project.resolve(name) for name in names]
             if all(reader.kind_of(p) == "document" for p in paths):
-                return _json({"lus": len(paths)} | _compact(reader.profile_documents(paths)))
-            first = str(paths[0].relative_to(project.root))
+                return _json({"read": len(paths)} | _compact(reader.profile_documents(paths)))
             return _json(
                 {
-                    "remarque": f"{len(paths)} fichiers ; seul {first} est décrit.",
-                    "profil": _compact(reader.profile(paths[0])),
+                    "note": f"{len(paths)} files match; only {names[0]} is described.",
+                    "profile": _compact(reader.profile(paths[0])),
                 }
             )
-        return _json(_compact(reader.profile(project.resolve(fichier), membre)))
+        return _json(_compact(reader.profile(project.resolve(file), member)))
 
     @server.tool()
-    def voir_extrait(fichier: str, membre: str = "") -> str:
-        """Montre les premières lignes d'un fichier. Refusé si le projet est protégé."""
+    def view_sample(file: str, member: str = "") -> str:
+        """Show the first rows of a file. Refused if the project is protected."""
         require_open()
-        sample = reader.preview(project.resolve(fichier), membre, limit=SAMPLE_ROWS)
+        sample = reader.preview(project.resolve(file), member, limit=SAMPLE_ROWS)
         return _json(asdict(sample))[:SAMPLE_CHARS]
 
-    @server.tool()
-    def aide_kit() -> str:
-        """Fonctions disponibles pour les scripts (t4fig et figpapier) et liste des modèles."""
-        models = "\n".join(f"- {name} : {doc}" for name, doc in gallery().items())
-        return f"{kit_help()}\n\n# Modèles de la galerie\n{models}"
+    @server.tool(name="kit_help")
+    def kit_reference() -> str:
+        """Functions available to scripts (t4fig and paperfig) and list of the gallery models."""
+        models = "\n".join(f"- {name}: {doc}" for name, doc in gallery().items())
+        return f"{kit_help()}\n\n# Gallery models\n{models}"
 
     @server.tool()
-    def lire_modele(nom: str) -> str:
-        """Donne le code d'un modèle de la galerie, à adapter aux données du projet."""
-        source = gallery_source(nom)
+    def read_model(name: str) -> str:
+        """Give the code of a gallery model, to adapt to the data of the project."""
+        source = gallery_source(name)
         if source is None:
-            raise NotFoundError(f"Modèle inconnu. Modèles : {', '.join(gallery())}")
-        return (
-            "# Dans ce modèle, remplace fp.style(...) par t4.style(), fp.figure(largeur=...) par "
-            "t4.figure(...), fp.sauver(...) par t4.exporter(fig), et les données synthétiques par "
-            f"celles du projet.\n{source}"
-        )
+            raise NotFoundError("Unknown model. Models: {names}", names=", ".join(gallery()))
+        return f"# Replace the synthetic data of this model with those of the project.\n{source}"
 
     @server.tool()
-    def lister_figures() -> str:
-        """Liste les figures du projet, la plus récente en tête."""
+    def list_figures() -> str:
+        """List the figures of the project, the latest first."""
         return _json(store.names())
 
     @server.tool()
-    def lire_figure(nom: str) -> str:
-        """Donne le script, le gabarit, les résultats et l'explication d'une figure existante."""
-        figure = store.get(nom)
+    def read_figure(name: str) -> str:
+        """Give the script, template, results and explanation of an existing figure."""
+        figure = store.get(name)
         return _json(
             {
-                "gabarit": figure.template,
-                "largeur": figure.width,
+                "template": figure.template,
+                "width": figure.width,
                 "script": figure.script,
-                "resultats": []
+                "results": []
                 if figure.stale
                 else describe_results(figure.results, figure.script, project.mode()),
-                "retouches_de_l_utilisateur": figure.style.for_agent(project.mode()),
-                "explication": figure.explanation and figure.explanation.explication.model_dump(),
-                "explication_a_jour": figure.explanation is not None
+                "style_edits_of_the_user": figure.style.for_agent(project.mode()),
+                "explanation": figure.explanation and figure.explanation.explanation.model_dump(),
+                "explanation_up_to_date": figure.explanation is not None
                 and not figure.explanation_stale,
             }
         )
 
     @server.tool()
-    def ecrire_figure(nom: str, script: str) -> str:
-        """Enregistre le script complet d'une figure, l'exécute et rend le rapport de contrôle.
+    def write_figure(name: str, script: str) -> str:
+        """Save the complete script of a figure, run it and return the inspection report.
 
-        `nom` : minuscules sans accent, chiffres et tirets, ex. « performance-puissance ».
-        Réutilise le même nom pour modifier une figure ; l'ancienne version est conservée.
+        `name`: lowercase letters without accents, digits and hyphens, e.g. "power-performance".
+        Use the same name to change a figure; the former version is kept.
         """
-        store.write_script(nom, script)
-        result = store.run(nom)
+        store.write_script(name, script)
+        result = store.run(name)
         answer = for_agent(result, project.mode())
-        figure = store.get(nom)
+        figure = store.get(name)
         if result.ok and (figure.explanation is None or figure.explanation_stale):
-            answer["a_faire"] = "Une fois la figure définitive, appelle expliquer_figure."
+            answer["next"] = "Once the figure is final, call explain_figure."
         return _json(answer)
 
     @server.tool()
-    def expliquer_figure(
-        nom: str,
-        en_bref: str,
-        lecture: str,
-        donnees: str,
+    def explain_figure(
+        name: str,
+        summary: str,
+        reading: str,
+        data: str,
         transformations: str,
-        constats: str,
-        limites: str = "",
+        findings: str,
+        limits: str = "",
     ) -> str:
-        """Écrit l'explication affichée sous la figure, en Markdown avec formules LaTeX ($...$).
+        """Write the explanation displayed under the figure, in Markdown with LaTeX ($...$).
 
-        `en_bref` : deux phrases au plus, la question posée et la réponse.
-        `lecture` : chaque axe (grandeur, unité, échelle, sens du mieux), puis les couleurs,
-        marqueurs, lignes, bandes et panneaux.
-        `donnees` : ce que contiennent les fichiers lus, ce qu'est une observation, l'effectif.
-        `transformations` : chaque étape entre le fichier et le tracé, dans l'ordre, avec sa formule
-        et le sens de chaque symbole.
-        `constats` : ce que montre la figure, chiffres à l'appui.
-        `limites` : ce que la figure ne permet pas de conclure, si c'est utile.
-        Un nombre calculé se cite par son marqueur, ex. « [[mediane#1]] », valable aussi dans une
-        formule. Il est remplacé par la valeur et son unité. « [[groupe#1]] » donne le nom du
-        groupe.
+        `summary`: two sentences at most, the question asked and the answer.
+        `reading`: each axis (quantity, unit, scale, direction of better), then the colours,
+        markers, lines, bands and panels.
+        `data`: what the files contain, what one observation is, the sample size.
+        `transformations`: each step between the file and the drawing, in order, with its formula
+        and the meaning of each symbol.
+        `findings`: what the figure shows, with numbers.
+        `limits`: what the figure does not allow to conclude, if useful.
+        A computed number is quoted by its marker, e.g. "[[median#1]]", also valid inside a formula.
+        It is replaced by the value and its unit. "[[group#1]]" gives the name of the group.
         """
         fields = {
-            "en_bref": en_bref,
-            "lecture": lecture,
-            "donnees": donnees,
+            "summary": summary,
+            "reading": reading,
+            "data": data,
             "transformations": transformations,
-            "constats": constats,
-            "limites": limites,
+            "findings": findings,
+            "limits": limits,
         }
         try:
             explanation = Explanation.model_validate(fields)
         except ValidationError as error:
             bad = ", ".join(str(e["loc"][0]) for e in error.errors())
-            raise InvalidInputError(f"Section vide ou trop longue : {bad}") from error
-        store.explain(nom, explanation)
-        return _json({"reussi": True})
+            raise InvalidInputError("Empty or too long section: {names}", names=bad) from error
+        store.explain(name, explanation)
+        return _json({"ok": True})
 
     @server.tool()
-    def voir_figure(nom: str) -> Image:
-        """Montre l'image d'une figure, pour juger du rendu. Refusé si le projet est protégé."""
+    def view_figure(name: str) -> Image:
+        """Show the image of a figure, to judge the result. Refused if the project is protected."""
         require_open()
-        return Image(data=shrink_png(store.export(nom, "figure.png")), format="png")
+        return Image(data=shrink_png(store.export(name, "figure.png")), format="png")
 
     return server
 
 
 def shrink_png(path: Path) -> bytes:
-    """Image réduite à une largeur raisonnable pour un modèle."""
+    """Image reduced to a reasonable width for a model."""
     with PillowImage.open(path) as image:
         image.thumbnail((IMAGE_WIDTH, IMAGE_WIDTH))
         buffer = io.BytesIO()
@@ -217,12 +206,12 @@ def shrink_png(path: Path) -> bytes:
 
 
 def main() -> None:
-    """Point d'entrée lancé par l'agent."""
+    """Entry point started for the agent."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--projet", type=Path, required=True)
-    root = parser.parse_args().projet.resolve()
+    parser.add_argument("--project", type=Path, required=True)
+    root = parser.parse_args().project.resolve()
     if not (root / APP_DIR).is_dir():
-        raise SystemExit("Ce dossier n'est pas un projet T4 Science.")
+        raise SystemExit("This folder is not a T4 Science project.")
     build_server(Project(root)).run()
 
 

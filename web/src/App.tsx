@@ -1,194 +1,215 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, message, type AppState, type DataFile, type Project } from "./api";
-import { Chat } from "./Chat";
-import { DataView } from "./DataView";
-import { FigureView } from "./FigureView";
+import { Tooltip } from "radix-ui";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { api, follow, message, type AppState, type Project, type Settings } from "./api";
+import { useUpdates } from "./desktop";
+import { Home } from "./Home";
+import { setLanguage, t } from "./i18n";
+import { ProjectDialog } from "./ProjectDialog";
+import { ProjectScreen } from "./ProjectScreen";
+import { remember, remembered } from "./remember";
+import { go, useRoute } from "./router";
+import { SettingsDialog } from "./settings/SettingsDialog";
+import { SharedContext, useCatalogs, type Question, type Section, type Shared } from "./shared";
 import { Sidebar } from "./Sidebar";
-import { useStyle } from "./style";
-import { StylePanel } from "./StylePanel";
-import { Welcome } from "./Welcome";
+import { applyTheme } from "./theme";
+import { Confirm, Resizer } from "./ui";
 
-export type Selection = { kind: "figure" | "file"; name: string } | null;
+const SIDEBAR = { min: 200, max: 420, usual: 268 };
+const ERROR_SECONDS = 6;
+
+/** Project being edited, or "new". */
+type Editing = Project | "new" | null;
 
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState("");
-  const load = useCallback(() => {
-    api.state().then(setState, (e) => setError(message(e)));
+  const [connected, setConnected] = useState(true);
+  const [section, setSection] = useState<Section | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [question, setQuestion] = useState<(Question & { answer: (yes: boolean) => void }) | null>(null);
+  const [notice, setNotice] = useState("");
+  const catalogs = useCatalogs();
+  const updates = useUpdates();
+  const route = useRoute();
+  const sidebar = useSidebar();
+  const unread = useUnread(projects, route.conversation);
+
+  useEffect(() => {
+    Promise.all([api.state(), api.settings()]).then(
+      ([found, saved]) => {
+        setState(found);
+        setSettings(saved);
+      },
+      (e) => setError(message(e)),
+    );
+    return follow<Project[]>("/api/events", setProjects, setConnected);
   }, []);
-  useEffect(load, [load]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), ERROR_SECONDS * 1000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const theme = settings?.theme;
+  useEffect(() => void (theme && applyTheme(theme)), [theme]);
+
+  const shared = useMemo<Shared | null>(
+    () =>
+      state && settings && {
+        state,
+        settings,
+        setSettings,
+        catalogs,
+        updates,
+        configure: (wanted = "general") => setSection(wanted),
+        confirm: (asked) => new Promise((answer) => setQuestion({ ...asked, answer })),
+        report: (e) => setNotice(message(e)),
+      },
+    [state, settings, catalogs, updates],
+  );
+
+  const project = projects?.find((p) => p.id === route.project);
+  // a project or a conversation that has been removed
+  const gone =
+    projects !== null &&
+    ((route.project && !project?.available) ||
+      (route.conversation && !project?.conversations.some((c) => c.id === route.conversation)));
+  const where = project?.available ? project.id : "";
+  useEffect(() => {
+    if (!gone) return;
+    // the list can arrive a little after the answer that creates a conversation
+    const timer = window.setTimeout(() => go(where, "", true), 800);
+    return () => window.clearTimeout(timer);
+  }, [gone, where]);
+
+  const opened = project?.available ? project.id : "";
+  useEffect(() => {
+    if (opened) api.openProject(opened).catch(() => undefined);
+  }, [opened]);
 
   if (error) return <p className="fatal">{error}</p>;
-  if (!state) return null;
-  if (!state.project) return <Welcome state={state} onOpened={load} />;
+  if (!shared || !projects) return null;
+  setLanguage(shared.settings.language);
+  document.title = project ? `${project.name} - T4 Science` : "T4 Science";
+
   return (
-    <Workbench
-      key={state.project.root}
-      state={state}
-      project={state.project}
-      onProject={(project) =>
-        project
-          ? setState({ ...state, project })
-          : void api.state().then((fresh) => setState({ ...fresh, project: null }))
-      }
-    />
+    <SharedContext.Provider value={shared}>
+      <Tooltip.Provider delayDuration={450} skipDelayDuration={200}>
+        <div
+          className="shell"
+          data-sidebar={sidebar.open ? "open" : "closed"}
+          style={{ "--sidebar": `${sidebar.width}px` } as CSSProperties}
+        >
+          <Sidebar
+            projects={projects}
+            route={route}
+            unread={unread}
+            onHide={sidebar.toggle}
+            onCreate={() => setEditing("new")}
+            onEdit={setEditing}
+          />
+          {sidebar.open && (
+            <Resizer
+              label={t("Width of the sidebar")}
+              value={sidebar.width}
+              min={SIDEBAR.min}
+              max={SIDEBAR.max}
+              at={(x) => x}
+              step={16}
+              onChange={sidebar.resize}
+            />
+          )}
+          <main className="main">
+            {project?.available ? (
+              <ProjectScreen
+                key={project.id}
+                project={project}
+                conversation={route.conversation}
+                sidebar={sidebar}
+                onEdit={() => setEditing(project)}
+              />
+            ) : (
+              <Home
+                projects={projects}
+                sidebar={sidebar}
+                onCreate={() => setEditing("new")}
+                onEdit={setEditing}
+              />
+            )}
+          </main>
+        </div>
+        {!connected && (
+          <p className="toast" role="status">
+            {t("Connection lost, trying again.")}
+          </p>
+        )}
+        {notice && (
+          <p className="toast error" role="alert">
+            {notice}
+          </p>
+        )}
+        {section && <SettingsDialog section={section} onSection={setSection} onClose={() => setSection(null)} />}
+        {editing && (
+          <ProjectDialog
+            project={editing === "new" ? undefined : editing}
+            onClose={() => setEditing(null)}
+          />
+        )}
+        {question && (
+          <Confirm
+            question={question}
+            onAnswer={(yes) => {
+              question.answer(yes);
+              setQuestion(null);
+            }}
+          />
+        )}
+      </Tooltip.Provider>
+    </SharedContext.Provider>
   );
 }
 
-interface WorkbenchProps {
-  state: AppState;
-  project: Project;
-  onProject: (project: Project | null) => void;
+export interface SidebarState {
+  open: boolean;
+  width: number;
+  toggle: () => void;
+  resize: (width: number) => void;
 }
 
-function Workbench({ state, project, onProject }: WorkbenchProps) {
-  const [files, setFiles] = useState<DataFile[]>([]);
-  const [figures, setFigures] = useState<string[]>([]);
-  const [selection, setSelection] = useState<Selection>(null);
-  const [revision, setRevision] = useState(0);
-  const [draft, setDraft] = useState("");
-
-  const refresh = useCallback(async () => {
-    const names = await api.figures();
-    setFigures(names);
-    setRevision((r) => r + 1);
-    return names;
-  }, []);
-
-  useEffect(() => {
-    api.files().then(setFiles, () => setFiles([]));
-    refresh().then(
-      (names) => names[0] && setSelection((s) => s ?? { kind: "figure", name: names[0]! }),
-      () => undefined,
-    );
-  }, [refresh]);
-
-  const onFigure = useCallback(
-    (name: string) => {
-      refresh().then(
-        (names) => names.includes(name) && setSelection({ kind: "figure", name }),
-        () => undefined,
-      );
-    },
-    [refresh],
-  );
-
-  const figure = selection?.kind === "figure" ? selection.name : "";
-  const [panel, setPanel] = useState<"chat" | "style">("chat");
-  const [running, setRunning] = useState(false);
-  const [element, setElement] = useState("");
-  const onExported = useCallback(() => void refresh().catch(() => undefined), [refresh]);
-  const editor = useStyle(figure, revision, onExported);
-  const shown = figure ? panel : "chat";
-  useEffect(() => setElement(""), [figure]);
-
-  const onAsk = useCallback((text: string) => {
-    setDraft(text);
-    setPanel("chat");
-  }, []);
-  const onPick = useCallback((id: string) => {
-    setElement(id);
-    if (id) setPanel("style");
-  }, []);
-
-  const { undo, redo } = editor;
+function useSidebar(): SidebarState {
+  const [open, setOpen] = useState(remembered("sidebar") !== "closed");
+  const [width, setWidth] = useState(Number(remembered("sidebar-width")) || SIDEBAR.usual);
+  const toggle = useCallback(() => setOpen((before) => !before), []);
+  useEffect(() => remember("sidebar", open ? "open" : "closed"), [open]);
+  useEffect(() => remember("sidebar-width", width), [width]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const typing = target.closest("textarea, [contenteditable], .cm-editor, input:not([type=range])");
-      if (shown !== "style" || typing || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "b") return;
       e.preventDefault();
-      if (e.shiftKey) redo();
-      else undo();
+      toggle();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [shown, undo, redo]);
-
-  return (
-    <div className="workbench">
-      <Sidebar
-        project={project}
-        files={files}
-        figures={figures}
-        revision={revision}
-        selection={selection}
-        onSelect={setSelection}
-        onProject={onProject}
-      />
-      <main className="stage">
-        {figure && (
-          <FigureView
-            key={figure}
-            name={figure}
-            templates={state.templates}
-            revision={revision}
-            onChanged={refresh}
-            onAsk={onAsk}
-            editor={editor}
-            selected={element}
-            onSelect={onPick}
-          />
-        )}
-        {selection?.kind === "file" && <DataView key={selection.name} path={selection.name} />}
-        {!selection && <EmptyStage count={files.length} onAsk={onAsk} />}
-      </main>
-      <aside className="side" aria-label="Conversation et style">
-        <div className="side-tabs" role="tablist">
-          <button role="tab" aria-selected={shown === "chat"} onClick={() => setPanel("chat")}>
-            Conversation
-            {running && shown !== "chat" && <i className="dot" title="Claude travaille" />}
-          </button>
-          <button
-            role="tab"
-            aria-selected={shown === "style"}
-            disabled={!figure}
-            onClick={() => setPanel("style")}
-          >
-            Style
-          </button>
-        </div>
-        {shown === "style" && (
-          <StylePanel key={figure} editor={editor} selected={element} onSelect={setElement} />
-        )}
-        <Chat
-          project={project}
-          figure={figure}
-          draft={draft}
-          onDraft={setDraft}
-          onFigure={onFigure}
-          hidden={shown !== "chat"}
-          onRunning={setRunning}
-        />
-      </aside>
-    </div>
-  );
+  }, [toggle]);
+  return { open, width, toggle, resize: setWidth };
 }
 
-const SUGGESTIONS = [
-  "Décris-moi ces données et propose trois figures utiles.",
-  "Compare les groupes entre eux et montre l'incertitude.",
-  "Trace la relation entre deux mesures, une couleur par catégorie.",
-];
-
-function EmptyStage({ count, onAsk }: { count: number; onAsk: (text: string) => void }) {
-  return (
-    <div className="empty">
-      <h1>Aucune figure pour l'instant</h1>
-      <p>
-        {count === 0
-          ? "Ce dossier ne contient aucun fichier de données lisible."
-          : `${count} fichier${count > 1 ? "s" : ""} dans ce dossier. Ouvre-les à gauche, ou demande une figure à droite.`}
-      </p>
-      {count > 0 && (
-        <ul className="suggestions">
-          {SUGGESTIONS.map((text) => (
-            <li key={text}>
-              <button onClick={() => onAsk(text)}>{text}</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+/** Conversations whose answer ended while another screen was shown. */
+function useUnread(projects: Project[] | null, current: string) {
+  const [unread, setUnread] = useState<ReadonlySet<string>>(new Set());
+  const working = useRef(new Set<string>());
+  useEffect(() => {
+    if (!projects) return;
+    const all = projects.flatMap((p) => p.conversations);
+    const ended = all.filter((c) => !c.running && working.current.has(c.id) && c.id !== current);
+    working.current = new Set(all.filter((c) => c.running).map((c) => c.id));
+    if (ended.length > 0) setUnread((before) => new Set([...before, ...ended.map((c) => c.id)]));
+  }, [projects, current]);
+  useEffect(() => {
+    setUnread((before) => (before.has(current) ? new Set([...before].filter((id) => id !== current)) : before));
+  }, [current]);
+  return unread;
 }
