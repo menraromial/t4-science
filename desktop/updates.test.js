@@ -9,16 +9,19 @@ const files = [
   { url: "t4-science-0.4.0-amd64.deb", size: 200 },
 ];
 
-function start(t, actions = {}) {
+function start(t, actions = {}, { file = "/tmp/t4.AppImage", installDeb, reopen } = {}) {
   const updater = Object.assign(new EventEmitter(), {
     autoDownload: true,
     checkForUpdates: async () => ({ isUpdateAvailable: true, updateInfo: { version: "0.4.0", files } }),
-    downloadUpdate: async () => updater.emit("download-progress", { percent: 45.7 }),
+    downloadUpdate: async () => {
+      updater.emit("download-progress", { percent: 45.7 });
+      return [file];
+    },
     quitAndInstall: () => assert.fail("installed without a request"),
     ...actions,
   });
   const states = [];
-  const updates = followUpdates(updater, (state) => states.push(state));
+  const updates = followUpdates(updater, (state) => states.push(state), reopen, installDeb);
   t.after(updates.stop);
   return { updater, updates, states };
 }
@@ -60,6 +63,32 @@ test("a refused password leaves the update ready", async (t) => {
   await settled();
   await updates.download();
   updates.install();
+  assert.deepEqual([updates.state().status, updates.state().failed], ["ready", "install"]);
+});
+
+test("a deb is installed while the window still answers", async (t) => {
+  const steps = [];
+  let finish;
+  const installDeb = (file) => new Promise((done) => (steps.push(file), (finish = done)));
+  const options = { file: "/tmp/t4 1.deb", installDeb, reopen: () => steps.push("reopened") };
+  const { updates } = start(t, {}, options);
+  await settled();
+  await updates.download();
+  const installed = updates.install();
+  void updates.install(); // a second click does nothing
+  assert.deepEqual([updates.state().status, steps], ["installing", ["/tmp/t4 1.deb"]]);
+  finish();
+  await installed;
+  assert.deepEqual(steps, ["/tmp/t4 1.deb", "reopened"]);
+});
+
+test("a deb that cannot be installed leaves the update ready", async (t) => {
+  const installDeb = () => Promise.reject(new Error("not authorised"));
+  const reopen = () => assert.fail("reopened");
+  const { updates } = start(t, {}, { file: "/tmp/t4.deb", installDeb, reopen });
+  await settled();
+  await updates.download();
+  await updates.install();
   assert.deepEqual([updates.state().status, updates.state().failed], ["ready", "install"]);
 });
 

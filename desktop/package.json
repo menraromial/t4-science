@@ -3,7 +3,7 @@
   "productName": "T4 Science",
   "desktopName": "t4-science.desktop",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Research figures and analyses assisted by an AI agent",
   "homepage": "https://github.com/menraromial/t4-science",
   "author": {

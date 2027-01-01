@@ -32,8 +32,12 @@ import json, os, subprocess, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-state = Path(os.environ["TEST_STATE"])
+folder = os.environ.get("CLAUDE_CONFIG_DIR") or os.environ.get("CODEX_HOME")
+state = Path(folder, "token") if folder else Path(os.environ["TEST_STATE"])
 words = sys.argv[1:]
+if "logout" in words:
+    state.unlink()
+    sys.exit()
 if "status" in words:
     if words[0] == "auth":
         print(json.dumps({{"loggedIn": state.exists(), "email": "someone@example.org"}}))
@@ -58,6 +62,8 @@ if not good:
     sys.exit("Invalid code")
 state.touch()
 """
+
+DRAFT = {"name": "Codex", "kind": "codex", "env": {"TEST_STATE": None}}
 
 ACP_AGENT = r"""
 import json, subprocess, sys, time
@@ -147,6 +153,44 @@ def test_code_is_passed_to_the_command(client: TestClient, pages: list[str]) -> 
     assert client.post("/api/sign-in/code", json={"code": "late"}).status_code == 422
 
 
+def test_removing_a_provider_deletes_its_account_only(
+    client: TestClient, pages: list[str], tmp_path: Path
+) -> None:
+    def access() -> tuple[bool, bool]:
+        found = client.get("/api/sign-in/access", params={"provider": "codex"}).json()
+        return found["signed_in"], found["own"]
+
+    def accounts() -> int:
+        return len(list((tmp_path / "data" / "accounts").glob("*/token")))
+
+    machine = tmp_path / "signed-in"
+    machine.touch()
+    assert access() == (True, False)
+    for _ in range(2):  # the second account takes the place of the first one
+        _start(client, "chatgpt", provider="codex")
+        _wait(client)
+        assert (access(), accounts()) == ((True, True), 1)
+    client.put("/api/providers/codex", json=DRAFT | {"command": str(tmp_path / "agent")})
+    assert access() == (True, True)  # the form does not know the account, and keeps it
+
+    client.delete("/api/providers/codex")
+    assert list((tmp_path / "data" / "accounts").iterdir()) == []
+    assert machine.exists()
+
+
+def test_failed_sign_in_keeps_the_former_account(client: TestClient, pages: list[str]) -> None:
+    def access() -> bool:
+        params = {"provider": "claude"}
+        return bool(client.get("/api/sign-in/access", params=params).json()["signed_in"])
+
+    for code, state in (("good-code", "done"), ("wrong", "failed")):
+        _start(client, "claude-plan", provider="claude")
+        _wait(client, "asks_code", True)
+        client.post("/api/sign-in/code", json={"code": code})
+        _wait(client, "state", state)
+        assert access()
+
+
 def test_failures_are_explained(client: TestClient, pages: list[str]) -> None:
     client.put("/api/settings", json={"language": "fr"})
     _start(client, "claude-plan", provider="claude")
@@ -166,6 +210,7 @@ def test_cancel_stops_the_command(client: TestClient, pages: list[str], tmp_path
 
     assert client.get("/api/sign-in").json() is None
     assert list((tmp_path / "data" / "agent").iterdir()) == []
+    assert list((tmp_path / "data" / "accounts").iterdir()) == []
 
 
 def test_sign_in_has_a_limit(
@@ -188,6 +233,8 @@ def test_agent_opens_its_page_from_the_sandbox(
     _start(client, "web", provider=added.id)
     _wait(client)
     assert pages == ["https://example.org/web"]
+    access = client.get("/api/sign-in/access", params={"provider": added.id}).json()
+    assert (access["signed_in"], access["own"]) == (True, True)
 
 
 def test_only_browser_methods_are_offered() -> None:

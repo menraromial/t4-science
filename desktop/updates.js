@@ -2,14 +2,33 @@
 // Updates of the application, from the releases published on GitHub. Nothing is downloaded nor
 // installed before the user asks for it.
 
+const { execFile } = require("node:child_process");
+
 const PERIOD = 6 * 3600 * 1000;
+// the second command installs what a new version would depend on
+const INSTALL = 'dpkg -i "$1" || { apt-get install -f -y && dpkg -i "$1"; }';
+
+/** Ask for the password, then install a deb. The library would freeze the window meanwhile. */
+function installPackage(file) {
+  return new Promise((resolve, reject) => {
+    const command = ["--disable-internal-agent", "/bin/sh", "-c", INSTALL, "sh", file];
+    execFile("pkexec", command, { maxBuffer: 1 << 26 }, (error, _output, errors) => {
+      if (!error) return resolve();
+      process.stderr.write(`${errors}\n`);
+      reject(error);
+    });
+  });
+}
 
 /**
  * @param updater `autoUpdater` of electron-updater.
  * @param publish receives the state each time it changes. Its `status` is "none", "checking",
- * "available", "downloading" or "ready"; `failed` names the last action that did not work.
+ * "available", "downloading", "ready" or "installing"; `failed` names the last action that did not
+ * work.
+ * @param reopen closes the application and starts the one that has just been installed.
  */
-function followUpdates(updater, publish) {
+function followUpdates(updater, publish, reopen, installDeb = installPackage) {
+  let file = "";
   updater.autoDownload = false;
   // without a click on "Restart", closing the application only closes it
   updater.autoInstallOnAppQuit = false;
@@ -45,18 +64,25 @@ function followUpdates(updater, publish) {
     if (state.status !== "available") return;
     set({ status: "downloading", percent: 0, failed: "" });
     try {
-      await updater.downloadUpdate();
+      [file] = await updater.downloadUpdate();
       set({ status: "ready", percent: 100 });
     } catch {
       set({ status: "available", failed: "download" });
     }
   }
 
-  /** Close the application, replace it and open it again. */
-  function install() {
+  /** Replace the application and open it again. */
+  async function install() {
     if (state.status !== "ready") return;
     set({ failed: "" });
-    updater.quitAndInstall();
+    if (!file.endsWith(".deb")) return updater.quitAndInstall();
+    set({ status: "installing" });
+    try {
+      await installDeb(file);
+      reopen();
+    } catch {
+      set({ status: "ready", failed: "install" });
+    }
   }
 
   void check({ silent: true });

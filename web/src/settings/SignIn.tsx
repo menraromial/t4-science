@@ -1,14 +1,20 @@
-import { CircleCheck, ExternalLink, LogIn } from "lucide-react";
+import { CircleCheck, ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, message, type Access, type SignInTarget, type SignInView } from "../api";
 import { t, type TextKey } from "../i18n";
 import { Spinner } from "../ui";
 
 const POLL_MS = 1000;
-const NOTHING: Access = { installed: false, ways: [], signed_in: null, account: "" };
+const NOTHING: Access = {
+  installed: false,
+  ways: [],
+  signed_in: null,
+  account: "",
+  own: false,
+};
 
 const WAYS: Record<string, [TextKey, TextKey?]> = {
-  "claude-plan": ["Sign in to Claude Code", "With a Claude subscription, through the installed command."],
+  "claude-plan": ["Sign in to Claude Code", "With a Claude subscription."],
   "claude-console": ["Sign in with the Anthropic Console", "Billed by use, like an API key."],
   chatgpt: ["Sign in with ChatGPT"],
   openrouter: ["Sign in with OpenRouter"],
@@ -34,17 +40,17 @@ export function useAccess(target: SignInTarget, wanted: boolean) {
 
 interface Props {
   access: Access | "asking";
-  name: string;
   target: SignInTarget;
   onDone: (provider: string) => void;
-  /** Add the provider as it is, when its command is already signed in. */
+  /** Add the preset as it is, with the sign-in of the machine. */
   onAdd?: () => void;
 }
 
 /** Sign-in that goes through the browser of the user and comes back by itself. */
-export function SignIn({ access, name, target, onDone, onAdd }: Props) {
+export function SignIn({ access, target, onDone, onAdd }: Props) {
   const [view, setView] = useState<SignInView | null>(null);
   const [error, setError] = useState("");
+  const [another, setAnother] = useState(false);
   const waiting = view?.state === "waiting";
   const done = useRef(onDone);
   done.current = onDone;
@@ -83,48 +89,69 @@ export function SignIn({ access, name, target, onDone, onAdd }: Props) {
     setView(null);
     void api.cancelSignIn().catch(() => {});
   };
-
   if (waiting) return <Waiting view={view} onCancel={cancel} onError={setError} error={error} />;
+
+  const { account, own } = access;
+  const isKey = access.ways[0]?.id === "openrouter";
   const signedIn = access.signed_in === true;
+  const choosing = !signedIn || another;
   return (
     <section className="sign-in">
       {signedIn && (
-        <p className="signed-in">
-          <CircleCheck size={17} aria-hidden="true" />
-          {access.account ? t("Signed in as {account}", { account: access.account }) : t("Signed in")}
-        </p>
+        <div>
+          <p className="signed-in">
+            <CircleCheck size={17} aria-hidden="true" />
+            {account ? t("Signed in as {account}", { account }) : t("Signed in")}
+          </p>
+          {!isKey && (
+            <small>
+              {own ? t("Only T4 Science uses this sign-in.") : t("This is the sign-in of this machine, which your terminal also uses.")}
+            </small>
+          )}
+        </div>
       )}
-      {signedIn && onAdd && (
-        <button type="button" className="button primary big" onClick={onAdd}>
-          {t("Add this provider")}
-        </button>
-      )}
-      {access.ways.map(({ id, name: given }, i) => {
-        const [label, hint] = WAYS[id] ?? [];
-        return (
-          <div key={id}>
-            <button
-              type="button"
-              className={i === 0 && !signedIn ? "button primary big" : "button big"}
-              onClick={() => start(id)}
-            >
-              <LogIn size={16} aria-hidden="true" />
-              {label ? t(label) : given}
+      {signedIn && !another && (
+        <div className="form-actions">
+          {onAdd && (
+            <button type="button" className="button primary big" onClick={onAdd}>
+              {t("Use this account")}
             </button>
-            {hint && <small>{t(hint)}</small>}
-          </div>
-        );
-      })}
+          )}
+          <button type="button" className={onAdd ? "button big" : "button"} onClick={() => setAnother(true)}>
+            {t("Use another account")}
+          </button>
+        </div>
+      )}
+      {choosing && (
+        <>
+          {access.ways.map(({ id, name: given }, i) => {
+            const [label, hint] = WAYS[id] ?? [];
+            return (
+              <div key={id}>
+                <button
+                  type="button"
+                  className={i === 0 ? "button primary big" : "button big"}
+                  onClick={() => start(id)}
+                >
+                  {label ? t(label) : given}
+                  <ExternalLink size={15} aria-hidden="true" />
+                </button>
+                {hint && <small>{t(hint)}</small>}
+              </div>
+            );
+          })}
+          <p className="hint">
+            {isKey
+              ? t("Your browser opens the page of OpenRouter, which gives a key to T4 Science. You can revoke it on its site.")
+              : t("Your browser opens the page of the provider, and this window follows by itself. The sign-in of your terminal does not change.")}
+          </p>
+        </>
+      )}
       {error && (
         <p className="error-text" role="alert">
           {error}
         </p>
       )}
-      <p className="hint">
-        {access.ways[0]?.id === "openrouter"
-          ? t("Your browser opens the page of OpenRouter, which gives a key to T4 Science. You can revoke it on its site.")
-          : t("Your browser opens the page of the provider. {name} keeps the sign-in itself: T4 Science does not see your password.", { name })}
-      </p>
     </section>
   );
 }

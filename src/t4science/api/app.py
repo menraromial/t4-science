@@ -88,6 +88,9 @@ def _add_guards(app: FastAPI, workspace: Workspace, token: str | None) -> None:
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = CSP
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if not request.url.path.startswith(("/api/", "/assets/")):
+            # a page kept by the browser would show the former interface after an update
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
     @app.exception_handler(T4Error)

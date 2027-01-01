@@ -6,8 +6,6 @@ export const fr = {
     "Un projet réunit les dossiers qui contiennent tes données. Les figures vont dans un sous-dossier nommé t4-figures, et tes fichiers ne sont pas modifiés.",
   "A provider":
     "Un fournisseur",
-  "Add this provider":
-    "Ajouter ce fournisseur",
   "An agent is still answering. Restarting now stops it.":
     "Un agent répond encore. Redémarrer maintenant l'arrête.",
   "API key":
@@ -190,8 +188,8 @@ export const fr = {
     "Supprimer cette conversation ?",
   "Delete this model ({size})":
     "Supprimer ce modèle ({size})",
-  "Delete this provider and its keys?":
-    "Supprimer ce fournisseur et ses clés ?",
+  "Delete this provider, its keys and the account signed in here? The sign-in of your terminal stays.":
+    "Supprimer ce fournisseur, ses clés et le compte connecté ici ? La connexion de ton terminal reste.",
   "Describe the figure or the analysis you want. The agent writes the script, runs it and fixes the layout defects.":
     "Décris la figure ou l'analyse que tu veux. L'agent écrit le script, le lance et corrige les défauts de mise en page.",
   "Describe the file {path} and suggest useful figures.":
@@ -446,6 +444,10 @@ export const fr = {
     "Aucun sous-dossier ici.",
   "None":
     "Aucune",
+  "Installing the update":
+    "Installation de la mise à jour",
+  "Installing. The application opens again by itself, in about a minute.":
+    "Installation en cours. L'application se rouvre toute seule dans une minute environ.",
   "Not installed":
     "Absent de cette machine",
   "Not signed in":
@@ -460,6 +462,8 @@ export const fr = {
     "Une colonne",
   "Online APIs":
     "API en ligne",
+  "Only T4 Science uses this sign-in.":
+    "Seul T4 Science utilise cette connexion.",
   "Opacity":
     "Opacité",
   "Open":
@@ -720,8 +724,8 @@ export const fr = {
     "L'essai envoie une question très courte au fournisseur.",
   "The update could not be installed. The current version still works.":
     "La mise à jour n'a pas pu être installée. La version actuelle fonctionne toujours.",
-  "The update is downloaded. The application closes, installs it and opens again.":
-    "La mise à jour est téléchargée. L'application se ferme, l'installe et se rouvre.",
+  "The update is downloaded. The application installs it and opens again by itself.":
+    "La mise à jour est téléchargée. L'application l'installe et se rouvre toute seule.",
   "Theme":
     "Thème",
   "They are passed on to the agent, which relies on them for the explanation.":
@@ -740,6 +744,8 @@ export const fr = {
     "Cette figure n'a pas encore été produite.",
   "This folder is not there any more: {path}":
     "Ce dossier n'existe plus ({path})",
+  "This is the sign-in of this machine, which your terminal also uses.":
+    "C'est la connexion de cette machine, que ton terminal utilise aussi.",
   "This machine":
     "Cette machine",
   "This model accepts images":
@@ -782,8 +788,12 @@ export const fr = {
     "Mets à jour l'explication de la figure {name}.",
   "Updates":
     "Mises à jour",
+  "Use another account":
+    "Utiliser un autre compte",
   "Use the whole width":
     "Utiliser toute la largeur",
+  "Use this account":
+    "Utiliser ce compte",
   "Use “{name}”":
     "Utiliser « {name} »",
   "Uses the command installed on this machine, with its own sign-in.":
@@ -822,20 +832,20 @@ export const fr = {
     "Largeur des figures",
   "Width of the sidebar":
     "Largeur de la barre latérale",
+  "With a Claude subscription.":
+    "Avec un abonnement Claude.",
   "Working…":
     "Travaille…",
   "Writing what you said…":
     "Transcription…",
-  "With a Claude subscription, through the installed command.":
-    "Avec un abonnement Claude, par la commande installée.",
   "You have the latest version.":
     "Tu as la dernière version.",
   "You have version {version}.":
     "Tu as la version {version}.",
   "Your browser opens the page of OpenRouter, which gives a key to T4 Science. You can revoke it on its site.":
     "Ton navigateur ouvre la page d'OpenRouter, qui donne une clé à T4 Science. Tu peux la révoquer sur son site.",
-  "Your browser opens the page of the provider. {name} keeps the sign-in itself: T4 Science does not see your password.":
-    "Ton navigateur ouvre la page du fournisseur. {name} garde lui-même la connexion : T4 Science ne voit pas ton mot de passe.",
+  "Your browser opens the page of the provider, and this window follows by itself. The sign-in of your terminal does not change.":
+    "Ton navigateur ouvre la page du fournisseur, et cette fenêtre suit toute seule. La connexion de ton terminal ne change pas.",
   "Your projects":
     "Tes projets",
   "Your voice does not leave this machine.":

@@ -117,7 +117,7 @@ La régression symbolique, qui cherche une formule sans catalogue, pourra s'ajou
 - La réponse est dans la langue demandée par l'utilisateur, sinon dans celle des réglages, sinon dans celle du message.
 - L'utilisateur peut écrire des consignes pour tous ses projets et d'autres pour un seul.
 - Des préréglages remplissent les champs pour les fournisseurs courants. Une commande ou une adresse personnelle s'ajoute de la même façon.
-- L'utilisateur se connecte à un fournisseur dans son navigateur, et l'application suit toute seule. La commande du fournisseur s'en charge et garde le résultat ; l'application ne voit ni mot de passe ni jeton. OpenRouter donne une clé à la place. Tout peut encore être saisi à la main.
+- L'utilisateur se connecte à un fournisseur dans son navigateur, et l'application suit toute seule. La commande du fournisseur s'en charge et garde le résultat ; l'application ne voit ni mot de passe ni jeton. OpenRouter donne une clé à la place. Une connexion faite dans l'application a son propre dossier ; celle de la machine peut servir mais n'est jamais modifiée, et supprimer un fournisseur efface la connexion faite pour lui. Tout peut encore être saisi à la main.
 - Les clés sont écrites dans un fichier séparé, lisible par le seul compte de l'utilisateur, et l'interface ne les reçoit jamais.
 - Codex et les agents ACP s'exécutent dans un bac à sable qui masque le dossier personnel, sauf les dossiers que leurs réglages indiquent.
 - L'agent n'accède à aucun fichier directement. Il passe par des outils fournis par l'application (protocole MCP), qui sont les mêmes pour tous les agents.

@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, LogIn, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Access, type Preset, type Provider, type ProviderDraft } from "../api";
 import { count, t, type TextKey } from "../i18n";
@@ -43,7 +43,14 @@ const presetDraft = (p: Preset): ProviderDraft => ({
 export function Providers() {
   const { settings, setSettings, catalogs, report } = useShared();
   const [step, setStep] = useState<Step>({ at: "list" });
+  const [changes, setChanges] = useState(0);
   const reload = () => api.settings().then(setSettings, report);
+  /** The account of a provider has changed: its card asks everything again. */
+  const renewed = (id: string) => {
+    catalogs.forget(id);
+    setChanges((n) => n + 1);
+    void reload();
+  };
 
   if (step.at === "list") {
     return (
@@ -55,7 +62,7 @@ export function Providers() {
         <ul className="provider-cards">
           {settings.providers.map((provider) => (
             <ProviderCard
-              key={provider.id}
+              key={`${provider.id} ${changes}`}
               provider={provider}
               onEdit={() => setStep({ at: "form", provider })}
               onEnable={(enabled) =>
@@ -88,9 +95,7 @@ export function Providers() {
           provider={step.provider}
           preset={step.preset}
           onDone={(id) => {
-            if (id) catalogs.load(id, true);
-            else if (step.provider) catalogs.forget(step.provider.id);
-            void reload();
+            renewed(id ?? step.provider?.id ?? "");
             setStep({ at: "list" });
           }}
         />
@@ -125,7 +130,6 @@ function ProviderPage({ provider, preset, onDone }: PageProps) {
       )}
       <SignIn
         access={access}
-        name={shown?.name ?? ""}
         target={provider ? { provider: provider.id } : { preset: preset?.name ?? "" }}
         onDone={onDone}
         onAdd={
@@ -212,7 +216,6 @@ function ProviderCard({ provider, onEdit, onEnable }: CardProps) {
           aria-label={t("Sign in to {name}", { name })}
           onClick={onEdit}
         >
-          <LogIn size={14} aria-hidden="true" />
           {t("Sign in")}
         </button>
       )}

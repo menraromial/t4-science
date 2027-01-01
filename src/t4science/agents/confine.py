@@ -12,7 +12,7 @@ import os
 import shutil
 import sys
 import tempfile
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Final
@@ -101,8 +101,12 @@ def confined(
     writable: Iterable[Path],
     socket: Path | None,
     home: Path | None = None,
+    kept_in: Mapping[Path, Path] | None = None,
 ) -> list[str]:
-    """Command that starts an agent in the sandbox. `command[0]` is an absolute path."""
+    """Command that starts an agent in the sandbox. `command[0]` is an absolute path.
+
+    `kept_in` gives the folder that the agent finds in the place of one of its `writable` folders.
+    """
     bwrap = shutil.which("bwrap")
     if bwrap is None:
         raise T4Error("bubblewrap is missing. Install it with: sudo apt install bubblewrap")
@@ -124,8 +128,10 @@ def confined(
         if any(map(prefix.is_relative_to, masked)) and not _already_visible(prefix, home):
             line += ["--ro-bind", str(prefix), str(prefix)]
     for path in writable:
+        source = (kept_in or {}).get(path, path)
         path.mkdir(parents=True, exist_ok=True)
-        line += ["--bind", str(path), str(path)]
+        source.mkdir(parents=True, exist_ok=True)
+        line += ["--bind", str(source), str(path)]
     if socket is not None:
         line += ["--bind", str(socket), INNER_SOCKET, "--ro-bind", str(BRIDGE), INNER_BRIDGE]
     return [*line, "--dir", INNER_DIR, "--chdir", INNER_DIR, *command]

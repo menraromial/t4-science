@@ -182,6 +182,8 @@ export interface Access {
   ways: { id: string; name: string }[];
   signed_in: boolean | null;
   account: string;
+  /** The sign-in was made here, and is not the one of the machine. */
+  own: boolean;
 }
 
 /** A sign-in that continues in the browser. */

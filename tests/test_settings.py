@@ -13,6 +13,7 @@ from conftest import SCRIPT
 from fastapi.testclient import TestClient
 from messages import user_messages
 
+from t4science import __version__
 from t4science.agents.openai_api import OpenAIConnector
 from t4science.agents.providers import PRESETS, connector
 from t4science.api.app import create_app
@@ -159,6 +160,17 @@ def test_token_is_needed_when_there_is_one(workspace: Workspace) -> None:
     assert client.get("/api/state").status_code == 401
     client.get("/api/login", params={"token": "t" * 43}, follow_redirects=False)
     assert client.get("/api/state").status_code == 200
+
+
+def test_browser_asks_again_for_the_page(workspace: Workspace, tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text("<p>T4</p>", encoding="utf-8")
+    response = TestClient(create_app(workspace, tmp_path)).get("/")
+    assert (response.text, response.headers["cache-control"]) == ("<p>T4</p>", "no-cache")
+
+
+def test_shown_version_is_the_one_of_the_desktop_application() -> None:
+    package = Path(__file__).parents[1] / "desktop" / "package.json"
+    assert json.loads(package.read_text(encoding="utf-8"))["version"] == __version__
 
 
 FORMER_SCRIPT = """\

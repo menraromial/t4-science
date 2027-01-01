@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { remember, remembered } from "./remember";
 
 export interface UpdateState {
-  status: "none" | "checking" | "available" | "downloading" | "ready";
+  status: "none" | "checking" | "available" | "downloading" | "ready" | "installing";
   version: string;
   /** Size of the package, in bytes. */
   size: number;

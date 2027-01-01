@@ -31,7 +31,7 @@ class Catalogs:
         self, provider: Provider, agent: AgentConnector, *, refresh: bool = False
     ) -> Catalog:
         """Saved catalog, or a fresh one. A failure gives the saved one when there is one."""
-        source = f"{provider.kind} {provider.command} {provider.base_url}"
+        source = f"{provider.kind} {provider.command} {provider.base_url} {provider.account}"
         saved = self._saved.get(provider.id)
         if saved is not None and saved.get("source") != source:
             saved = None

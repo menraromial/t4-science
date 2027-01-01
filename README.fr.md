@@ -13,14 +13,14 @@ Télécharge un paquet depuis la [page des versions](https://github.com/menrarom
 Sous Ubuntu et Debian :
 
 ```bash
-sudo apt install ./t4-science-0.4.0-amd64.deb
+sudo apt install ./t4-science-0.4.1-amd64.deb
 ```
 
 Ailleurs, installe `bubblewrap` et les polices Liberation avec ton gestionnaire de paquets, puis lance l'AppImage :
 
 ```bash
-chmod +x t4-science-0.4.0-x86_64.AppImage
-./t4-science-0.4.0-x86_64.AppImage
+chmod +x t4-science-0.4.1-x86_64.AppImage
+./t4-science-0.4.1-x86_64.AppImage
 ```
 
 Ubuntu 24.04 bloque `bubblewrap` par défaut. Si une figure échoue avec `setting up uid map: Permission denied`, charge le profil fourni par Ubuntu :
@@ -63,12 +63,12 @@ Sous la zone de message, choisis pour chaque message le fournisseur, l'un de ses
 
 Il y a quatre sortes de fournisseurs :
 
-- Claude Code, avec la connexion de la commande installée ;
-- Codex, avec la connexion de la commande installée ;
+- Claude Code, avec le compte de cette machine ou un autre ;
+- Codex, avec le compte de cette machine ou un autre ;
 - tout agent qui parle l'[Agent Client Protocol](https://agentclientprotocol.com) (Gemini CLI, OpenCode, GitHub Copilot CLI et d'autres sont préremplis), ou ta propre commande ;
 - tout serveur qui propose `/chat/completions` au format d'OpenAI, en ligne (OpenAI, Mistral, DeepSeek, OpenRouter) ou sur ta machine (Ollama, LM Studio, vLLM), ou ta propre adresse.
 
-**Se connecter** ouvre la page du fournisseur dans ton navigateur, et l'application suit quand tu as terminé. Cela marche avec Claude Code, Codex, OpenRouter et les agents ACP qui le proposent, comme Gemini CLI et Auggie. La commande installée fait la connexion et la garde, comme dans un terminal ; OpenRouter, lui, donne une clé à l'application. Tu peux aussi saisir toi-même une clé, une commande ou des variables d'environnement. C'est la seule façon pour les autres API, dont le formulaire contient un lien vers la page de création des clés, et pour GitHub Copilot CLI, qui demande un jeton dans `COPILOT_GITHUB_TOKEN`, car sa propre connexion va dans le trousseau du système, masqué par le bac à sable.
+**Se connecter** ouvre la page du fournisseur dans ton navigateur, et l'application suit quand tu as terminé. Cela marche avec Claude Code, Codex, OpenRouter et les agents ACP qui le proposent, comme Gemini CLI et Auggie. La commande installée fait la connexion et la garde dans un dossier à part, sous `~/.local/share/t4-science/accounts` ; OpenRouter, lui, donne une clé à l'application. La connexion de ton terminal peut aussi servir, et T4 Science ne la modifie jamais. Supprimer un fournisseur efface la connexion faite pour lui. La même commande peut être ajoutée plusieurs fois, chacune avec son compte. Tu peux aussi saisir toi-même une clé, une commande ou des variables d'environnement. C'est la seule façon pour les autres API, dont le formulaire contient un lien vers la page de création des clés, et pour GitHub Copilot CLI, qui demande un jeton dans `COPILOT_GITHUB_TOKEN`, car sa propre connexion va dans le trousseau du système, masqué par le bac à sable.
 
 Anthropic [n'autorise pas une autre application à proposer la connexion claude.ai](https://code.claude.com/docs/en/legal-and-compliance) comme la sienne. T4 Science lance la commande `claude auth login` telle quelle et n'en reçoit jamais le résultat. Si ton usage dépasse l'usage personnel, passe par la Console Anthropic ou par une clé d'API.
 

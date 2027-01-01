@@ -74,9 +74,28 @@ PRESETS: Final[list[dict[str, Any]]] = [
 ]
 
 
+# where these commands keep their sign-in and their sessions
+STATE_VARIABLES: Final = {"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME"}
+
+
+def account_folder(account: str, work_dir: Path) -> Path | None:
+    """Folder of a sign-in made by the application, next to the working folder of the agents."""
+    return work_dir.parent / "accounts" / account if account else None
+
+
+def provider_environment(provider: Provider, secrets: Secrets, work_dir: Path) -> dict[str, str]:
+    """Variables given to the command of a provider."""
+    folder = account_folder(provider.account, work_dir)
+    if folder is None or provider.kind not in STATE_VARIABLES:
+        return secrets.env
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return secrets.env | {STATE_VARIABLES[provider.kind]: str(folder)}
+
+
 def connector(provider: Provider, secrets: Secrets, work_dir: Path) -> AgentConnector:
     """Build the connector of a provider."""
-    key = f"{provider.kind}:{provider.id}"
+    # another account does not have the former sessions
+    key = ":".join(filter(None, (provider.kind, provider.id, provider.account)))
     match provider.kind:
         case "claude" | "codex":
             kind = ClaudeConnector if provider.kind == "claude" else CodexConnector
@@ -87,7 +106,7 @@ def connector(provider: Provider, secrets: Secrets, work_dir: Path) -> AgentConn
                 program=_program(provider.command) or provider.kind,
                 model=provider.model,
                 effort=provider.effort,
-                environment=secrets.env,
+                environment=provider_environment(provider, secrets, work_dir),
             )
         case "acp":
             return AcpConnector(
@@ -99,6 +118,7 @@ def connector(provider: Provider, secrets: Secrets, work_dir: Path) -> AgentConn
                 effort=provider.effort,
                 writable=provider.writable,
                 environment=secrets.env,
+                account=account_folder(provider.account, work_dir),
             )
         case "openai":
             return OpenAIConnector(

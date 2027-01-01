@@ -253,6 +253,21 @@ def _openai(
     )
 
 
+def test_agent_finds_the_folders_of_its_own_account(tmp_path: Path) -> None:
+    home, account = tmp_path / "home", tmp_path / "account"
+    shared, own = home / ".agent", account / ".agent"
+    for folder, text in ((shared, "machine"), (own, "own")):
+        folder.mkdir(parents=True)
+        (folder / "who").write_text(text, encoding="utf-8")
+    command = ["/bin/sh", "-c", f"cat {shared}/who; touch {shared}/new"]
+    line = confined(
+        command, hidden=[], writable=[shared], socket=None, home=home, kept_in={shared: own}
+    )
+
+    done = subprocess.run(line, capture_output=True, text=True, check=True)
+    assert (done.stdout, (own / "new").exists(), (shared / "new").exists()) == ("own", True, False)
+
+
 def test_openai_loop_calls_tools_and_resumes(project: Project, tmp_path: Path) -> None:
     sent: list[dict[str, Any]] = []
     answers = [

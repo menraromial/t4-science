@@ -110,7 +110,14 @@ function isAllowed(permission, details) {
 function offerUpdates() {
   const updates =
     app.isPackaged && autoUpdater.isUpdaterActive()
-      ? followUpdates(autoUpdater, (state) => window?.webContents.send("updates:changed", state))
+      ? followUpdates(
+          autoUpdater,
+          (state) => window?.webContents.send("updates:changed", state),
+          () => {
+            app.relaunch();
+            app.quit();
+          },
+        )
       : null;
   const answer = (name, action) =>
     ipcMain.handle(`updates:${name}`, (event) => {
@@ -190,6 +197,8 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(async () => {
       await followTheme();
+      // the page comes from this machine: a kept one could only be that of a former version
+      await session.defaultSession.clearCache();
       offerUpdates();
       openWindow();
       // the server takes a few seconds: the window is shown at once

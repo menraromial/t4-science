@@ -1,8 +1,11 @@
 """Sign-in to a provider in the browser.
 
 The command of the provider does the sign-in and keeps its result, as it does in a terminal: the
-application sees neither a password nor a token. OpenRouter is the exception, since its sign-in is
+application reads neither a password nor a token. OpenRouter is the exception, since its sign-in is
 made to give a key to an application.
+
+A sign-in made here has its own folder. The one of the machine, which a terminal and other
+applications use, is never changed. Removing a provider also deletes the sign-in made for it.
 """
 
 from __future__ import annotations
@@ -11,10 +14,12 @@ import asyncio
 import json
 import logging
 import re
+import shutil
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from secrets import token_hex
 from typing import Any, Final
 from urllib.parse import urlsplit
 
@@ -22,7 +27,7 @@ from t4science.agents import browser, openrouter
 from t4science.agents.acp import AcpConnector
 from t4science.agents.base import AgentConnector
 from t4science.agents.process import agent_environment, find_program, spawn
-from t4science.agents.providers import PRESETS
+from t4science.agents.providers import PRESETS, account_folder, provider_environment
 from t4science.errors import InvalidInputError, NotFoundError, T4Error
 from t4science.i18n import translate
 from t4science.settings import Provider, Secrets, SettingsStore, validated
@@ -46,6 +51,7 @@ COMMANDS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
     "codex": {"chatgpt": ("login",)},
 }
 STATUS: Final = {"claude": ("auth", "status"), "codex": ("login", "status")}
+LOGOUT: Final = {"claude": ("auth", "logout"), "codex": ("logout",)}
 
 
 @dataclass(frozen=True)
@@ -58,12 +64,16 @@ class Way:
 
 @dataclass(frozen=True)
 class Access:
-    """What is known of the access to a provider. `signed_in` is None when it cannot be told."""
+    """What is known of the access to a provider. `signed_in` is None when it cannot be told.
+
+    `own`: the sign-in belongs to the application, and not to the machine.
+    """
 
     installed: bool
     ways: list[Way]
     signed_in: bool | None = None
     account: str = ""
+    own: bool = False
 
 
 @dataclass
@@ -117,11 +127,48 @@ class SignIns:
             if urlsplit(provider.base_url).hostname != openrouter.HOST:
                 return Access(True, [], bool(secrets.api_key) or None)
             return Access(True, [Way("openrouter")], bool(secrets.api_key))
+        own = bool(provider.account)
         if isinstance(agent, AcpConnector):
-            methods = await agent.sign_in_methods()
-            return Access(True, [Way(identifier, name) for identifier, name in methods])
-        signed_in, account = await self._status(provider, secrets)
-        return Access(True, [Way(name) for name in COMMANDS[provider.kind]], signed_in, account)
+            ways = [Way(identifier, name) for identifier, name in await agent.sign_in_methods()]
+            return Access(True, ways, own or None, own=own)
+        ways = [Way(name) for name in COMMANDS[provider.kind]]
+        return Access(True, ways, *await self._status(provider, secrets), own)
+
+    def _folder(self, provider: Provider) -> Path | None:
+        return account_folder(provider.account, self._work_dir)
+
+    def _new_account(self, provider: Provider) -> Provider:
+        """The same provider, with an empty folder for its sign-in."""
+        found = provider.model_copy(update={"account": token_hex(8)})
+        if folder := self._folder(found):
+            folder.mkdir(mode=0o700, parents=True)
+        return found
+
+    def _drop(self, provider: Provider) -> None:
+        """Delete the folder of a sign-in made here."""
+        if folder := self._folder(provider):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    async def forget(self, provider: Provider, secrets: Secrets) -> None:
+        """End the sign-in made for a provider that is being removed."""
+        if not provider.account:
+            return
+        if provider.kind in LOGOUT:
+            environment = self._environment(provider, secrets)
+            # the folder is deleted in any case
+            with suppress(T4Error, TimeoutError):
+                command = self._command(provider, environment, LOGOUT[provider.kind])
+                async with (
+                    asyncio.timeout(STATUS_SECONDS),
+                    spawn(command, self._work_dir, environment) as process,
+                ):
+                    process.close_input()
+                    async for _ in process.lines():
+                        pass
+        self._drop(provider)
+
+    def _environment(self, provider: Provider, secrets: Secrets) -> dict[str, str]:
+        return agent_environment(provider_environment(provider, secrets, self._work_dir))
 
     def _command(
         self, provider: Provider, environment: dict[str, str], arguments: tuple[str, ...]
@@ -133,7 +180,7 @@ class SignIns:
 
     async def _status(self, provider: Provider, secrets: Secrets) -> tuple[bool | None, str]:
         """Answer of the command about its own sign-in."""
-        environment = agent_environment(secrets.env)
+        environment = self._environment(provider, secrets)
         command = self._command(provider, environment, STATUS[provider.kind])
         try:
             async with (
@@ -146,7 +193,7 @@ class SignIns:
         except TimeoutError:
             return None, ""
         if provider.kind == "codex":
-            return "logged in" in output.lower() and code == 0, ""
+            return code == 0, ""
         try:
             found = json.loads(output[output.index("{") :])
             return bool(found["loggedIn"]), str(found.get("email") or "")
@@ -186,16 +233,21 @@ class SignIns:
         return shown | {"error": error.localized(self._store.load().language) if error else ""}
 
     async def _run(self, attempt: Attempt, provider: Provider, secrets: Secrets, way: str) -> None:
+        former = provider
+        if provider.kind != "openai":
+            provider = self._new_account(provider)
         try:
             async with asyncio.timeout(LIMIT_SECONDS):
                 key = await self._sign_in(attempt, provider, secrets, way)
             if key:
                 secrets = secrets.model_copy(update={"api_key": key})
             fields = provider.model_dump(exclude={"id"})
-            if not attempt.provider:
-                attempt.provider = self._store.add(fields, secrets).id
-            elif key:
+            if attempt.provider:
                 self._store.replace(attempt.provider, fields, secrets)
+                if former.account != provider.account:
+                    self._drop(former)
+            else:
+                attempt.provider = self._store.add(fields, secrets).id
             attempt.state = "done"
         except TimeoutError:
             attempt.error = InvalidInputError("The sign-in was not completed in time.")
@@ -207,6 +259,8 @@ class SignIns:
         finally:
             if attempt.error is not None:
                 attempt.state = "failed"
+            if attempt.state != "done" and provider.account != former.account:
+                self._drop(provider)
 
     async def _sign_in(
         self, attempt: Attempt, provider: Provider, secrets: Secrets, way: str
@@ -251,7 +305,7 @@ class SignIns:
         way: str,
         opener: browser.Opener,
     ) -> None:
-        environment = opener.environment(agent_environment(secrets.env))
+        environment = opener.environment(self._environment(provider, secrets))
         command = self._command(provider, environment, COMMANDS[provider.kind][way])
         said: list[str] = []
         async with spawn(command, self._work_dir, environment) as process:

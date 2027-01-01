@@ -61,7 +61,9 @@ def router(workspace: Workspace) -> APIRouter:
         return provider_view(store.replace(provider_id, body.provider_fields(), secrets))
 
     @routes.delete("/providers/{provider_id}", status_code=204)
-    def remove_provider(provider_id: str) -> None:
+    async def remove_provider(provider_id: str) -> None:
+        provider = store.provider(provider_id)
+        await workspace.sign_ins.forget(provider, store.secrets(provider_id))
         store.remove(provider_id)
 
     @routes.get("/providers/{provider_id}/catalog")
@@ -75,7 +77,8 @@ def router(workspace: Workspace) -> APIRouter:
         secrets = merged_secrets(store.secrets(body.id), body.api_key, body.env)
         fields = body.provider_fields()
         fields.pop("id", None)
-        provider = validated(fields | {"id": "draft"}, complete=False)
+        account = store.provider(body.id).account if body.id else ""
+        provider = validated(fields | {"id": "draft", "account": account}, complete=False)
         agent = workspace.agent(provider, secrets)
         found = await agent.catalog()
         await agent.check()

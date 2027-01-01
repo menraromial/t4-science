@@ -241,6 +241,7 @@ class AcpConnector:
         effort: str = "",
         writable: Iterable[str] = (),
         environment: Mapping[str, str] | None = None,
+        account: Path | None = None,
     ) -> None:
         self.key = key
         self.name = name
@@ -249,6 +250,7 @@ class AcpConnector:
         self._model = model
         self._effort = effort
         self._writable = list(writable)
+        self._account = account  # holds the folders of the agent in place of the home folder
         self._environment = agent_environment(environment or {})
 
     def _program(self) -> list[str] | None:
@@ -273,7 +275,17 @@ class AcpConnector:
                 raise InvalidInputError(
                     "The agent can only write to folders inside your home folder."
                 )
-        return confined(command, hidden=hidden, writable=[*folders, *shared], socket=socket)
+        kept_in = {}
+        if self._account is not None:
+            places = (f.resolve().relative_to(home.resolve()) for f in folders)
+            kept_in = {f: self._account / p for f, p in zip(folders, places, strict=True)}
+        return confined(
+            command,
+            hidden=hidden,
+            writable=[*folders, *shared],
+            socket=socket,
+            kept_in=kept_in,
+        )
 
     async def _start(self, link: _Link) -> dict[str, Any]:
         return await link.result(

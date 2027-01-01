@@ -326,7 +326,7 @@ export function ProviderForm({ provider, preset, onDone }: Props) {
       </div>
       {provider && deleting && (
         <div className="notice">
-          <p>{t("Delete this provider and its keys?")}</p>
+          <p>{t("Delete this provider, its keys and the account signed in here? The sign-in of your terminal stays.")}</p>
           <button
             type="button"
             className="button danger-fill small"

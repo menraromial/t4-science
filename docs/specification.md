@@ -117,7 +117,7 @@ Symbolic regression, which looks for a formula without a catalogue, may be added
 - The answer is in the language the user asks for, otherwise in the one of the settings, otherwise in that of the message.
 - Users can write instructions for all their projects and others for one project.
 - Presets fill in the fields for common providers. A custom command or address is added in the same way.
-- Users sign in to a provider in their browser, and the application follows by itself. The command of the provider does it and keeps the result; the application sees neither password nor token. OpenRouter gives a key instead. Everything can still be filled in by hand.
+- Users sign in to a provider in their browser, and the application follows by itself. The command of the provider does it and keeps the result; the application sees neither password nor token. OpenRouter gives a key instead. A sign-in made in the application has its own folder; the one of the machine can be used but is never changed, and removing a provider deletes the sign-in made for it. Everything can still be filled in by hand.
 - Keys are written to a separate file, readable by the user's account only, and the interface never receives them.
 - Codex and ACP agents run in a sandbox that hides the home folder, except the folders listed in their settings.
 - The agent has no direct access to any file. It uses tools provided by the application (MCP protocol), which are the same for all agents.

@@ -56,6 +56,8 @@ class Provider(BaseModel):
     base_url: str = Field(default="", max_length=500)
     images: bool = True
     writable: list[str] = Field(default_factory=list, max_length=20)
+    # folder of a sign-in made here. Without it, the sign-in is the one of the machine.
+    account: str = Field(default="", pattern=r"^[a-z0-9]{0,32}$")
 
     @field_validator("base_url")
     @classmethod
@@ -176,8 +178,8 @@ class SettingsStore:
 
     def replace(self, provider_id: str, draft: dict[str, Any], secrets: Secrets) -> Provider:
         """Change a provider. A secret given as an empty value is removed."""
-        self.provider(provider_id)
-        provider = validated(draft | {"id": provider_id})
+        account = self.provider(provider_id).account
+        provider = validated({"account": account} | draft | {"id": provider_id})
         self._write_secrets(provider_id, secrets)
         settings = self.load()
         providers = [provider if p.id == provider_id else p for p in settings.providers]
