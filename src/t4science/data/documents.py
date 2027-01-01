@@ -22,6 +22,7 @@ PAGE_CHARS: Final = 8_000
 MAX_PAGE_CHARS: Final = 40_000
 MAX_PDF_PAGES: Final = 3000
 IMAGE_PIXELS: Final = 1600
+MAX_PAGE_PIXELS: Final = 6000  # height of a page on the screen
 MAX_PICTURE_PIXELS: Final = 80_000_000
 MAX_ZOOM: Final = 8  # pixels per point of a PDF
 PICTURES: Final = ("PNG", "JPEG", "WEBP", "GIF", "TIFF", "BMP")
@@ -117,6 +118,26 @@ def pdf_image(source: Path | bytes, page: int, area: Box | None = None) -> Shown
         image = shown.render(scale=scale, crop=crop).to_pil()
         look = looks.of_page(shown, area)
     return Shown(_png(image), look | {"colours": looks.colours(image)})
+
+
+def pdf_sizes(source: Path) -> list[tuple[float, float]]:
+    """Width and height of each page, in points."""
+    with _opened(source) as document:
+        count = min(len(document), MAX_PDF_PAGES)
+        sizes = (document.get_page_size(index) for index in range(count))
+        return [(round(width, 1), round(height, 1)) for width, height in sizes]
+
+
+def pdf_page(source: Path, page: int, pixels: int) -> bytes:
+    """A page as a PNG image of this width."""
+    with _opened(source) as document:
+        if not 1 <= page <= len(document):
+            raise InvalidInputError("This document has {count} pages.", count=len(document))
+        shown = document[page - 1]
+        width, height = shown.get_size()
+        scale = min(pixels / max(width, 1), MAX_PAGE_PIXELS / max(height, 1))
+        image = shown.render(scale=scale).to_pil()
+    return _png(image)
 
 
 def picture(content: bytes, area: Box | None = None) -> Shown:

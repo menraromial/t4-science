@@ -1,0 +1,124 @@
+% Fonts of a document that this machine lacks are replaced with others. Read after fontspec.
+\ExplSyntaxOn
+\str_new:N \l__tfour_name_str
+\str_new:N \l__tfour_path_str
+\str_new:N \l__tfour_end_str
+\str_new:N \l__tfour_face_str
+\tl_new:N \l__tfour_other_tl
+\clist_new:N \l__tfour_faces_clist
+\clist_new:N \l__tfour_rest_clist
+\bool_new:N \l__tfour_lost_bool
+\bool_new:N \l__tfour_upright_bool
+\prop_new:N \g__tfour_others_prop
+\seq_new:N \g__tfour_told_seq
+\cs_new_protected:Npn \__tfour_seen:nTF #1
+  { % a name with a folder or an extension is that of a file
+    \bool_lazy_and:nnTF
+      { \str_if_empty_p:N \l__tfour_path_str } { \str_if_empty_p:N \l__tfour_end_str }
+      { \regex_match:nnTF { \. (otf|ttf|ttc|OTF|TTF|TTC) \Z } {#1}
+          { \__tfour_file:nTF {#1} } { \IfFontExistsTF {#1} } }
+      { \__tfour_file:nTF {#1} }
+  }
+\cs_new_protected:Npn \__tfour_file:nTF #1#2#3
+  {
+    \group_begin:
+    \int_set:Nn \suppressfontnotfounderror { 1 }
+    \tex_font:D \l__tfour_probe = "[#1]" ~ at ~ 10pt \scan_stop:
+    \cs_if_eq:NNTF \l__tfour_probe \tex_nullfont:D
+      { \group_end: #3 } { \group_end: #2 }
+  }
+\cs_generate_variant:Nn \__tfour_seen:nTF { e }
+\cs_new_protected:Npn \__tfour_tell:nn #1#2
+  {
+    \seq_if_in:NnF \g__tfour_told_seq {#1}
+      { \seq_gput_right:Nn \g__tfour_told_seq {#1} \iow_term:n { T4~font~ #1 | #2 } }
+  }
+\cs_generate_variant:Nn \__tfour_tell:nn { ee }
+\cs_new_protected:Npn \__tfour_place:nn #1#2
+  {
+    \str_case:nn {#1}
+      { { Path } { \str_set:Nx \l__tfour_path_str {#2} }
+        { Extension } { \str_set:Nx \l__tfour_end_str {#2} } }
+  }
+\cs_new_protected:Npn \__tfour_sort:nn #1#2
+  {
+    \str_if_in:nnTF { ,Path,Extension,FontFace, } { ,#1, }
+      { \clist_put_right:Nn \l__tfour_faces_clist { #1 = {#2} } }
+      { \regex_match:nnTF { Font \Z } {#1}
+          { \__tfour_face:nn {#1} {#2} }
+          { \clist_put_right:Nn \l__tfour_rest_clist { #1 = {#2} } } }
+  }
+\cs_new_protected:Npn \__tfour_face:nn #1#2
+  {
+    \str_set:Nx \l__tfour_face_str {#2}
+    \str_replace_all:NnV \l__tfour_face_str { * } \l__tfour_name_str
+    \__tfour_seen:eTF { \l__tfour_path_str \l__tfour_face_str \l__tfour_end_str }
+      { \clist_put_right:Nn \l__tfour_faces_clist { #1 = {#2} }
+        \str_if_eq:nnT {#1} { UprightFont } { \bool_set_true:N \l__tfour_upright_bool } }
+      { \str_if_eq:nnTF {#1} { UprightFont }
+          { \bool_set_true:N \l__tfour_lost_bool }
+          { \__tfour_tell:ee { \l__tfour_face_str } { } } }
+  }
+\cs_generate_variant:Nn \str_replace_all:Nnn { NnV }
+\cs_new_protected:Npn \__tfour_font:nnnn #1#2#3#4
+  { % command, options, name, role
+    \str_set:Nx \l__tfour_name_str {#3}
+    \str_clear:N \l__tfour_path_str
+    \str_clear:N \l__tfour_end_str
+    \clist_clear:N \l__tfour_faces_clist
+    \clist_clear:N \l__tfour_rest_clist
+    \bool_set_false:N \l__tfour_lost_bool
+    \bool_set_false:N \l__tfour_upright_bool
+    \keyval_parse:nnn { \use_none:n } { \__tfour_place:nn } {#2}
+    \keyval_parse:nnn { \clist_put_right:Nn \l__tfour_rest_clist } { \__tfour_sort:nn } {#2}
+    \bool_lazy_or:nnF { \l__tfour_lost_bool } { \l__tfour_upright_bool }
+      { \__tfour_seen:eTF { \l__tfour_path_str \l__tfour_name_str \l__tfour_end_str }
+          { } { \bool_set_true:N \l__tfour_lost_bool } }
+    \bool_if:NTF \l__tfour_lost_bool
+      {
+        \prop_get:NVNF \g__tfour_others_prop \l__tfour_name_str \l__tfour_other_tl
+          { \prop_get:NnNF \g__tfour_others_prop { <#4> } \l__tfour_other_tl
+              { \tl_clear:N \l__tfour_other_tl } }
+        \__tfour_tell:ee { \l__tfour_name_str } { \l__tfour_other_tl }
+        \tl_if_empty:NF \l__tfour_other_tl
+          { \use:e { \exp_not:n {#1} [ \exp_not:V \l__tfour_rest_clist ] { \l__tfour_other_tl } } }
+      }
+      { \use:e { \exp_not:n {#1}
+          [ \exp_not:V \l__tfour_faces_clist , \exp_not:V \l__tfour_rest_clist ]
+          { \l__tfour_name_str } } }
+  }
+\cs_new_protected:Npn \__tfour_wrap:Nn #1#2
+  {
+    \cs_if_exist:NT #1
+      {
+        \exp_args:Nc \NewCommandCopy { tfour \cs_to_str:N #1 } #1
+        \use:e
+          { \RenewDocumentCommand #1 { O{} m O{} }
+              { \__tfour_font:nnnn { \exp_not:c { tfour \cs_to_str:N #1 } }
+                  { ##1 , ##3 } { ##2 } {#2} } }
+      }
+  }
+\cs_new_protected:Npn \__tfour_wrap_named:N #1
+  {
+    \cs_if_exist:NT #1
+      {
+        \exp_args:Nc \NewCommandCopy { tfour \cs_to_str:N #1 } #1
+        \use:e
+          { \RenewDocumentCommand #1 { m O{} m O{} }
+              { \cs_set_eq:NN ##1 \exp_not:N \prg_do_nothing:
+                \__tfour_font:nnnn
+                  { \exp_not:n { \cs_set_eq:NN ##1 \__tfour_undefined: }
+                    \exp_not:c { tfour \cs_to_str:N #1 } \exp_not:n {##1} }
+                  { ##2 , ##4 } { ##3 } { sans } } }
+      }
+  }
+\__tfour_wrap:Nn \setmainfont { main }
+\__tfour_wrap:Nn \setromanfont { main }
+\__tfour_wrap:Nn \setsansfont { sans }
+\__tfour_wrap:Nn \setmonofont { mono }
+\__tfour_wrap:Nn \fontspec { sans }
+\clist_map_function:nN
+  { \newfontfamily, \renewfontfamily, \setfontfamily, \newfontface, \renewfontface, \setfontface }
+  \__tfour_wrap_named:N
+% others
+\ExplSyntaxOff

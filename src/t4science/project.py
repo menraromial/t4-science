@@ -130,6 +130,11 @@ class Project:
                 used.add(str(json.loads(file.read_text(encoding="utf-8")).get("template")))
             except (OSError, json.JSONDecodeError, AttributeError):
                 continue
+        for file in self.app_dir.glob("documents/*/.t4/document.json"):
+            try:
+                used.add(str(json.loads(file.read_text(encoding="utf-8")).get("figure_style")))
+            except (OSError, json.JSONDecodeError, AttributeError):
+                continue
         found = {
             identifier: template.model_copy(update={"notes": "", "sources": [], "kind": "own"})
             for identifier, template in self.templates().items()

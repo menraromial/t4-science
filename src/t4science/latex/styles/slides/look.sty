@@ -1,0 +1,39 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{look}[2027/01/01 Light slides]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage{amsmath,amssymb,booktabs,tikz}
+\IfFileExists{FiraSans.sty}{\RequirePackage[sfdefault,lining]{FiraSans}}{\RequirePackage{lmodern}}
+\usefonttheme{professionalfonts}
+
+\definecolor{ink}{HTML}{1C2430}
+\definecolor{accent}{HTML}{C2501B}
+\definecolor{soft}{HTML}{6B7380}
+
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{title}{fg=ink}
+\setbeamercolor{block title}{fg=accent}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{title}{size=\huge,series=\bfseries}
+\setbeamerfont{block title}{size=\normalsize,series=\bfseries}
+\setbeamersize{text margin left=10mm,text margin right=10mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\raisebox{0.15ex}{\rule{0.9ex}{0.9ex}}}
+\setbeamertemplate{itemize subitem}{\raisebox{0.25ex}{\rule{0.6ex}{0.6ex}}}
+\setbeamertemplate{frametitle continuation}{}
+
+\setbeamertemplate{frametitle}{%
+  \vspace{5mm}\insertframetitle\par\vspace{-0.6ex}{\color{accent}\rule{12mm}{1.6pt}}}
+\setbeamertemplate{footline}{%
+  \hspace{10mm}{\tiny\color{soft}\insertshorttitle\hfill\insertframenumber}\hspace*{10mm}\vspace{3.5mm}}
+\setbeamertemplate{title page}{%
+  \vfill
+  {\color{accent}\rule{18mm}{2.4pt}}\par\vspace{5mm}
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\raggedright\inserttitle\par}\vspace{7mm}
+  {\large\insertauthor\par}\vspace{1mm}
+  {\color{soft}\insertdate\par}
+  \vfill}
+\setbeamertemplate{section page}{%
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\insertsection\par}}

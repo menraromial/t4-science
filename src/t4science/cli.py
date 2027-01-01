@@ -12,6 +12,7 @@ import socket
 import sys
 import threading
 import webbrowser
+from contextlib import suppress
 from pathlib import Path
 from typing import Final
 
@@ -19,6 +20,7 @@ import uvicorn
 
 from t4science import __version__
 from t4science.api.app import create_app
+from t4science.children import CHILDREN
 from t4science.errors import T4Error
 from t4science.files import write_atomic
 from t4science.workspace import Workspace
@@ -65,6 +67,19 @@ def _stop_with_input() -> None:
     os.kill(os.getpid(), signal.SIGTERM)
 
 
+class _Server(uvicorn.Server):
+    """Server that does not wait for the open pages, nor for what runs in a sandbox."""
+
+    def __init__(self, config: uvicorn.Config, workspace: Workspace) -> None:
+        super().__init__(config)
+        self._workspace = workspace
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        self._workspace.closing.set()
+        CHILDREN.stop()
+        await super().shutdown(sockets)
+
+
 def main() -> None:
     """Entry point of the `t4` command."""
     parser = argparse.ArgumentParser(prog="t4", description="AI assisted figures for research")
@@ -96,13 +111,18 @@ def main() -> None:
         threading.Timer(1.0, webbrowser.open, [url]).start()
     if options.stop_with_input:
         threading.Thread(target=_stop_with_input, daemon=True).start()
-    uvicorn.run(
+    config = uvicorn.Config(
         create_app(workspace, WEB_DIR, token),
         host="127.0.0.1",
         port=port,
         log_level="warning",
         timeout_graceful_shutdown=2,
     )
+    server = _Server(config, workspace)
+    with suppress(KeyboardInterrupt):  # raised again by uvicorn once it has stopped
+        server.run()
+    if not server.started:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

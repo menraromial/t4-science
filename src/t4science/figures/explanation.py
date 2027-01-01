@@ -61,6 +61,7 @@ class Explanation(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
+    title: str = Field(default="", max_length=200)  # used in a report
     summary: str = Field(min_length=1, max_length=2000)
     reading: str = Field(min_length=1, max_length=8000)
     data: str = Field(min_length=1, max_length=8000)
@@ -204,7 +205,7 @@ def _substitute(
 def format_result(result: Result, language: Language = "en") -> str:
     """Value and unit, with the decimal separator of the language."""
     unit = f"{NBSP}{result.unit}" if result.unit else ""
-    mantissa, exponent = _decimal(result.value)
+    mantissa, exponent = decimal(result.value)
     power = f"{NBSP}×{NBSP}10{str(exponent).translate(SUPERSCRIPTS)}" if exponent else ""
     number = mantissa.replace("-", "\u2212").replace(".", SEPARATORS[language])
     return f"{number}{power}{unit}"
@@ -222,7 +223,7 @@ def _in_math(found: Result | str | None, language: Language) -> str:
         return r"\text{?}"
     if isinstance(found, str):
         return f"\\text{{{_tex(found)}}}"
-    mantissa, exponent = _decimal(found.value)
+    mantissa, exponent = decimal(found.value)
     separator = SEPARATORS[language].replace(",", "{,}")
     number = mantissa.replace(".", separator).replace(THIN, r"\,")
     power = f" \\times 10^{{{exponent}}}" if exponent else ""
@@ -236,14 +237,19 @@ def _tex(text: str) -> str:
     return re.sub(r"([%#&_])", r"\\\1", text).replace("\n", " ")
 
 
-def _decimal(value: float) -> tuple[str, int]:
-    """Value with four significant digits (an integer is written in full), and its exponent."""
+def decimal(value: float, decimals: int = 0) -> tuple[str, int]:
+    """Value with four significant digits (an integer is written in full), and its exponent.
+
+    Without an exponent, it has at least this number of `decimals`.
+    """
     size = abs(value)
     if size and not 1e-4 <= size < 1e9:
         exponent = math.floor(math.log10(size))
         return f"{value / 10**exponent:.4g}", exponent
     exact = f"{value:.0f}" if value.is_integer() else f"{value:.4g}"
     whole, dot, rest = format(Decimal(exact), "f").partition(".")
+    if len(rest) < decimals:
+        whole, dot, rest = f"{value:.{decimals}f}".partition(".")
     if len(whole.lstrip("-")) > 4:
         whole = f"{int(whole):,}".replace(",", THIN)
     return whole + dot + rest, 0

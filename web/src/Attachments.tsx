@@ -1,10 +1,10 @@
-import { FileText, Image as Picture, Paperclip, X } from "lucide-react";
+import { FileText, Image as Picture, Paperclip, X, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
 import type { GivenFile } from "./api";
 import { fileSize, t } from "./i18n";
 import { IconButton } from "./ui";
 
-const MAX_FILES = 10;
+const MAX_FILES = 10; // of a message
 const MAX_BYTES = 40_000_000;
 const SHOWN = /^image\/(png|jpeg|webp|gif|bmp)$/;
 const ACCEPTED = "image/*,.pdf,.docx,.pptx,.svg,.tex,.cls,.sty,.bib,.md,.txt,.html,.mplstyle,.json,.yaml,.yml";
@@ -30,30 +30,33 @@ const read = (file: File) =>
     reader.readAsDataURL(file);
   });
 
+export const readFiles = (files: File[]) => Promise.all(files.map(read));
+
 /** What the server receives. */
 export const givenFiles = (files: Attachment[]): GivenFile[] =>
   files.map(({ name, url }) => ({ name, data: url.slice(url.indexOf(",") + 1) }));
 
 interface FilesState {
   files: Attachment[];
+  max?: number;
   onFiles: (change: (now: Attachment[]) => Attachment[]) => void;
   onError: (error: unknown) => void;
 }
 
 /** Files that are chosen, dropped or pasted. */
-export function useFiles({ files, onFiles, onError }: FilesState) {
+export function useFiles({ files, max = MAX_FILES, onFiles, onError }: FilesState) {
   const [over, setOver] = useState(false);
   const inside = useRef(0);
   const add = async (given: File[]) => {
     try {
-      if (files.length + given.length > MAX_FILES) {
-        throw new Error(t("A message holds {count} files at most.", { count: MAX_FILES }));
+      if (files.length + given.length > max) {
+        throw new Error(t("A message holds {count} files at most.", { count: max }));
       }
       if ([...files, ...given].reduce((sum, f) => sum + f.size, 0) > MAX_BYTES) {
         throw new Error(t("The files of a message are too large (40 MB at most)."));
       }
-      const added = await Promise.all(given.map(read));
-      onFiles((now) => [...now, ...added].slice(0, MAX_FILES));
+      const added = await readFiles(given);
+      onFiles((now) => [...now, ...added].slice(0, max));
     } catch (e) {
       onError(e);
     }
@@ -78,18 +81,18 @@ export function useFiles({ files, onFiles, onError }: FilesState) {
       onDragOver: (e: DragEvent) => {
         if (hasFiles(e)) e.preventDefault();
       },
-      onDrop: (e: DragEvent) => {
+      onDrop: (e: DragEvent, take: (files: File[]) => unknown = add) => {
         if (!hasFiles(e)) return;
         e.preventDefault();
         leave();
-        void add([...e.dataTransfer.files]);
+        void take([...e.dataTransfer.files]);
       },
-      onPaste: (e: ClipboardEvent) => {
+      onPaste: (e: ClipboardEvent, take: (files: File[]) => unknown = add) => {
         const pasted = [...e.clipboardData.files];
         // a text copied from a word processor also comes with a picture of itself
         if (pasted.length === 0 || e.clipboardData.types.includes("text/plain")) return;
         e.preventDefault();
-        void add(pasted);
+        void take(pasted);
       },
     },
   };
@@ -97,12 +100,18 @@ export function useFiles({ files, onFiles, onError }: FilesState) {
 
 interface PickerProps {
   onPick: (files: File[]) => void;
-  /** Content of a wide button. A small one with a paperclip without it. */
+  /** Kinds of files offered first, those of a message by default. */
+  accept?: string;
+  icon?: LucideIcon;
+  label?: string;
+  /** Show the label next to the icon. */
+  plain?: boolean;
+  /** Content of a wide button. A small one with a picture without it. */
   children?: ReactNode;
 }
 
 /** Opens the list of files of the system. */
-export function FilePicker({ onPick, children }: PickerProps) {
+export function FilePicker({ onPick, accept = ACCEPTED, icon: Icon = Paperclip, label, plain, children }: PickerProps) {
   const input = useRef<HTMLInputElement>(null);
   const open = () => input.current?.click();
   return (
@@ -112,7 +121,7 @@ export function FilePicker({ onPick, children }: PickerProps) {
         type="file"
         multiple
         hidden
-        accept={ACCEPTED}
+        accept={accept}
         onChange={(e) => {
           onPick([...(e.target.files ?? [])]);
           e.target.value = "";
@@ -122,8 +131,13 @@ export function FilePicker({ onPick, children }: PickerProps) {
         <button type="button" className="drop" onClick={open}>
           {children}
         </button>
+      ) : plain ? (
+        <button type="button" className="button" onClick={open}>
+          <Icon size={15} aria-hidden="true" />
+          {label}
+        </button>
       ) : (
-        <IconButton icon={Paperclip} label={t("Add pictures or documents")} onClick={open} />
+        <IconButton icon={Icon} label={label ?? t("Add pictures or documents")} onClick={open} />
       )}
     </>
   );

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -15,6 +16,7 @@ from t4science.files import write_atomic
 
 FILES: Final = (".ttf", ".otf", ".ttc")
 INDEX: Final = "fonts.json"
+KIT: Final = "Liberation Sans"  # of the figures whose style names none
 SYSTEM: Final = Path("/usr")  # always visible in the sandbox
 FRESH_SECONDS: Final = 20  # a font installed meanwhile is found without a restart
 MAX_SINGLE_FILES: Final = 400
@@ -59,10 +61,46 @@ def _read(_period: int) -> dict[str, tuple[str, ...]]:
     return {name: tuple(sorted(found[name])) for name in sorted(found, key=str.lower)}
 
 
+def mark() -> str:
+    """Changes when a font is added or removed."""
+    return hashlib.sha256("\n".join(installed()).encode()).hexdigest()[:12]
+
+
 def find(text: str) -> list[str]:
     """Families whose name holds these words."""
     words = text.lower().split()
     return [name for name in installed() if all(word in name.lower() for word in words)]
+
+
+def like(name: str) -> str:
+    """Installed font that stands in for this one, or for a kind such as "serif"."""
+    return _like(name, int(time.monotonic() // FRESH_SECONDS))
+
+
+@lru_cache(maxsize=256)
+def _like(name: str, _period: int) -> str:
+    try:
+        answer = subprocess.run(
+            ["fc-match", "--format", "%{family[0]}", name.replace(",", " ").replace(":", " ")],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return answer.stdout if answer.stdout in installed() else ""
+
+
+def equivalent(name: str) -> str:
+    """Font made to replace this one, such as Arimo for Arial, or "" when none is known."""
+    found = like(name)
+    return "" if found == like("no such font") else found
+
+
+def kit() -> str:
+    """Font of the figures whose style names none, among those of this machine."""
+    return KIT if KIT in installed() else like(KIT) or KIT
 
 
 def folders() -> list[str]:
@@ -83,7 +121,7 @@ def folders() -> list[str]:
 def write_index(folder: Path) -> None:
     """Write where the kit finds each font: fontconfig does not see them all in the sandbox."""
     file = folder / INDEX
-    text = json.dumps(installed(), ensure_ascii=False, indent=0)
+    text = json.dumps({"": [kit()], **installed()}, ensure_ascii=False, indent=0)
     try:
         if file.read_text(encoding="utf-8") == text:
             return

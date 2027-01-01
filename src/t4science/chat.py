@@ -40,7 +40,11 @@ KEEPALIVE_SECONDS: Final = 15
 HISTORY_CHARS: Final = 20_000
 TITLE_CHARS: Final = 60
 TARGETS: Final = ("file", "name", "query", "address", "folder")
-PERFORMED: Final = {"folder", "style"}
+PERFORMED: Final = {"folder", "style", "document-style"}
+UNASKED: Final = {
+    "library",
+    "latex",
+}  # told to a tool without asking the user
 IDENTIFIER: Final = re.compile(r"[0-9a-f]{12}")
 
 
@@ -70,6 +74,7 @@ class Item:
     text: str = ""
     tool: str = ""
     figure: str = ""
+    document: str = ""
     files: list[str] = field(default_factory=list)  # given by the user with the message
     status: Literal["running", "ok", "failed"] = "ok"
     revision: int = 0
@@ -291,8 +296,18 @@ class Conversation:
                 self._touch(last)
             case ToolStarted(call_id, tool, arguments):
                 figure = str(arguments.get("name", "")) if "figure" in tool else ""
+                document = str(arguments.get("document") or "")
                 target = next((str(arguments[k]) for k in TARGETS if arguments.get(k)), "")
-                item = Item("tool", target, tool=tool, figure=figure, status="running")
+                if document and target and target != document:
+                    target = f"{document}, {target}"
+                item = Item(
+                    "tool",
+                    target or document,
+                    tool=tool,
+                    figure=figure,
+                    document=document,
+                    status="running",
+                )
                 self._calls[call_id] = item
                 self._append(item)
             case ToolFinished(call_id, ok):
@@ -310,6 +325,8 @@ class Conversation:
         if kind == "seen":
             self._access.see(str(question.get("text") or ""))
             return ""
+        if kind in UNASKED and self._perform is not None:
+            return self._perform(kind, target, question)
         if kind not in KINDS:
             raise InvalidInputError("Unknown question.")
         if kind == "search" and not agent.searches:

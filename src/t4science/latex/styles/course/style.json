@@ -1,0 +1,6 @@
+{
+ "name": "Course",
+ "kind": "slides",
+ "figure_style": "course",
+ "notes": "Slides of a course or a training session, made with LuaLaTeX.\n- After the title page, \\outline shows the plan. Each \\section adds by itself a page with its number, then the plan where it is highlighted: do not write these pages.\n- A short talk (less than ten slides) needs neither \\outline nor \\section.\n- \\renewcommand{\\sectionword}{Module} changes the word at the foot of the page.\n- Short slide titles, shown in capitals. Brief points, without full sentences or final full stops.\n- \\source{...} writes the source in small, at the bottom; \\weblink{address} puts an address in a grey box; \\caution places a triangle before a warning.\n- The environment terminal shows a command; lstlisting shows code, with language=json for JSON (a [fragile] slide).\n- \\exercise{number}{title}{\\item ...} is a slide of practical work.\n- \\website{address} in the preamble adds a QR code to the title page, \\subtitle a subtitle.\n- Logos are those of the user, never invented: \\logos{\\logo{file}\\hspace{5mm}\\logo[0.7cm]{file}} puts them on the title page, once they have added the files. Without files, leave it out."
+}

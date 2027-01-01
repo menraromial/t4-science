@@ -1,4 +1,4 @@
-import { Check, ChevronRight, CircleAlert, Copy, FileText, FolderOpen, FolderPlus, Globe, Palette, X } from "lucide-react";
+import { BookText, Check, ChevronRight, CircleAlert, Copy, FileText, FolderOpen, FolderPlus, Globe, Palette, X } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 import { message, type ChatItem, type ProjectApi } from "./api";
 import { SentFiles } from "./Attachments";
@@ -26,6 +26,15 @@ const TOOLS: Record<string, TextKey> = {
   add_folder: "Adds the folder",
   search_web: "Searches the web for",
   read_web_page: "Reads the page",
+  list_documents: "Looks at the documents and their styles",
+  create_document: "Creates the document",
+  read_source: "Reads the source of",
+  write_source: "Writes",
+  edit_source: "Changes",
+  compile_document: "Compiles",
+  view_document: "Looks at the pages of",
+  add_picture: "Adds a picture to",
+  save_document_style: "Keeps the look of",
 };
 
 const labelOf = (item: ChatItem) =>
@@ -50,12 +59,13 @@ interface Props {
   running: boolean;
   api: ProjectApi;
   onFigure: (name: string) => void;
+  onDocument: (name: string) => void;
   /** Address of a file that the user gave in this conversation. */
   fileUrl: (name: string) => string;
   onDecide: (index: number, allow: boolean) => Promise<void>;
 }
 
-export function Messages({ items, running, api, onFigure, fileUrl, onDecide }: Props) {
+export function Messages({ items, running, api, onFigure, onDocument, fileUrl, onDecide }: Props) {
   const blocks = blocksOf(items);
   const asked = items.findLast((i) => i.role === "user")?.at ?? 0;
   const waiting = running && items.some((i) => i.role === "request" && i.status === "running");
@@ -69,6 +79,7 @@ export function Messages({ items, running, api, onFigure, fileUrl, onDecide }: P
             current={running && i === blocks.length - 1}
             api={api}
             onFigure={onFigure}
+            onDocument={onDocument}
           />
         ) : block.item.role === "request" ? (
           <Request key={block.key} item={block.item} onDecide={onDecide} />
@@ -140,6 +151,12 @@ const REQUESTS: Record<string, { icon: typeof Globe; title: TextKey; hint: TextK
     title: "The agent asks to save this figure style",
     hint: "You will find it in the settings, where you can change or delete it. Valid for this style, in this conversation.",
     done: "Saving a figure style",
+  },
+  "document-style": {
+    icon: BookText,
+    title: "The agent asks to save this document style",
+    hint: "Its look is kept, without the text. You will find it in the settings. Valid for this style, in this conversation.",
+    done: "Saving a document style",
   },
 };
 
@@ -217,14 +234,20 @@ interface StepsProps {
   current: boolean;
   api: ProjectApi;
   onFigure: (name: string) => void;
+  onDocument: (name: string) => void;
 }
 
+const WRITTEN = new Set(["create_document", "write_source", "edit_source", "compile_document"]);
+
 /** Actions of the agent: the last one while it works, the whole list on request. */
-function Steps({ steps, current, api, onFigure }: StepsProps) {
+function Steps({ steps, current, api, onFigure, onDocument }: StepsProps) {
   const [open, setOpen] = useState(false);
   const last = steps[steps.length - 1]!;
   const made = new Map(
     steps.filter((s) => s.tool === "write_figure" && s.status === "ok").map((s) => [s.figure, s.at]),
+  );
+  const written = new Map(
+    steps.filter((s) => WRITTEN.has(s.tool) && s.status === "ok").map((s) => [s.document, s.at]),
   );
   return (
     <div className="steps">
@@ -250,6 +273,21 @@ function Steps({ steps, current, api, onFigure }: StepsProps) {
           <span>
             <strong>{name}</strong>
             <small>{t("Show the figure")}</small>
+          </span>
+        </button>
+      ))}
+      {[...written].map(([name, at]) => (
+        <button key={name} type="button" className="made" onClick={() => onDocument(name)}>
+          <span className="thumb">
+            <img
+              src={api.pageUrl(name, 1, 200, Math.round(at))}
+              alt=""
+              onError={(e) => (e.currentTarget.style.visibility = "hidden")}
+            />
+          </span>
+          <span>
+            <strong>{name}</strong>
+            <small>{t("Show the document")}</small>
           </span>
         </button>
       ))}

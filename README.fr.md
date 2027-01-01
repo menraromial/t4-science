@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-T4 Science est une application locale qui analyse des données de recherche et produit des figures au format exact d'une conférence ou d'une revue (SIGMETRICS, ACM, OSDI, Nature), ou dans un style personnel. On décrit la figure voulue, un agent IA écrit le script Python, puis l'application l'exécute dans un bac à sable et contrôle le résultat.
+T4 Science est une application locale qui analyse des données de recherche et produit des figures au format exact d'une conférence ou d'une revue (SIGMETRICS, ACM, OSDI, Nature), ou dans un style personnel. On décrit la figure voulue, un agent IA écrit le script Python, puis l'application l'exécute dans un bac à sable et contrôle le résultat. Elle fait ensuite des figures un rapport PDF, une présentation ou un article en LaTeX.
 
 Elle fonctionne sous Linux. L'interface est en anglais ou en français ; le choix se fait dans les réglages, comme celui du thème (système, clair ou sombre).
 
@@ -13,14 +13,14 @@ Télécharge un paquet depuis la [page des versions](https://github.com/menrarom
 Sous Ubuntu et Debian :
 
 ```bash
-sudo apt install ./t4-science-0.4.2-amd64.deb
+sudo apt install ./t4-science-0.5.0-amd64.deb
 ```
 
-Ailleurs, installe `bubblewrap`, `fontconfig` et les polices Liberation avec ton gestionnaire de paquets, puis lance l'AppImage :
+Ailleurs, installe `bubblewrap` et `fontconfig` avec ton gestionnaire de paquets, puis lance l'AppImage :
 
 ```bash
-chmod +x t4-science-0.4.2-x86_64.AppImage
-./t4-science-0.4.2-x86_64.AppImage
+chmod +x t4-science-0.5.0-x86_64.AppImage
+./t4-science-0.5.0-x86_64.AppImage
 ```
 
 Ubuntu 24.04 bloque `bubblewrap` par défaut. Si une figure échoue avec `setting up uid map: Permission denied`, charge le profil fourni par Ubuntu :
@@ -32,6 +32,16 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 ```
 
 Cette étape est inutile sous Ubuntu 26.04.
+
+Les rapports, les présentations et les articles demandent un compilateur LaTeX, que les paquets ne contiennent pas. Les figures s'en passent. Si tu as déjà TeX Live, l'application le trouve. Sinon, la rubrique **LaTeX** des **Réglages** propose deux solutions :
+
+- télécharger Tectonic, un compilateur en un seul fichier qui va chercher les paquets LaTeX d'un document la première fois qu'il en a besoin ;
+- installer TeX Live avec la commande affichée pour ta distribution. Sous Ubuntu et Debian, elle télécharge environ 1 Go :
+
+```bash
+sudo apt install latexmk biber texlive-latex-extra texlive-fonts-extra texlive-science \
+  texlive-publishers texlive-luatex texlive-xetex texlive-lang-french
+```
 
 Quand une nouvelle version est publiée, **Mise à jour disponible** apparaît en bas de la barre latérale. Clique dessus pour télécharger la mise à jour ou pour ignorer cette version ; rien n'est téléchargé avant. L'application propose ensuite de redémarrer. Le paquet deb demande ton mot de passe, et l'AppImage remplace son propre fichier. Pour chercher une version tout de suite, ouvre **Réglages**, puis **À propos**.
 
@@ -131,9 +141,45 @@ Sous chaque figure, un texte décrit les axes, les données, les transformations
 
 Un clic sur une courbe, un axe, un texte ou la légende permet d'en changer la couleur, le trait, le marqueur, la police ou la position. Ces retouches sont écrites dans `style.json` et appliquées après le script, si bien qu'elles restent quand le script change.
 
+## Les rapports, les présentations et les articles
+
+Au-dessus d'une figure, choisis **Exporter**, puis **Faire un rapport** ou **Faire une présentation**. Tu peux aussi ouvrir l'onglet **Documents**, ou demander le document dans la conversation. Choisis les figures, un style, la langue, et dis ce que l'agent doit savoir, par exemple qui va lire le document et quelle longueur il doit avoir. L'agent rédige le texte à partir des figures, de leurs explications et des nombres qu'elles ont calculés. Sans agent, l'application assemble les figures et leurs explications.
+
+Le document s'ouvre avec son PDF et sa source LaTeX côte à côte. Le PDF est refait quand tu arrêtes d'écrire, et une erreur s'affiche à sa ligne. Un double-clic sur une page mène à sa source ; **Ctrl+Entrée** dans la source montre la ligne sur la page. Tu peux modifier le texte toi-même ou le demander à l'agent. Chaque texte remplacé va dans les versions précédentes.
+
+Les figures restent reliées au projet. Chacune est dessinée à la largeur du texte du document, avec des textes à la bonne taille, et le PDF suit quand une figure change. Les nombres font de même, car `\figvalue{ma-figure}{median}` est la valeur que le script enregistre avec `t4.result`.
+
+Tu peux aussi ajouter tes images et tes PDF. Dépose-les sur la source, colle-les, ou choisis **Insérer**, puis **Image ou PDF…**. Chacun se place là où est le curseur, sur sa propre diapositive ou dans une figure avec une légende. Les images du document s'affichent au-dessus de la source ; un clic en insère une de nouveau, et la croix la supprime. Les photos sont remises à l'endroit, et les images WebP, GIF, BMP et TIFF deviennent des PNG. Les fichiers EPS demandent Ghostscript sur la machine. L'agent peut mettre dans un document une image que tu joins à ton message.
+
+Les styles de présentation **Exposé** et **Formation** ont une place pour des logos sur la page de titre. Ajoute les tiens au document, puis écris `\logos{\logo{images/labo.png}\hfil\logo[0.7cm]{images/equipe.pdf}}` avant `\begin{document}`, ou demande-le à l'agent. Sans logo, cette place reste vide.
+
+Un rapport peut devenir une présentation, et une présentation un rapport. **Exporter** donne le PDF, ou une archive des sources qui se compile sans l'application, par exemple sur Overleaf. **Ouvrir un document LaTeX** reprend un article déjà commencé, donné en zip ou en fichiers.
+
+Il y a deux styles de rapport, quatre de présentation et cinq d'article : ACM en deux colonnes, SIGMETRICS, IEEE, Elsevier et Springer LNCS. Tu peux ajouter les tiens de trois façons :
+
+- dans les réglages, à la rubrique **Styles de document**, à partir de tes fichiers LaTeX (`.tex`, `.sty`, `.cls`, images et polices) ;
+- depuis un document, avec **Garder son aspect comme style** ;
+- dans une conversation, en donnant un modèle ou un exemple et en disant ce que tu veux.
+
+Tes styles restent sur ta machine, dans `~/.config/t4-science/document-styles`, et servent dans tous tes projets.
+
+LaTeX s'exécute dans un bac à sable qui voit le document, les polices et l'installation de TeX, mais pas tes données. Il n'a pas non plus accès au réseau, sauf avec Tectonic, qui télécharge des paquets LaTeX. Dans un projet protégé, l'agent compile et corrige le texte sans voir les pages, sauf si tu acceptes de les lui montrer.
+
+### Qui compile, et avec quoi
+
+L'application cherche les compilateurs de ta machine, parmi pdfLaTeX, LuaLaTeX, XeLaTeX et Tectonic. À la rubrique **LaTeX** des **Réglages**, tu peux choisir :
+
+- qui compile, soit l'application chaque fois que tu arrêtes d'écrire, soit l'agent quand tu le lui demandes ou que tu cliques sur **Compiler** ;
+- le compilateur que tu préfères, ou celui qui convient à chaque document. Un document peut aussi avoir le sien ;
+- le dossier de ton TeX Live, s'il n'est pas à un endroit habituel.
+
+L'agent utilise les mêmes compilateurs que l'application, il en faut donc un sur la machine dans les deux cas. Si un document demande un compilateur que tu n'as pas, un autre le remplace et le document le signale.
+
+Les polices viennent aussi de ta machine. Quand un style en nomme une qui n'est pas installée, la plus proche de celles que tu as la remplace, dans les figures comme dans les documents, et l'application te dit laquelle.
+
 ## Ce qui est écrit sur le disque
 
-L'application crée un dossier `t4-figures` dans le dossier principal du projet et n'écrit nulle part ailleurs dans tes dossiers. Les conversations y sont aussi, dans `conversations/`. Chaque figure y a son dossier, avec `figure.py`, `style.json`, les versions précédentes, les explications et les exports dans `out/`.
+L'application crée un dossier `t4-figures` dans le dossier principal du projet et n'écrit nulle part ailleurs dans tes dossiers. Les conversations y sont aussi, dans `conversations/`. Chaque figure y a son dossier, avec `figure.py`, `style.json`, les versions précédentes, les explications et les exports dans `out/`. Chaque document a le sien dans `documents/`, avec ses sources, ses versions précédentes et son PDF.
 
 Un script se relance sans l'application :
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from t4science.errors import InvalidInputError, NotFoundError
 from t4science.files import write_atomic
 from t4science.i18n import DEFAULT_LANGUAGE, Language
+from t4science.latex.toolchain import Engine
 from t4science.project import slug
 
 Kind = Literal["claude", "codex", "acp", "openai"]
@@ -88,6 +89,16 @@ class Voice(BaseModel):
     language: str = Field(default="auto", pattern=r"^(auto|[a-z]{2})$")
 
 
+class Latex(BaseModel):
+    """Who compiles the documents, and with what."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    by: Literal["application", "agent"] = "application"
+    engine: Engine | Literal[""] = ""  # "" takes the one that suits each document
+    folder: str = Field(default="", max_length=1000)  # "" looks in the usual places
+
+
 class Preferences(BaseModel):
     """What the user chooses for the whole application."""
 
@@ -99,6 +110,7 @@ class Preferences(BaseModel):
     send_key: Literal["enter", "ctrl-enter"] = "enter"
     instructions: str = Field(default="", max_length=4000)
     voice: Voice = Field(default_factory=Voice)
+    latex: Latex = Field(default_factory=Latex)
 
 
 class Settings(Preferences):

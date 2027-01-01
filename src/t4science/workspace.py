@@ -9,7 +9,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any, Final
@@ -25,6 +25,10 @@ from t4science.figures.live import LiveFigures
 from t4science.figures.store import FigureStore
 from t4science.figures.templates import Template
 from t4science.files import write_atomic
+from t4science.latex.store import DocumentStore
+from t4science.latex.styles import DocumentStyle, DocumentStyles
+from t4science.latex.tectonic import Tectonic
+from t4science.latex.toolchain import Setup
 from t4science.project import Project, checked_folder, named_folders
 from t4science.settings import Provider, Secrets, SettingsStore
 from t4science.signin import SignIns
@@ -65,6 +69,7 @@ class Session:
 
     project: Project
     figures: FigureStore
+    documents: DocumentStore
     conversations: Conversations
 
 
@@ -74,8 +79,11 @@ class Workspace:
     def __init__(self, config_dir: Path, data_dir: Path, connect: Connect = connector) -> None:
         self.settings = SettingsStore(config_dir)
         self.styles = StyleLibrary(config_dir)
+        self.document_styles = DocumentStyles(config_dir)
+        self._config_dir = config_dir
         self.live = LiveFigures()
         self.voice = Transcriber(data_dir / "voice")
+        self.tectonic = Tectonic(data_dir / "latex")
         self.catalogs = Catalogs(data_dir / "catalogs.json")
         self._file = config_dir / "projects.json"
         self._former_file = config_dir / "recents.json"
@@ -85,6 +93,7 @@ class Workspace:
         self._sessions: dict[str, Session] = {}
         self._entries = {e.id: e for e in self._load()}
         self._changed = asyncio.Event()
+        self.closing = asyncio.Event()  # ends the updates sent to the browser
 
     # --- list of projects ---------------------------------------------------
 
@@ -127,9 +136,11 @@ class Workspace:
         if identifier not in self._sessions:
             entry = self.entry(identifier)
             project = Project.open(entry.root, entry.folders, self.styles.own())
+            figures = FigureStore(project, self.live)
             self._sessions[identifier] = Session(
                 project,
-                FigureStore(project, self.live),
+                figures,
+                DocumentStore(project, figures, self.latex),
                 Conversations(
                     project,
                     self._agent,
@@ -188,10 +199,22 @@ class Workspace:
         self._entries[identifier] = entry
         self._save()
 
+    def latex(self) -> Setup:
+        """LaTeX programs to use, as the user has chosen."""
+        chosen = self.settings.load().latex
+        own = str(self.tectonic.path) if self.tectonic.installed() else ""
+        return Setup(chosen.engine, chosen.folder, own)
+
     def _perform(self, identifier: str, kind: str, target: str, question: dict[str, Any]) -> str:
         """Do for a tool what the user has allowed."""
+        if kind == "library":
+            return str(self._config_dir)
+        if kind == "latex":
+            return json.dumps(asdict(self.latex()))
         if kind == "folder":
             return self.add_folder(identifier, Path(target))
+        if kind == "document-style":
+            return self._keep_look(identifier, target, question)
         try:
             style = Template.model_validate(question.get("style"))
         except ValidationError as error:
@@ -201,6 +224,23 @@ class Workspace:
         # a style deleted since, which a figure still uses, becomes a new one
         known = str(question.get("id") or "")
         return self.save_style(known if known in self.styles.own() else "", style)
+
+    def _keep_look(self, identifier: str, name: str, question: dict[str, Any]) -> str:
+        """Make a style of documents from the look of a document."""
+        documents = self.session(identifier).documents
+        document = documents.get(str(question.get("document") or ""))
+        style = DocumentStyle(
+            name=name,
+            kind=document.description.kind,
+            figure_style=document.description.figure_style,
+            notes=str(question.get("notes") or "")[:4000],
+        )
+        own = self.document_styles.own()
+        known = next(
+            (i for i, s in own.items() if (s.kind, s.name.lower()) == (style.kind, name.lower())),
+            "",
+        )
+        return self.document_styles.save(style, documents.look(document.name), known)
 
     def add_folder(self, identifier: str, path: Path) -> str:
         """Add a folder to a project and give the alias of its files."""
@@ -311,6 +351,7 @@ class Workspace:
                 await session.conversations.stop()
         await self.sign_ins.cancel()
         self.live.close()
+        await self.tectonic.cancel()
         await self.voice.close()
 
 

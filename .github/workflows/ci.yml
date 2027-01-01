@@ -16,11 +16,14 @@ jobs:
       - uses: actions/checkout@v7
       # this action has no moving tag after v7
       - uses: astral-sh/setup-uv@v10.4.2
-      - name: Install the sandbox and the fonts of the figures
+      - name: Install the sandbox, the fonts of the figures and LaTeX
         # Ubuntu 24.04 refuses user namespaces to bubblewrap by default
         run: |
           sudo apt-get update
-          sudo apt-get install --yes bubblewrap fontconfig fonts-dejavu-core fonts-liberation
+          sudo apt-get install --yes bubblewrap fontconfig fonts-dejavu-core fonts-liberation ghostscript
+          sudo apt-get install --yes --no-install-recommends latexmk biber texlive-latex-extra \
+            texlive-fonts-extra texlive-science texlive-publishers texlive-luatex texlive-xetex \
+            texlive-lang-french
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: uv sync --frozen
       - run: uv run ruff check

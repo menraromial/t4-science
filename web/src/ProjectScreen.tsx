@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { projectApi, type DataFile, type Project } from "./api";
 import type { SidebarState } from "./App";
 import { Bench, type BenchTab } from "./Bench";
+import type { DocumentList } from "./documents";
 import { Conversation, type Ask } from "./Conversation";
 import { t } from "./i18n";
 import { remember, remembered } from "./remember";
@@ -30,6 +31,8 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
   const [revision, setRevision] = useState(0);
   const [figure, setFigure] = useState("");
   const [file, setFile] = useState("");
+  const [documents, setDocuments] = useState<DocumentList | null>(null);
+  const [document, setDocument] = useState("");
   const [tab, setTab] = useState<BenchTab>("figures");
   const [open, setOpen] = useState(remembered("bench") !== "closed");
   const [wide, setWide] = useState(false);
@@ -42,8 +45,10 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
   useEffect(() => remember("bench-width", Math.round(width)), [width]);
 
   const refresh = useCallback(async () => {
-    const names = await api.figures();
+    const [names, list] = await Promise.all([api.figures(), api.documents()]);
     setFigures(names);
+    setDocuments(list);
+    setDocument((now) => (list.documents.some((d) => d.name === now) ? now : ""));
     setRevision((r) => r + 1);
     return names;
   }, [api]);
@@ -60,7 +65,7 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
     refresh().then(
       (names) => {
         setFigure((now) => (names.includes(now) ? now : (names[0] ?? "")));
-        if (names.length === 0) setTab("data");
+        if (names.length === 0) setTab((now) => (now === "figures" ? "data" : now));
       },
       () => setFigures([]),
     );
@@ -73,6 +78,21 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
           if (!names.includes(name)) return;
           setFigure(name);
           setTab("figures");
+          setOpen(true);
+        },
+        () => undefined,
+      );
+    },
+    [refresh],
+  );
+  /** `show` is false for a change to a document that may not be on the screen. */
+  const onDocument = useCallback(
+    (name: string, show = true) => {
+      refresh().then(
+        () => {
+          if (!show) return;
+          setDocument(name);
+          setTab("documents");
           setOpen(true);
         },
         () => undefined,
@@ -126,11 +146,13 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
           api={api}
           files={files?.length ?? null}
           figure={open && tab === "figures" ? figure : ""}
+          document={open && tab === "documents" ? document : ""}
           ask={ask}
           sidebar={sidebar}
           bench={open}
           onBench={() => setOpen(!open)}
           onFigure={onFigure}
+          onDocument={onDocument}
           onEdit={onEdit}
         />
         {styled && (
@@ -168,6 +190,9 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
           figures={figures}
           figure={figure}
           onFigure={setFigure}
+          documents={documents}
+          document={document}
+          onDocument={setDocument}
           files={files}
           file={file}
           onFile={setFile}

@@ -10,7 +10,7 @@ import {
 import type { Updates } from "./desktop";
 import { api, message, type AppState, type Catalog, type GivenFile, type Project, type Settings } from "./api";
 
-export type Section = "general" | "appearance" | "styles" | "providers" | "voice" | "about";
+export type Section = "general" | "appearance" | "styles" | "documents" | "latex" | "providers" | "voice" | "about";
 
 export interface Question {
   title: string;
@@ -31,7 +31,7 @@ export interface Shared {
   /** Project on the screen, or "". */
   current: string;
   /** Send a first message to the agent, in a new conversation that is then shown. */
-  start: (project: string, text: string, files: GivenFile[]) => Promise<void>;
+  start: (project: string, text: string, files: GivenFile[], document?: string) => Promise<void>;
   catalogs: Catalogs;
   /** Null in a web browser. */
   updates: Updates | null;

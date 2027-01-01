@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import select
-import signal
 import subprocess
 import tempfile
 import threading
@@ -15,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
+from t4science.children import CHILDREN, kill
 from t4science.errors import T4Error
 from t4science.figures.sandbox import MAX_OUTPUT_CHARS, TIMEOUT_SECONDS, live_command
 from t4science.project import Project
@@ -49,12 +48,11 @@ class _Process:
         self.key = key
         self._staging = tempfile.TemporaryDirectory(prefix=".live-", dir=directory)
         self.out = Path(self._staging.name)
-        self._popen = subprocess.Popen(
+        self._popen = CHILDREN.start(
             live_command(project, directory, self.out),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            start_new_session=True,
         )
 
     @property
@@ -100,7 +98,7 @@ class _Process:
 
     def kill(self) -> None:
         if self.alive:
-            os.killpg(self._popen.pid, signal.SIGKILL)
+            kill(self._popen)
         self._popen.wait()
 
     def close(self) -> None:

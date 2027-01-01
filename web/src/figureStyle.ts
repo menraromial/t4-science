@@ -52,13 +52,17 @@ const KIT_COLORS = {
     "#a9c3e3", "#3a8dc4", "#1d5a8a", "#2f7d45", "#4daa62", "#a8d88e",
   ],
 };
-export const KIT_FONT = "Liberation Sans";
+/** Font of the figures whose style names none. It depends on the machine. */
+export let kitFont = "";
+export const setKitFont = (name: string) => {
+  kitFont = name;
+};
 
 /** Every setting of a look, with those of the kit where the style says nothing. */
 export function fullLook({ look, style }: FigureStyleDraft): Required<Look> {
   const nature = style === "nature";
   return {
-    font: KIT_FONT,
+    font: kitFont,
     fonts: {},
     colors: KIT_COLORS[style],
     ink: "#1a1a1a",
@@ -77,7 +81,7 @@ export function fullLook({ look, style }: FigureStyleDraft): Required<Look> {
 }
 
 /** Name of a font chosen on a figure. */
-export const fontName = (font: string) => ({ sans: KIT_FONT, serif: "Liberation Serif" })[font] ?? font;
+export const fontName = (font: string) => ({ sans: kitFont, serif: "Liberation Serif" })[font] ?? font;
 
 /** Texts that can have a font of their own. */
 export const FONT_ROLES: { key: keyof Fonts; label: TextKey }[] = [
@@ -90,7 +94,7 @@ export const FONT_ROLES: { key: keyof Fonts; label: TextKey }[] = [
 
 /** Font that a kind of text takes when nothing is chosen for it. */
 export function inheritedFont(key: keyof Fonts, { font }: FigurePart, preview: Preview) {
-  return font ? fontName(font) : (preview.fonts?.[key] ?? preview.font ?? KIT_FONT);
+  return font ? fontName(font) : (preview.fonts?.[key] ?? preview.font ?? kitFont);
 }
 
 /** The same fonts with one more, or one less. */
@@ -108,6 +112,8 @@ const GENERAL: Record<string, TextKey> = {
   article: "Article",
   thesis: "Thesis or report",
   slides: "Slides (16:9)",
+  talk: "Talk",
+  course: "Course",
 };
 /** The general styles have a name to translate; the others are proper nouns. */
 export const styleName = (id: string, name: string) => (GENERAL[id] ? t(GENERAL[id]) : name);

@@ -7,7 +7,7 @@ import {
   FONT_ROLES,
   fullLook,
   grouped,
-  KIT_FONT,
+  kitFont,
   styleName,
   toInches,
   toMm,
@@ -211,7 +211,7 @@ export function FigureStyleForm({ id, initial, onDone, onCancel, onDelete }: Pro
           <FontPicker
             label={t("Font")}
             value={draft.look.font}
-            otherwise={KIT_FONT}
+            otherwise={kitFont}
             follow={t("recommended")}
             onChange={(font) => setLook({ font })}
           />

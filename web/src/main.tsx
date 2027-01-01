@@ -9,6 +9,7 @@ import "./styles/shell.css";
 import "./styles/conversation.css";
 import "./styles/bench.css";
 import "./styles/dialogs.css";
+import "./styles/documents.css";
 import { restoreTheme } from "./theme";
 
 restoreTheme();

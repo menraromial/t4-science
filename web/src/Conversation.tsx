@@ -12,6 +12,8 @@ import { IconButton, Tip } from "./ui";
 
 /** Tools after which the displayed figure must be read again. */
 const CHANGES = new Set(["write_figure", "explain_figure"]);
+/** Those that write a document. Only the first one brings it to the screen. */
+const WRITES = new Set(["create_document", "write_source", "edit_source", "add_picture", "compile_document"]);
 const NEAR_END = 80; // pixels from the end under which new text is followed
 
 /** Text proposed by another part of the screen. `id` grows each time. */
@@ -35,19 +37,21 @@ interface Props {
   api: ProjectApi;
   files: number | null;
   figure: string;
+  document: string;
   ask: Ask;
   sidebar: SidebarState;
   bench: boolean;
   onBench: () => void;
   onFigure: (name: string) => void;
+  onDocument: (name: string, show?: boolean) => void;
   onEdit: () => void;
 }
 
 export function Conversation(props: Props) {
-  const { project, id, api, files: dataFiles, figure, ask, sidebar, bench, onBench, onFigure, onEdit } = props;
+  const { project, id, api, files: dataFiles, figure, document, ask, sidebar, bench, onBench, onFigure, onDocument, onEdit } = props;
   const { settings, setSettings, report } = useShared();
   const summary = project.conversations.find((c) => c.id === id);
-  const { items, running, connected } = useMessages(api, id, onFigure);
+  const { items, running, connected } = useMessages(api, id, onFigure, onDocument);
 
   const key = `${project.id}/${id}`;
   const [text, setText] = useState(drafts.get(key)?.text ?? "");
@@ -71,7 +75,7 @@ export function Conversation(props: Props) {
   useEffect(toEnd, [items, running, pinned]);
 
   const send = async (attach: boolean) => {
-    const body = { text, ...choice, figure, attach_image: attach, files: givenFiles(files) };
+    const body = { text, ...choice, figure, document, attach_image: attach, files: givenFiles(files) };
     setPinned(true);
     try {
       const created = id ? await api.send(id, body) : await api.start(body);
@@ -132,6 +136,7 @@ export function Conversation(props: Props) {
             running={running}
             api={api}
             onFigure={onFigure}
+            onDocument={onDocument}
             fileUrl={(name) => api.fileUrl(id, name)}
             onDecide={(index, allow) => api.decide(id, index, allow)}
           />
@@ -160,7 +165,7 @@ export function Conversation(props: Props) {
           choice={choice}
           onChoice={setPicked}
           running={running}
-          figure={figure}
+          shown={document || figure}
           attachable={figure !== "" && !isOpen}
           onSend={send}
           onStop={() => void api.stop(id).catch(report)}
@@ -189,7 +194,12 @@ const withChoice = (settings: Settings, { provider, model, effort }: Choice): Se
 });
 
 /** Messages of a conversation, followed as they are written. */
-function useMessages(api: ProjectApi, id: string, onFigure: (name: string) => void) {
+function useMessages(
+  api: ProjectApi,
+  id: string,
+  onFigure: (name: string) => void,
+  onDocument: (name: string, show?: boolean) => void,
+) {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [running, setRunning] = useState(false);
   const [connected, setConnected] = useState(true);
@@ -204,9 +214,11 @@ function useMessages(api: ProjectApi, id: string, onFigure: (name: string) => vo
       setRunning(update.running);
       const last = update.items.findLast((i) => CHANGES.has(i.tool) && i.status !== "running");
       if (last && !first) onFigure(last.figure);
+      const written = update.items.findLast((i) => WRITES.has(i.tool) && i.status === "ok");
+      if (written && !first) onDocument(written.document, written.tool === "create_document");
     };
     return follow(api.eventsUrl(id), onUpdate, setConnected);
-  }, [api, id, onFigure]);
+  }, [api, id, onFigure, onDocument]);
   return { items, running, connected };
 }
 

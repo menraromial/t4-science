@@ -1,3 +1,4 @@
+import type { DocumentChanges, DocumentDraft, DocumentList, DocumentStyle, DocumentStyleDraft, Place, TextDocument } from "./documents";
 import type { FigureStyle, FigureStyleDraft } from "./figureStyle";
 import { t, type Language } from "./i18n";
 import type { Preview as FigurePreview, Style } from "./style";
@@ -140,6 +141,7 @@ export interface ChatItem {
   text: string;
   tool: string;
   figure: string;
+  document: string;
   /** Names of the files given with a message of the user. */
   files?: string[];
   status: "running" | "ok" | "failed";
@@ -235,6 +237,27 @@ export interface Voice {
   language: string;
 }
 
+export interface Latex {
+  by: "application" | "agent";
+  /** "" takes the one that suits each document. */
+  engine: string;
+  /** "" looks in the usual places. */
+  folder: string;
+}
+
+/** State of a file that the application downloads. */
+export type DownloadState = { received?: number; size?: number; error?: string } | null;
+
+export interface LatexState {
+  engines: { id: string; name: string; detail: string; path: string; own: boolean }[];
+  /** False when the folder given by the user has no compiler. */
+  folder_holds: boolean;
+  /** Command that installs LaTeX on this system, or "". */
+  install: string;
+  /** Null when there is none for this processor. */
+  tectonic: { version: string; size: number; installed: boolean; download: DownloadState } | null;
+}
+
 export interface Preferences {
   language: Language;
   answer_language: string;
@@ -242,6 +265,7 @@ export interface Preferences {
   send_key: SendKey;
   instructions: string;
   voice: Voice;
+  latex: Latex;
 }
 
 export interface Settings extends Preferences {
@@ -249,6 +273,8 @@ export interface Settings extends Preferences {
   providers: Provider[];
   presets: Preset[];
   answer_languages: string[];
+  /** Font of the figures whose style names none. */
+  kit_font: string;
   version: string;
 }
 
@@ -261,6 +287,7 @@ export interface VoiceState {
 export interface Message extends Choice {
   text: string;
   figure: string;
+  document: string;
   attach_image: boolean;
   files: GivenFile[];
 }
@@ -292,6 +319,16 @@ export interface ChatUpdate {
   running: boolean;
 }
 
+/** Answer of the server that is not the one expected. */
+export class Refusal extends Error {
+  constructor(
+    text: string,
+    readonly status: number,
+  ) {
+    super(text);
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const sound = body instanceof Blob;
   let response: Response;
@@ -306,13 +343,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
-    throw new Error(
+    throw new Refusal(
       typeof detail?.detail === "string" ? detail.detail : t("Error {status}", { status: response.status }),
+      response.status,
     );
   }
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+
+const pathOf = (file: string) => file.split("/").map(encodeURIComponent).join("/");
 
 const query = (params: Record<string, string | number>) =>
   new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
@@ -334,6 +374,13 @@ export const api = {
   removeStyle: (id: string) => request<void>("DELETE", `/api/styles/${id}`),
   fonts: () => request<FontList>("GET", "/api/styles/fonts"),
 
+  documentStyles: () => request<DocumentStyle[]>("GET", "/api/document-styles"),
+  addDocumentStyle: (draft: DocumentStyleDraft) =>
+    request<DocumentStyle>("POST", "/api/document-styles", draft),
+  changeDocumentStyle: (id: string, changes: Partial<DocumentStyleDraft>) =>
+    request<DocumentStyle>("PUT", `/api/document-styles/${id}`, changes),
+  removeDocumentStyle: (id: string) => request<void>("DELETE", `/api/document-styles/${id}`),
+
   settings: () => request<Settings>("GET", "/api/settings"),
   setPreferences: (changes: Partial<Preferences>) =>
     request<Settings>("PUT", "/api/settings", changes),
@@ -353,6 +400,11 @@ export const api = {
   signInView: () => request<SignInView | null>("GET", "/api/sign-in"),
   sendCode: (code: string) => request<void>("POST", "/api/sign-in/code", { code }),
   cancelSignIn: () => request<void>("DELETE", "/api/sign-in"),
+
+  latex: () => request<LatexState>("GET", "/api/latex"),
+  downloadTectonic: () => request<void>("POST", "/api/latex/tectonic"),
+  cancelTectonic: () => request<void>("DELETE", "/api/latex/tectonic/download"),
+  deleteTectonic: () => request<void>("DELETE", "/api/latex/tectonic"),
 
   voice: () => request<VoiceState>("GET", "/api/voice"),
   downloadVoice: (model: string) => request<void>("POST", "/api/voice/download", { model }),
@@ -386,6 +438,45 @@ export function projectApi(id: string) {
       request<RunResult>("POST", `${base}/figures/${name}/style/export`),
     exportUrl: (name: string, ext: string, version: number | null) =>
       `${base}/figures/${name}/export/figure.${ext}?v=${version ?? 0}`,
+
+    documents: () => request<DocumentList>("GET", `${base}/documents`),
+    createDocument: (draft: DocumentDraft) => request<TextDocument>("POST", `${base}/documents`, draft),
+    bringDocument: (files: GivenFile[]) =>
+      request<TextDocument>("POST", `${base}/documents/files`, { files }),
+    document: (name: string) => request<TextDocument>("GET", `${base}/documents/${name}`),
+    changeDocument: (name: string, changes: DocumentChanges) =>
+      request<TextDocument>("PUT", `${base}/documents/${name}`, changes),
+    removeDocument: (name: string) => request<void>("DELETE", `${base}/documents/${name}`),
+    compile: (name: string) => request<TextDocument>("POST", `${base}/documents/${name}/compile`),
+    pageUrl: (name: string, page: number, width: number, version: number) =>
+      `${base}/documents/${name}/pages/${page}?width=${width}&v=${version}`,
+    pdfUrl: (name: string, download: boolean) => `${base}/documents/${name}/pdf?download=${download}`,
+    zipUrl: (name: string) => `${base}/documents/${name}/zip`,
+    sourceAt: (name: string, page: number, x: number, y: number) =>
+      request<{ file: string; line: number } | null>(
+        "GET",
+        `${base}/documents/${name}/source-at?${query({ page, x, y })}`,
+      ),
+    place: (name: string, file: string, line: number) =>
+      request<Place | null>("GET", `${base}/documents/${name}/place?${query({ file, line })}`),
+    passage: (name: string, figure: string) =>
+      request<{ text: string }>("GET", `${base}/documents/${name}/passage/${figure}`),
+    documentVersions: (name: string) =>
+      request<{ id: string; file: string; at: number }[]>("GET", `${base}/documents/${name}/versions`),
+    restoreDocument: (name: string, version: string) =>
+      request<{ file: string }>("POST", `${base}/documents/${name}/versions/${version}`),
+    addSources: (name: string, files: GivenFile[]) =>
+      request<string[]>("POST", `${base}/documents/${name}/files`, { files }),
+    addPictures: (name: string, files: GivenFile[]) =>
+      request<string[]>("POST", `${base}/documents/${name}/pictures`, { files }),
+    pictureUrl: (name: string, file: string, version: number) =>
+      `${base}/documents/${name}/pictures/${pathOf(file)}?v=${version}`,
+    source: (name: string, file: string) =>
+      request<{ text: string; mark: string }>("GET", `${base}/documents/${name}/files/${pathOf(file)}`),
+    saveSource: (name: string, file: string, text: string, known: string | null) =>
+      request<{ mark: string }>("PUT", `${base}/documents/${name}/files/${pathOf(file)}`, { text, known }),
+    removeSource: (name: string, file: string) =>
+      request<void>("DELETE", `${base}/documents/${name}/files/${pathOf(file)}`),
 
     start: (body: Message) => request<ConversationSummary>("POST", `${base}/conversations`, body),
     send: (cid: string, body: Message) =>

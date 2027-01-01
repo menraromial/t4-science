@@ -33,6 +33,7 @@ def router(workspace: Workspace) -> APIRouter:
         prompt = framed(
             body.text,
             figure=body.figure,
+            document=body.document,
             language=ANSWER_LANGUAGES.get(settings.answer_language, ""),
             personal=settings.instructions,
             project=session.project.preferences().instructions,
@@ -86,6 +87,7 @@ def router(workspace: Workspace) -> APIRouter:
 
     @routes.get("/{cid}/events")
     async def events(pid: str, cid: str) -> StreamingResponse:
-        return event_stream(workspace.session(pid).conversations.get(cid).updates())
+        updates = workspace.session(pid).conversations.get(cid).updates()
+        return event_stream(updates, workspace.closing)
 
     return routes

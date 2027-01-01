@@ -18,7 +18,8 @@ interface Props {
   choice: Choice;
   onChoice: (choice: Choice) => void;
   running: boolean;
-  figure: string;
+  /** Figure or document on the screen. */
+  shown: string;
   attachable: boolean;
   onSend: (attach: boolean) => Promise<void>;
   onStop: () => void;
@@ -26,7 +27,7 @@ interface Props {
 
 /** Message box, with who answers, how hard it thinks, the figure and the voice. */
 export function Composer(props: Props) {
-  const { text, onText, files, onFiles, focus, choice, onChoice, running, figure, attachable, onSend, onStop } = props;
+  const { text, onText, files, onFiles, focus, choice, onChoice, running, shown, attachable, onSend, onStop } = props;
   const { settings, configure, report } = useShared();
   const [attach, setAttach] = useState(false);
   const [sending, setSending] = useState(false);
@@ -76,7 +77,7 @@ export function Composer(props: Props) {
       <textarea
         ref={input}
         aria-label={t("Message to the agent")}
-        placeholder={figure ? t("Change {figure}, or ask for something else", { figure }) : t("Ask for a figure")}
+        placeholder={shown ? t("Change {figure}, or ask for something else", { figure: shown }) : t("Ask for a figure")}
         rows={2}
         value={text}
         onChange={(e) => onText(() => e.target.value)}

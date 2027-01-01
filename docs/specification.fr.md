@@ -16,7 +16,7 @@ La qualité des figures passe avant le nombre de fonctions. C'est le point sur l
 
 - Entraînement ou fine-tuning de réseaux de neurones, calcul sur GPU, cluster.
 - Comptes utilisateurs, hébergement, édition à plusieurs.
-- Revue de littérature systématique et rédaction d'article par l'IA.
+- Revue de littérature systématique, et article écrit entièrement par l'IA. L'agent rédige des rapports et des présentations à partir des figures du projet ; dans un article, il écrit les parties qu'on lui demande.
 
 ## 3. Interface
 
@@ -51,7 +51,7 @@ Une figure est un dossier qui contient le script, la liste des données lues et 
 - matplotlib pour les résultats chiffrés, avec `paperfig.py` comme bibliothèque de base ;
 - LaTeX (TikZ et PGFPlots) pour les schémas, avec `papier.sty`, `diagramme.sty` et `ecran.sty`.
 
-Huit scripts de courbes forment la galerie de départ. Seize exemples TikZ s'y ajouteront avec l'étape LaTeX. On choisit un modèle dans la galerie, on y branche ses données, et l'agent adapte le script.
+Huit scripts de courbes forment la galerie de départ. Des exemples TikZ s'y ajouteront avec les schémas. On choisit un modèle dans la galerie, on y branche ses données, et l'agent adapte le script.
 
 Retouche à la souris, pour les figures matplotlib : un clic sur une courbe, un axe, un texte ou la légende ouvre ses réglages. Les textes et la légende se déplacent en les faisant glisser. Les éléments d'une même couleur d'origine forment une série et changent ensemble, ou un par un si on le demande. Les réglages sont écrits dans `style.json` et appliqués après le script, si bien qu'un nouveau calcul ne les efface pas. Le script est exécuté une fois et la figure reste en mémoire dans le bac à sable ; un changement se redessine en 0,3 à 0,4 s sans relire les données.
 
@@ -104,9 +104,18 @@ Le dépassement en largeur vient probablement de `savefig.bbox = "tight"`, qui r
 
 ### 4.5 Documents LaTeX
 
-- Éditeur avec PDF à côté, compilation automatique et erreurs ramenées à la bonne ligne.
-- Modèles de départ : `acmart`, `IEEEtran`, et les styles personnels de l'utilisateur.
-- Insertion d'une figure du projet à la bonne largeur. Le PDF se met à jour quand la figure change.
+Un document est un rapport, une présentation (Beamer) ou un article. C'est un dossier de `t4-figures/documents` qui contient les sources, les versions précédentes et le PDF.
+
+- L'agent le rédige à partir des figures, de leurs explications et des nombres calculés. Sans agent, l'application assemble les figures et leurs explications. Un rapport peut devenir une présentation, et inversement.
+- L'éditeur montre le PDF à côté de la source, compile quand on arrête d'écrire et ramène chaque erreur à sa ligne. On passe d'un endroit du PDF à sa source et de la source au PDF.
+- Une figure du projet est dessinée à la largeur mesurée dans le document (texte, colonne ou page), puis redessinée quand elle change. Un nombre s'écrit `\figvalue{figure}{clé}` et suit le script.
+- L'utilisateur ajoute des images et des PDF en les déposant, en les collant ou en les choisissant ; chacun va à la place du curseur, et une bande montre ceux du document. Ghostscript convertit les fichiers EPS quand la machine l'a.
+- Un style de document est un dossier de fichiers LaTeX. Onze sont fournis : deux rapports, quatre présentations, ACM en deux colonnes, SIGMETRICS, IEEE, Elsevier et Springer LNCS. L'utilisateur ajoute les siens à partir de ses fichiers, d'un document ou d'une conversation ; ils restent dans son dossier de configuration.
+- Un document commencé ailleurs s'ouvre à partir d'un zip ou de ses fichiers. L'export donne le PDF ou une archive des sources qui se compile sans l'application.
+- Les compilateurs de la machine (pdfLaTeX, LuaLaTeX, XeLaTeX, Tectonic) sont détectés, et l'utilisateur en choisit un dans les réglages ou pour un document. S'il n'y en a aucun, l'application propose de télécharger Tectonic. Une police absente de la machine est remplacée par la plus proche de celles qui sont installées, et le document le signale.
+- Les réglages disent aussi qui compile, soit l'application quand l'utilisateur arrête d'écrire, soit l'agent sur demande. Les deux utilisent les compilateurs de la machine.
+- LaTeX s'exécute sans `shell-escape`, dans un bac à sable qui ne voit pas les données. Seul Tectonic a accès au réseau, pour télécharger des paquets LaTeX.
+- Les outils de l'agent sont `list_documents`, `create_document`, `read_source`, `write_source`, `edit_source`, `add_picture`, `compile_document`, `view_document` et `save_document_style`. Dans un projet protégé, voir une page demande l'accord de l'utilisateur, comme la lecture d'un texte qu'il a écrit ou apporté.
 
 ### 4.6 Recherche de fonction
 
@@ -156,7 +165,7 @@ Le micro de la zone de message transforme la parole en texte, que l'utilisateur 
 | Dictée | whisper.cpp | tourne sur le processeur, sans service extérieur |
 | Données | DuckDB et pandas | lecture directe de CSV compressés et de Parquet |
 | Calcul | un processus isolé par exécution | chaque figure se recalcule à l'identique ; un noyau persistant sera ajouté si de gros fichiers le rendent nécessaire |
-| LaTeX | `latexmk` et LuaLaTeX | présents dans TeX Live |
+| LaTeX | pdfLaTeX, LuaLaTeX, XeLaTeX ou Tectonic, selon ce que la machine contient | hors des paquets, car TeX Live pèse environ 1 Go ; Tectonic se télécharge depuis l'application |
 | Stockage | fichiers ordinaires, conversation comprise | projet lisible et versionnable avec Git |
 
 Un fork de T3 Code est écarté. Son code sert surtout à gérer des dépôts, des branches et des agents de programmation, et il change tous les jours. On en garde l'idée de brancher plusieurs agents.
@@ -175,7 +184,7 @@ Le serveur n'écoute que sur la machine et demande un jeton, car un autre progra
 
 **Projets et conversations (faits).** Liste des projets, projets à plusieurs dossiers, conversations simultanées, choix du modèle et de l'effort, dictée, thèmes.
 
-**Étape 3, LaTeX.** Schémas TikZ, documents, insertion des figures. Elle est réussie si un article `acmart` de deux pages avec trois figures du projet se compile depuis l'application.
+**Étape 3, LaTeX (en cours).** Les rapports, les présentations et les articles sont faits, avec l'éditeur et les styles de document. Un article `acmart` de deux pages avec trois figures du projet se compile depuis l'application, ce qui était le critère de réussite. Claude Code a rédigé un rapport et une présentation sur les données fictives. Il reste les schémas TikZ.
 
 **Étape 4, la recherche de fonction.** Elle est réussie si le module retrouve les mêmes scores que le notebook `perf_power_approximation_generic`.
 

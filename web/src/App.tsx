@@ -9,6 +9,7 @@ import { ProjectDialog } from "./ProjectDialog";
 import { ProjectScreen } from "./ProjectScreen";
 import { remember, remembered } from "./remember";
 import { go, useRoute } from "./router";
+import { setKitFont } from "./figureStyle";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { SharedContext, useCatalogs, type Question, type Section, type Shared } from "./shared";
 import { Sidebar } from "./Sidebar";
@@ -80,8 +81,8 @@ export function App() {
         configure: (wanted = "general") => setSection(wanted),
         projects,
         current: opened,
-        start: async (id, text, files) => {
-          const body = { text, ...usual(settings), figure: "", attach_image: false, files };
+        start: async (id, text, files, document = "") => {
+          const body = { text, ...usual(settings), figure: "", document, attach_image: false, files };
           const created = await projectApi(id).start(body);
           setSection(null);
           go(id, created.id);
@@ -111,6 +112,7 @@ export function App() {
   if (error) return <p className="fatal">{error}</p>;
   if (!shared || !projects) return null;
   setLanguage(shared.settings.language);
+  setKitFont(shared.settings.kit_font);
   document.title = project ? `${project.name} - T4 Science` : "T4 Science";
 
   return (

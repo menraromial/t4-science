@@ -27,7 +27,7 @@ from t4science.files import write_atomic
 from t4science.project import Project
 
 NAME: Final = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
-RESERVED: Final = {"kit", "conversations"}
+RESERVED: Final = {"kit", "conversations", "documents"}
 EXPORTS: Final = ("figure.pdf", "figure.svg", "figure.png")
 PREVIEW: Final = ("preview.svg", "elements.json", "report.json")
 MAX_SCRIPT_CHARS: Final = 200_000
@@ -306,6 +306,27 @@ class FigureStore:
             results=_read_results(directory / "out"),
             script=script,
         )
+
+    def draw_as(self, name: str, style: Template, target: Path) -> RunResult:
+        """Draw a copy of a figure with another style. The figure itself does not change."""
+        directory = self._existing(name)
+        settings = _read_json(directory / "figure.json", {})
+        copied = settings | {"width": "full", "drawn_as": style.as_json()}
+        with tempfile.TemporaryDirectory(prefix=".copy-", dir=self._project.app_dir) as temporary:
+            place, staging = Path(temporary, "figure"), Path(temporary, "out")
+            place.mkdir()
+            staging.mkdir()
+            for file in ("figure.py", "style.json"):
+                if (directory / file).is_file():
+                    shutil.copyfile(directory / file, place / file)
+            (place / "figure.json").write_text(json.dumps(copied), encoding="utf-8")
+            completed = run_script(self._project, place, staging)
+            produced = staging / "figure.pdf"
+            if completed.code != 0 or not produced.is_file() or produced.is_symlink():
+                return RunResult(ok=False, output=completed.output)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            produced.replace(target)
+            return RunResult(ok=True, report=_read_report(staging))
 
 
 def _versions(directory: Path) -> list[Path]:

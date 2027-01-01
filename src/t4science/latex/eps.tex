@@ -1,0 +1,10 @@
+% Read once the packages are loaded, when a document has EPS files. Each one was converted to a PDF,
+% found in the folder of TEXINPUTS. XeLaTeX names the file from \Gin@ext, the others from the rule.
+\makeatletter
+\ifdefined\DeclareGraphicsRule
+  \@namedef{Gin@rule@.eps}#1{{tfour}{-eps-converted-to.pdf}{\Gin@base-eps-converted-to.pdf}}
+  \@namedef{Gin@rule@.EPS}#1{{tfour}{-eps-converted-to.pdf}{\Gin@base-eps-converted-to.pdf}}
+  \def\Gread@tfour{\def\Gin@ext{-eps-converted-to.pdf}\Gread@pdf}
+  \let\Ginclude@tfour\Ginclude@pdf
+\fi
+\makeatother

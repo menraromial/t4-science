@@ -1,0 +1,152 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{look}[2027/01/01 Course slides]
+
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{fontspec}
+\setsansfont{Inter}[Scale=0.95]
+\setmonofont{DejaVu Sans Mono}[Scale=0.78]
+\usefonttheme{professionalfonts}
+\RequirePackage{tikz}
+\usetikzlibrary{positioning,calc,arrows.meta,fit}
+\RequirePackage{tcolorbox,booktabs,tabularx,array,colortbl,listings,fontawesome5,qrcode}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+% --- Colours ----------------------------------------------------------
+\definecolor{band}{HTML}{232F3E}
+\definecolor{accent}{HTML}{EC7211}
+\definecolor{ink}{HTML}{16191F}
+\definecolor{soft}{HTML}{5F6B7A}
+\definecolor{rule}{HTML}{D1D5DB}
+\definecolor{pale}{HTML}{F2F3F3}
+\definecolor{link}{HTML}{0972D3}
+\definecolor{danger}{HTML}{D91515}
+\definecolor{good}{HTML}{037F0C}
+\hypersetup{colorlinks=true,urlcolor=link,linkcolor=band}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=band}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{item}{fg=band}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{frametitle continuation}{}
+\setbeamertemplate{caption}{\insertcaption}
+\setbeamertemplate{itemize item}{\raisebox{.18em}{\color{band}\rule{.36em}{.36em}}}
+\setbeamertemplate{itemize subitem}{\raisebox{.22em}{\color{soft}\rule{.26em}{.26em}}}
+\setbeamertemplate{enumerate item}{\color{band}\bfseries\insertenumlabel.}
+\setlength{\leftmargini}{1.1em}
+\setlength{\leftmarginii}{1.1em}
+\setbeamerfont{itemize/enumerate subbody}{size=\normalsize}
+\setbeamerfont{block title}{series=\bfseries}
+
+% --- Words ------------------------------------------------------------
+\newcommand{\T@say}[2]{\iflanguage{french}{#2}{#1}}
+\newcommand{\sectionword}{\T@say{Part}{Partie}}   % \renewcommand{\sectionword}{Module}, for instance
+\newcommand{\contentstitle}{\T@say{Contents}{Sommaire}}
+
+% --- Frame: orange line, title in capitals, section - page -----
+\newcount\T@first \T@first=0
+\newcommand{\T@number}{\ifnum\value{section}>0
+  \thesection\,-\,\the\numexpr\value{framenumber}-\T@first\relax\else\insertframenumber\fi}
+\newcommand{\T@line}{\fill[accent] (current page.north west)
+  rectangle ([yshift=-.11cm]current page.north east);}
+\setbeamertemplate{frametitle}{\vspace*{.7em}%
+  {\usebeamerfont{frametitle}\Large\bfseries\color{band}\raggedright
+   \MakeUppercase{\insertframetitle}\par}\vspace*{-.1em}}
+\setbeamertemplate{headline}{\begin{tikzpicture}[remember picture,overlay]\T@line\end{tikzpicture}}
+\setbeamertemplate{footline}{\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=west,font=\scriptsize,text=soft]
+    at ([xshift=.6cm,yshift=.35cm]current page.south west) {\hypersetup{linkcolor=soft}\textbf{\T@number}\quad\insertshorttitle};
+  \ifnum\value{section}>0
+    \node[anchor=east,font=\scriptsize,text=soft] at ([xshift=-.6cm,yshift=.35cm]current page.south east)
+      {\sectionword\ \thesection\ · \hypersetup{linkcolor=soft}\insertsectionhead};
+  \fi
+\end{tikzpicture}}
+
+% --- Title page: dark band, \website{address} adds a QR code ----------------
+\newcommand{\T@site}{}
+\newcommand{\website}[1]{\renewcommand{\T@site}{#1}}
+% logos at the top right: \logos{\logo{images/lab.png}\hspace{5mm}\logo[0.7cm]{images/team.pdf}}
+\graphicspath{{./}{logos/}}
+\newcommand{\T@logos}{}
+\newcommand{\logos}[1]{\renewcommand{\T@logos}{#1}}
+\renewcommand{\logo}[2][0.95cm]{\raisebox{-0.5\height}{\includegraphics[height=#1]{#2}}}
+\newcommand{\logoslot}{\raisebox{-0.5\height}{\begin{tikzpicture}
+  \node[draw=soft!55,dashed,rounded corners=2pt,text=soft,font=\scriptsize,
+    minimum width=2cm,minimum height=.8cm] {Logo};\end{tikzpicture}}}
+% the picture of the style shows where they go
+\ifdefined\TFourSample\logos{\logoslot\hspace{4mm}\logoslot\hspace{4mm}\logoslot}\fi
+\newlength{\T@width}
+\setbeamertemplate{title page}{%
+  \settowidth{\T@width}{\fontsize{32}{36}\selectfont\bfseries\MakeUppercase{\inserttitle}}%
+  \begin{tikzpicture}[remember picture,overlay]
+    \T@line
+    \fill[band] ([yshift=-2.3cm]current page.west) rectangle ([yshift=2.3cm]current page.east);
+    \node[anchor=west,text=white,text width=13.8cm,align=flush left,inner sep=0pt]
+      at ([xshift=1.2cm]current page.west)
+      {{\ifdim\T@width>13.5cm\fontsize{22}{27}\else\fontsize{32}{36}\fi\selectfont\bfseries
+        \MakeUppercase{\inserttitle}\par}%
+       \ifx\insertsubtitle\@empty\else\vspace{.35em}{\Large\color{rule}\insertsubtitle\par}\fi};
+    \node[anchor=west,text=soft,align=left,inner sep=0pt] at ([xshift=1.2cm,yshift=-3.25cm]current page.west)
+      {{\large\insertauthor}\\[.3em]{\small\insertdate}};
+    \ifdefempty{\T@logos}{}{%
+      \node[anchor=east,inner sep=0pt] at ([xshift=-.9cm,yshift=3.3cm]current page.east) {\T@logos};
+    }
+    \ifdefempty{\T@site}{}{%
+      \node[anchor=south east,inner sep=0pt] (qr) at ([xshift=-.9cm,yshift=.3cm]current page.south east)
+        {\qrcode[nolink,height=1.75cm]{\T@site}};
+      \node[anchor=south east,font=\small,text=soft] at ([xshift=-3mm]qr.south west) {\url{\T@site}};
+    }
+  \end{tikzpicture}}
+
+% --- Contents: the current section in orange ------------------------------
+\setbeamertemplate{section in toc}{\leavevmode\llap{\color{accent}\rule[-.12em]{.1cm}{1em}\hspace{.3em}}%
+  {\hypersetup{linkcolor=accent}\large\bfseries\color{accent}\inserttocsectionnumber.\enspace\inserttocsection}\par\vspace{.45em}}
+\setbeamertemplate{section in toc shaded}{%
+  {\hypersetup{linkcolor=soft}\large\color{soft}\inserttocsectionnumber.\enspace\inserttocsection}\par\vspace{.45em}}
+\newcommand{\outline}{\begin{frame}{\contentstitle}%
+  \begingroup\T@shaded\tableofcontents[hideallsubsections]\endgroup\end{frame}}
+\newcommand{\T@shaded}{\setbeamertemplate{section in toc}{%
+  {\hypersetup{linkcolor=soft}\large\color{soft}\inserttocsectionnumber.\enspace\inserttocsection}\par\vspace{.45em}}}
+
+% --- Each section opens with its number, then the contents ------------------
+\AtBeginSection{%
+  \global\T@first=\numexpr\value{framenumber}\relax
+  \begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+      \T@line
+      \node[circle,fill=band,text=white,font=\fontsize{30}{30}\selectfont\bfseries,minimum size=2.2cm]
+        at ([yshift=1.1cm]current page.center) {\thesection};
+      \node[font=\fontsize{24}{28}\selectfont\bfseries,text=band,text width=13cm,align=center]
+        at ([yshift=-.9cm]current page.center) {\MakeUppercase{\insertsectionhead}};
+    \end{tikzpicture}
+  \end{frame}
+  \begin{frame}{\contentstitle}\tableofcontents[currentsection,hideallsubsections]\end{frame}}
+
+% --- Tools ------------------------------------------------------------
+\newcommand{\source}[1]{\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=south west,font=\tiny,text=soft,text width=13.6cm,align=left,inner sep=0pt]
+    at ([xshift=.6cm,yshift=.72cm]current page.south west) {Source\T@say{:}{ :} #1};
+  \end{tikzpicture}}
+\newtcolorbox{linkbox}{colback=pale,colframe=pale,sharp corners,boxrule=0pt,
+  left=6pt,right=6pt,top=3pt,bottom=3pt,fontupper=\small}
+\newcommand{\weblink}[1]{\begin{linkbox}\url{#1}\end{linkbox}}
+\newcommand{\caution}{{\color{accent}\faExclamationTriangle}\ }
+\newtcolorbox{terminal}{colback=band,colframe=band,sharp corners,boxrule=0pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt,fontupper=\ttfamily\small\color{white}}
+\lstdefinelanguage{json}{morestring=[b]",stringstyle=\color{link},literate={:}{{\color{soft}:}}1}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,
+  backgroundcolor=\color{pale},frame=none,xleftmargin=6pt,xrightmargin=6pt,
+  aboveskip=4pt,belowskip=4pt,showstringspaces=false,upquote=true}
+\tikzset{fl/.style={-{Stealth[length=2.4mm]},line width=1pt,draw=#1},fl/.default=ink}
+\newcommand{\exercise}[3]{% number, title, \item ...
+  \begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+      \T@line
+      \fill[band] (current page.north west) rectangle ([xshift=5.2cm]current page.south west);
+      \node[font=\fontsize{40}{40}\selectfont\bfseries,text=white] at ([xshift=2.6cm,yshift=.5cm]current page.west) {\T@say{Lab}{TP} #1};
+      \node[font=\large,text=rule,text width=4.2cm,align=center] at ([xshift=2.6cm,yshift=-.7cm]current page.west) {#2};
+      \node[anchor=west,text width=8.6cm] at ([xshift=6.1cm]current page.west) {%
+        \begin{minipage}{8.6cm}\begin{itemize}\setlength{\itemsep}{.6em}#3\end{itemize}\end{minipage}};
+    \end{tikzpicture}
+  \end{frame}}

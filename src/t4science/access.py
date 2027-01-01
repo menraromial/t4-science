@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from t4science import web
 
-Kind = Literal["read", "document", "folder", "search", "page", "style"]
+Kind = Literal["read", "document", "folder", "search", "page", "style", "document-style"]
 KINDS: Final = frozenset(get_args(Kind))
 
 

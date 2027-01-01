@@ -15,6 +15,7 @@ import io
 import json
 from dataclasses import asdict
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
@@ -27,17 +28,23 @@ from t4science.agents.confine import PRIVATE
 from t4science.agents.gate import USER_SECONDS, Gate
 from t4science.agents.prompt import gallery, gallery_source, kit_help
 from t4science.data import documents, office, reader
-from t4science.errors import InvalidInputError, NotFoundError
+from t4science.errors import InvalidInputError, NotFoundError, T4Error
 from t4science.figures.explanation import Explanation, describe_results
 from t4science.figures.report import for_agent
 from t4science.figures.store import FigureStore
 from t4science.figures.templates import Look, Template
+from t4science.latex.log import Problem
+from t4science.latex.store import PLACE, Compiled, DocumentStore
+from t4science.latex.styles import MAX_BYTES, DocumentStyles
+from t4science.latex.toolchain import Setup, Toolchain
 from t4science.project import APP_DIR, Project, walk
 
 MAX_BATCH = 60
 SAMPLE_ROWS = 8
 SAMPLE_CHARS = 6000
 IMAGE_WIDTH = 1400
+PAGE_WIDTH = 1100
+MAX_PROBLEMS = 20
 LISTED = 400
 TEXTS = {"text", "document"}
 SYSTEM_PLACES = ("/proc", "/sys", "/dev", "/run")
@@ -152,11 +159,20 @@ def _style_view(style: Template) -> dict[str, Any]:
     return {k: v for k, v in view.items() if v is not None}
 
 
+def _latex(gate: Gate) -> Setup:
+    """LaTeX programs chosen in the application, or those of the machine without it."""
+    try:
+        return Setup(**json.loads(gate.ask("latex", "")))
+    except (T4Error, ValueError, TypeError):
+        return Setup()
+
+
 def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
     """Build the tool server of a project."""
     server = FastMCP("t4")
     store = FigureStore(project)
     gate = gate or Gate()
+    texts = DocumentStore(project, store, partial(_latex, gate))
     last_page: dict[str, web.Page] = {}
 
     def require_open() -> None:
@@ -465,6 +481,7 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         transformations: str,
         findings: str,
         limits: str = "",
+        title: str = "",
     ) -> str:
         """Write the explanation displayed under the figure, in Markdown with LaTeX ($...$).
 
@@ -476,10 +493,12 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         and the meaning of each symbol.
         `findings`: what the figure shows, with numbers.
         `limits`: what the figure does not allow to conclude, if useful.
+        `title`: a few words without a final dot, used as a heading in a report or on a slide.
         A computed number is quoted by its marker, e.g. "[[median#1]]", also valid inside a formula.
         It is replaced by the value and its unit. "[[group#1]]" gives the name of the group.
         """
         fields = {
+            "title": title,
             "summary": summary,
             "reading": reading,
             "data": data,
@@ -501,7 +520,191 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         require_open()
         return Image(data=shrink_png(store.export(name, "figure.png")), format="png")
 
+    # --- documents ------------------------------------------------------------
+
+    def library() -> DocumentStyles:
+        """Styles of documents, with those of the user when the application is there."""
+        try:
+            return DocumentStyles(Path(gate.ask("library", "")))
+        except T4Error:
+            return DocumentStyles(project.app_dir / ".no-settings")
+
+    def opened(document: str, *, seen: bool = False) -> None:
+        """Ask the user before the content of a document of a protected project goes out.
+
+        What the tools alone have written holds no value of the data, but its pages show them.
+        """
+        found = texts.get(document)
+        if project.mode() != "open" and (seen or not found.description.by_tools):
+            gate.ask("document", f"{APP_DIR}/{PLACE}/{document}")
+
+    def compiled(document: str) -> dict[str, Any]:
+        """Result of a compilation. The sources are saved even where there is no LaTeX."""
+        try:
+            return _compiled_view(texts.compile(document))
+        except InvalidInputError as error:
+            return {"compiled": False, "errors": [str(error)]}
+
+    @server.tool()
+    def list_documents() -> str:
+        """List the reports, slides and articles of the project, and the styles of documents."""
+        listed = [texts.get(name) for name in texts.names()]
+        styles = library().all()
+        return _json(
+            {
+                "compilers": list(Toolchain(_latex(gate)).engines()),
+                "documents": [
+                    {
+                        "document": d.name,
+                        "title": d.description.title,
+                        "kind": d.description.kind,
+                        "figures": d.figures,
+                        "pages": len(d.compiled.pages) if d.compiled else 0,
+                    }
+                    for d in listed
+                ],
+                "styles": {
+                    i: {"name": s.name, "kind": s.kind, "notes": s.notes} for i, s in styles.items()
+                },
+            }
+        )
+
+    @server.tool()
+    def create_document(
+        document: str,
+        title: str,
+        style: str,
+        figures: list[str] | None = None,
+        author: str = "",
+        language: Literal["en", "fr"] = "en",
+    ) -> str:
+        """Create a report, slides or an article from figures of the project, and compile it.
+
+        `document`: name of its folder, in lowercase letters without accents, digits and hyphens.
+        `style`: identifier given by list_documents. It also decides the kind of the document.
+        `figures`: names of the figures to show, in the order of the text.
+        `author`: only if the user has given it. `language`: that of the text.
+        The first version puts the explanations of the figures side by side. Rewrite it.
+        """
+        known = library()
+        texts.create(
+            title,
+            known.get(style),
+            known.files(style),
+            figures or [],
+            author=author,
+            language=language,
+            name=document,
+        )
+        notes = known.get(style).notes
+        answer = compiled(document) | {"files": _names(texts, document)}
+        if notes:
+            answer["instructions_of_the_style"] = notes
+        return _json(answer)
+
+    @server.tool()
+    def read_source(document: str, file: str = "") -> str:
+        """Read a LaTeX source of a document, its main file by default, and the last problems."""
+        opened(document)
+        found = texts.get(document)
+        name = file or found.description.main
+        answer: dict[str, Any] = {"file": name, "text": texts.read(document, name)}
+        answer["files"] = _names(texts, document)
+        if found.compiled:
+            answer |= _compiled_view(found.compiled)
+        return _json(answer)
+
+    @server.tool()
+    def write_source(document: str, file: str, text: str) -> str:
+        """Write a whole source of a document, then compile it. The former version is kept."""
+        opened(document)
+        texts.write(document, file, text, by="tools")
+        return _json(compiled(document))
+
+    @server.tool()
+    def edit_source(document: str, file: str, old: str, new: str) -> str:
+        """Replace a passage of a source, then compile the document.
+
+        `old` is copied exactly from the source and must be there only once.
+        """
+        opened(document)
+        texts.replace(document, file, old, new)
+        return _json(compiled(document))
+
+    @server.tool()
+    def add_picture(document: str, file: str) -> str:
+        """Put a picture or a PDF in a document: a logo, a photo, a diagram made elsewhere.
+
+        `file`: one that the user gave in the conversation, a file of the project, or the full path
+        of a file outside it, for which the user is asked. Not for the figures of the project, which
+        a document includes directly. The answer gives the name to use in \\includegraphics, or in
+        \\logo for a logo; then show it with edit_source. `pages` counts those of a PDF: the option
+        page=2 shows the second one.
+        """
+        path = located(file)
+        if path.stat().st_size > MAX_BYTES:
+            raise InvalidInputError("This file is too large: {path}", path=file)
+        name = texts.add_pictures(document, [(path.name, path.read_bytes())])[0]
+        return _json({"ok": True, "file": name, "pages": texts.pictures(document)[name]})
+
+    @server.tool()
+    def compile_document(
+        document: str,
+        compiler: Literal["", "pdflatex", "lualatex", "xelatex", "tectonic"] = "",
+    ) -> str:
+        """Compile a document again, for instance after the user has changed it.
+
+        `compiler`: one of those of list_documents, which the document then keeps. "" leaves the
+        one it has, which suits its packages. Fix the errors with edit_source.
+        """
+        opened(document)
+        if compiler:
+            texts.change(document, {"engine": compiler})
+        return _json(compiled(document))
+
+    @server.tool()
+    def view_document(document: str, page: int = 1) -> Image:
+        """Show a page of the PDF of a document, to judge its layout."""
+        opened(document, seen=True)
+        texts.compile(document)
+        return Image(data=documents.pdf_page(texts.pdf(document), page, PAGE_WIDTH), format="png")
+
+    @server.tool()
+    def save_document_style(document: str, name: str, notes: str = "") -> str:
+        """Keep the look of a document as a style of the user, for their next documents.
+
+        The user is asked. The text and the figures of the document are left out. `notes` holds
+        what the user wants and the files cannot say, in their words.
+        """
+        texts.get(document)
+        target = " ".join(name.split())
+        identifier = gate.ask("document-style", target, document=document, notes=notes.strip())
+        return _json({"ok": True, "id": identifier})
+
     return server
+
+
+def _names(texts: DocumentStore, document: str) -> list[str]:
+    return [name for name, _ in texts.get(document).files]
+
+
+def _compiled_view(compiled: Compiled) -> dict[str, Any]:
+    """Result of a compilation, told in the words of the application: the log quotes the text."""
+
+    def told(problem: Problem) -> str:
+        line = f", line {problem.line}" if problem.line else ""
+        place = f"{problem.file}{line}: " if problem.file else ""
+        return f"{place}{problem.told('en')}"
+
+    problems = compiled.problem_list()
+    errors = [told(p) for p in problems if p.level == "error"]
+    warnings = [told(p) for p in problems if p.level != "error"]
+    view: dict[str, Any] = {"compiled": compiled.ok, "pages": len(compiled.pages)}
+    if errors:
+        view["errors"] = errors[:MAX_PROBLEMS]
+    if warnings:
+        view["warnings"] = warnings[:MAX_PROBLEMS]
+    return view
 
 
 def shrink_png(path: Path) -> bytes:

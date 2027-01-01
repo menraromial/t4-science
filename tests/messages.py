@@ -7,6 +7,7 @@ from pathlib import Path
 
 import t4science
 from t4science.figures.report import MESSAGES, ROLES
+from t4science.latex import draft, log
 
 PACKAGE = Path(t4science.__file__).parent
 CALLS = {
@@ -31,7 +32,8 @@ def _constants(node: ast.expr) -> list[str]:
 
 def user_messages() -> set[str]:
     """Every English message that needs a translation."""
-    found = {"unknown defect", *MESSAGES.values(), *ROLES}
+    headings = set(draft.HEADINGS.values())
+    found = {"unknown defect", *MESSAGES.values(), *ROLES, *headings, *log.MESSAGES.values()}
     for path in PACKAGE.rglob("*.py"):
         if path.parent.name in {"kit", "gallery"}:
             continue
@@ -40,4 +42,4 @@ def user_messages() -> set[str]:
                 argument = node.args[0]
                 if isinstance(argument, ast.Constant | ast.BoolOp):
                     found.update(_constants(argument))
-    return {m for m in found if " " in m or m in ROLES}
+    return {m for m in found if " " in m or m in ROLES or m in headings}

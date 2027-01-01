@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from t4science import __version__
+from t4science import __version__, fonts
 from t4science.agents.providers import PRESETS
 from t4science.api.schemas import CheckProvider, ProviderDraft, SetChoice, SetPreferences
 from t4science.settings import ANSWER_LANGUAGES, Provider, merged_secrets, validated
@@ -36,6 +36,7 @@ def router(workspace: Workspace) -> APIRouter:
             "providers": [provider_view(p) for p in current.providers],
             "presets": PRESETS,
             "answer_languages": list(ANSWER_LANGUAGES),
+            "kit_font": fonts.kit(),
             "version": __version__,
         }
 

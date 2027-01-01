@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import shutil
 import sys
 import tempfile
 from collections.abc import AsyncIterator, Iterable, Mapping
@@ -18,8 +17,8 @@ from pathlib import Path
 from typing import Final
 
 from t4science.agents.gate import USER_SECONDS
-from t4science.errors import T4Error
 from t4science.figures.sandbox import python_prefixes
+from t4science.machine import bubblewrap
 
 MASKED: Final = ("/tmp", "/media", "/mnt")  # noqa: S108
 INNER_DIR: Final = "/tmp/t4-science"  # noqa: S108  # private /tmp of the sandbox
@@ -110,12 +109,9 @@ def confined(
     `kept_in` gives the folder that the agent finds in the place of one of its `writable` folders.
     `shown` gives the files to show, by their path in the sandbox.
     """
-    bwrap = shutil.which("bwrap")
-    if bwrap is None:
-        raise T4Error("bubblewrap is missing. Install it with: sudo apt install bubblewrap")
     home = home or Path.home()
     hidden = list(hidden)
-    line = [bwrap, "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--die-with-parent"]
+    line = [bubblewrap(), "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--die-with-parent"]
     line += ["--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
     # no session bus, no container socket: they would allow commands outside the sandbox
     line += ["--tmpfs", "/run"]

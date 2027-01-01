@@ -1,0 +1,6 @@
+{
+ "name": "Talk",
+ "kind": "slides",
+ "figure_style": "talk",
+ "notes": "Research talk, made with LuaLaTeX.\n- After the title page, one slide \"Outline\" with \\tableofcontents. Cut the talk with \\section: the name of the current one is shown at the top left.\n- Give short forms for the foot of the page: \\title[short]{long}, \\author[A. Author et al.]{...}, \\institute[Lab]{...}.\n- \\highlight{...} is the centred band that carries the message of a slide, at the bottom, once at most.\n- Blocks, sparingly: keyidea, warning, remark, intuition, result, defn. \\begin{keyidea}[Title] changes the title.\n- Important words in bold in the points; \\alert{...} for the accent colour, \\soft{...} for secondary text.\n- Text and figure side by side with columns. Cite with \\cite, from references.bib; \\sources{key} cites at the bottom of the slide.\n- Logos are those of the user, never invented: \\logos{\\logo{file}\\hfil\\logo[0.7cm]{file}} puts them on the title page, once they have added the files. Without files, leave it out."
+}

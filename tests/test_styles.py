@@ -341,6 +341,24 @@ def test_a_missing_font_is_reported(project: Project) -> None:
     assert [(d.code, d.detail) for d in result.report.defects] == [("font", "No Such Font")]
 
 
+def test_a_character_absent_from_a_font_is_drawn_with_another(project: Project) -> None:
+    store = FigureStore(project)
+    extra = """\
+import warnings
+ax.set_xlabel("Power \u2605")
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    fig.canvas.draw()
+t4.result("absent", sum("Glyph" in str(w.message) for w in caught))
+"""
+    script = SCRIPT.replace("t4.style()", 't4.style(font="Liberation Serif")')
+    for name, source in (("usual", SCRIPT), ("chosen", script)):
+        store.write_script(name, source.format(extra=extra))
+        result = store.run(name)
+        assert result.ok, result.output
+        assert [r.value for r in result.results] == [0]
+
+
 def test_a_personal_font_reaches_the_script(
     project: Project, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -418,3 +436,23 @@ def test_a_style_serves_in_the_projects_to_come(
     folder = tmp_path_factory.mktemp("another")
     pid = again.add([folder]).id
     assert again.session(pid).project.templates()[kept].notes == _lab().notes
+
+
+def test_the_usual_font_is_one_of_the_machine(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = {k: v for k, v in fonts.installed().items() if k != fonts.KIT}
+    monkeypatch.setattr(fonts, "installed", lambda: files)
+    monkeypatch.setattr(fonts, "like", lambda _: "DejaVu Serif")
+    store = FigureStore(project)
+    used = "ax.figure.get_axes()[0].xaxis.label.get_fontfamily()[0]"
+    check = f't4.result("usual", {used} == "DejaVu Serif")'
+    store.write_script("power", SCRIPT.format(extra=check))
+
+    assert store.run("power").ok
+
+    assert fonts.kit() == "DejaVu Serif"
+    assert store.get("power").results[0].value == 1
+    report = store.get("power").report
+    assert report is not None
+    assert "font" not in [d.code for d in report.defects]

@@ -1,0 +1,47 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{look}[2027/01/01 Colour slides]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage{amsmath,amssymb,booktabs,tikz}
+\IfFileExists{FiraSans.sty}{\RequirePackage[sfdefault,lining]{FiraSans}}{\RequirePackage{lmodern}}
+\usefonttheme{professionalfonts}
+
+\definecolor{ink}{HTML}{1B2430}
+\definecolor{accent}{HTML}{1F5FA8}
+\definecolor{deep}{HTML}{12304F}
+\definecolor{soft}{HTML}{6B7380}
+\definecolor{tint}{HTML}{EDF3FA}
+
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=white,bg=deep}
+\setbeamercolor{title}{fg=white}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{bg=tint}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{title}{size=\huge,series=\bfseries}
+\setbeamerfont{block title}{size=\normalsize,series=\bfseries}
+\setbeamersize{text margin left=10mm,text margin right=10mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{frametitle continuation}{}
+
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,leftskip=10mm,rightskip=10mm,sep=0pt,ht=6.6mm,dp=3.2mm]{frametitle}
+    \insertframetitle
+  \end{beamercolorbox}\vspace{1mm}}
+\setbeamertemplate{footline}{%
+  \hspace{10mm}{\tiny\color{soft}\insertshorttitle\hfill\insertframenumber}\hspace*{10mm}\vspace{3.5mm}}
+\setbeamertemplate{title page}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[deep] (current page.south west) rectangle (current page.north east);
+    \fill[accent] (current page.south west) rectangle ([yshift=5mm]current page.south east);
+  \end{tikzpicture}%
+  \vfill
+  {\usebeamerfont{title}\color{white}\raggedright\inserttitle\par}\vspace{7mm}
+  {\large\color{white}\insertauthor\par}\vspace{1mm}
+  {\color{white!70!deep}\insertdate\par}
+  \vfill}
+\setbeamertemplate{section page}{%
+  {\usebeamerfont{title}\color{deep}\insertsection\par}}

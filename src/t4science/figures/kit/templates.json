@@ -12,6 +12,18 @@
     "max_height_in": 2.7559, "size": 9, "style": "paper",
     "look": {"line_width": 1.8, "marker_size": 5, "axis_width": 0.8}
   },
+  "talk": {
+    "name": "Talk", "kind": "general", "widths_in": {"column": 2.6772, "full": 5.5118},
+    "max_height_in": 2.7559, "size": 9, "style": "paper",
+    "look": {"line_width": 1.8, "marker_size": 5, "axis_width": 0.8, "ink": "#1a1a2e",
+      "colors": ["#15365a", "#b5651d", "#0e7c7b", "#9b2226", "#5b4b8a", "#5a6472"]}
+  },
+  "course": {
+    "name": "Course", "kind": "general", "widths_in": {"column": 2.6772, "full": 5.5118},
+    "max_height_in": 2.7559, "size": 9, "style": "paper",
+    "look": {"line_width": 1.8, "marker_size": 5, "axis_width": 0.8, "ink": "#16191f",
+      "colors": ["#0972d3", "#ec7211", "#037f0c", "#d91515", "#232f3e", "#5f6b7a"]}
+  },
   "sigmetrics": {
     "name": "SIGMETRICS (acmsmall)", "kind": "publication", "widths_in": {"full": 5.477},
     "text_pt": [6, 10], "size": 7.5, "style": "paper",

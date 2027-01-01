@@ -61,8 +61,11 @@ def _settings() -> dict:
 
 
 def _template() -> dict:
-    """Style of the figure, or the general one if it is no longer there."""
-    return TEMPLATES.get(_settings()["template"]) or TEMPLATES["article"]
+    """Style of the figure, or the general one if it is no longer there.
+
+    `drawn_as` holds the style of a copy made for a document."""
+    settings = _settings()
+    return settings.get("drawn_as") or TEMPLATES.get(settings["template"]) or TEMPLATES["article"]
 
 
 def _look() -> dict:
@@ -186,17 +189,16 @@ def style(fonts: dict | None = None, **kw) -> None:
     look = _look()
     options = {
         "size": g["size"],
+        "font": look.get("font") or t4style.kit_font(),
         "template": g["style"],
         "decimal_comma": _settings()["decimal_comma"],
     }
-    if look.get("font"):
-        options["font"] = look["font"]
     options |= kw
-    if options.get("font"):
-        t4style.find_font(options["font"])
     # a font given for the whole figure also replaces those of the style
     _fonts = ({} if kw.get("font") else look.get("fonts") or {}) | (fonts or {})
     fp.style(**options)
+    # matplotlib only looks for a missing character in the fonts that are named here
+    plt.rcParams["font.family"] = t4style.font_family(plt.rcParams["font.sans-serif"][0])
     _apply_look(look)
     plt.rcParams["savefig.bbox"] = None  # the final size is set by export()
     plt.rcParams["svg.hashsalt"] = "t4"  # same SVG from one run to the next

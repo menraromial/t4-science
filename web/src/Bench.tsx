@@ -2,6 +2,7 @@ import {
   Archive,
   ChartSpline,
   ChevronRight,
+  BookText,
   Database,
   FileText,
   Folder,
@@ -14,13 +15,17 @@ import {
 import { useMemo, useState } from "react";
 import type { DataFile, Project, ProjectApi } from "./api";
 import { DataView } from "./DataView";
+import { CreateDialog, type Beginning } from "./DocumentDialogs";
+import { Documents } from "./Documents";
+import type { DocumentList } from "./documents";
+import { DocumentView } from "./DocumentView";
 import { FigureView } from "./FigureView";
 import { fileSize, formatNumber, t } from "./i18n";
 import type { StyleEditor } from "./style";
 import { IconButton } from "./ui";
 
 const SHOWN = 300;
-export type BenchTab = "figures" | "data";
+export type BenchTab = "figures" | "documents" | "data";
 
 interface Props {
   api: ProjectApi;
@@ -29,6 +34,10 @@ interface Props {
   figures: string[] | null;
   figure: string;
   onFigure: (name: string) => void;
+  documents: DocumentList | null;
+  /** Document that is open, or "". */
+  document: string;
+  onDocument: (name: string) => void;
   files: DataFile[] | null;
   file: string;
   onFile: (path: string) => void;
@@ -49,12 +58,28 @@ interface Props {
 /** Figures and data of the project. */
 export function Bench(props: Props) {
   const { api, tab, onTab, figures, figure, files, file, onFile, wide, onWide, onClose, onAsk } = props;
+  const { documents, document, onDocument } = props;
+  const [beginning, setBeginning] = useState<Beginning | null>(null);
   const tabs = [
     { id: "figures", icon: ChartSpline, name: t("Figures"), size: figures?.length },
+    { id: "documents", icon: BookText, name: t("Documents"), size: documents?.documents.length },
     { id: "data", icon: Database, name: t("Data"), size: files?.length },
   ] as const;
   return (
     <aside className="bench" aria-label={t("Figures and data")}>
+      {beginning && (
+        <CreateDialog
+          api={api}
+          figures={figures ?? []}
+          beginning={beginning}
+          onCreated={(name) => {
+            setBeginning(null);
+            onDocument(name);
+            onTab("documents");
+          }}
+          onClose={() => setBeginning(null)}
+        />
+      )}
       <header className="bar">
         <div className="tabs" role="tablist">
           {tabs.map(({ id, icon: Icon, name, size }) => (
@@ -89,6 +114,7 @@ export function Bench(props: Props) {
                 onStyling={props.onStyling}
                 selected={props.selected}
                 onSelect={props.onSelect}
+                onDocument={(kind) => setBeginning({ kind })}
               />
             )}
             {figures?.length === 0 && (
@@ -102,6 +128,29 @@ export function Bench(props: Props) {
             )}
           </div>
         </>
+      ) : tab === "documents" ? (
+        <div className="bench-body" data-open={document !== ""} key={document}>
+          {document ? (
+            <DocumentView
+              api={api}
+              name={document}
+              revision={props.revision}
+              figures={figures ?? []}
+              onAsk={onAsk}
+              onBack={() => {
+                onDocument("");
+                void props.onChanged();
+              }}
+              onRemoved={() => {
+                onDocument("");
+                void props.onChanged();
+              }}
+              onOther={(from) => setBeginning({ from, kind: from.kind === "slides" ? "report" : "slides" })}
+            />
+          ) : (
+            documents && <Documents api={api} list={documents} onOpen={onDocument} onNew={() => setBeginning({})} />
+          )}
+        </div>
       ) : (
         <div className="bench-body" key={file}>
           {file ? (

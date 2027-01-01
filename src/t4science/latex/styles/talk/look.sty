@@ -1,0 +1,122 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{look}[2027/01/01 Research talk]
+
+% --- Theme ------------------------------------------------------------
+\usetheme{Montpellier}
+\useinnertheme{rounded}
+\useoutertheme{infolines}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{caption}{\insertcaption}
+\setbeamertemplate{frametitle continuation}{}
+
+% --- Fonts ------------------------------------------------------------
+\RequirePackage{amsmath,amssymb,booktabs,graphicx,tikz,qrcode}
+\usetikzlibrary{positioning,calc,arrows.meta}
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\defaultfontfeatures[Lexend]{
+  Path = ./fonts/ , Extension = .ttf ,
+  UprightFont = *-Regular , BoldFont = *-SemiBold , BoldItalicFont = *-SemiBold ,
+  BoldItalicFeatures = {FakeSlant=0.15} , FontFace = {l}{n}{*-Light} , AutoFakeSlant = 0.15 }
+\setsansfont{Lexend}
+\setmainfont{Lexend}
+\setmathfont{Latin Modern Math}
+
+% --- Palette ----------------------------------------------------------
+\definecolor{talkink}{HTML}{1A1A2E}
+\definecolor{talkprimary}{HTML}{15365A}   % night blue: structure
+\definecolor{talkaccent}{HTML}{0E7C7B}    % teal: key ideas
+\definecolor{talkamber}{HTML}{B5651D}     % amber: intuition
+\definecolor{talkcrimson}{HTML}{9B2226}   % crimson: warnings
+\definecolor{talkviolet}{HTML}{5B4B8A}    % violet: results
+\definecolor{talkslate}{HTML}{5A6472}     % slate: remarks
+\definecolor{talkprimaryBg}{HTML}{EAF0F6}
+\definecolor{talkaccentBg}{HTML}{E6F2F1}
+\definecolor{talkamberBg}{HTML}{F8EFE3}
+\definecolor{talkcrimsonBg}{HTML}{F7E9E9}
+\definecolor{talkvioletBg}{HTML}{EDEAF4}
+\definecolor{talkslateBg}{HTML}{EEF0F2}
+
+\setbeamercolor{structure}{fg=talkprimary}
+\setbeamercolor{normal text}{fg=talkink}
+\setbeamercolor{title}{fg=talkprimary}
+\setbeamercolor{frametitle}{fg=talkprimary}
+\setbeamercolor{section in head/foot}{bg=talkprimary,fg=white}
+\setbeamercolor{subsection in head/foot}{bg=talkprimaryBg,fg=talkprimary}
+\setbeamercolor{author in head/foot}{bg=talkprimary,fg=white}
+\setbeamercolor{title in head/foot}{bg=talkprimaryBg,fg=talkprimary}
+\setbeamercolor{date in head/foot}{bg=talkprimary,fg=white}
+\setbeamercolor{itemize item}{fg=talkaccent}
+\setbeamercolor{itemize subitem}{fg=talkaccent}
+\setbeamercolor{alerted text}{fg=talkaccent}
+\setbeamercolor{enumerate item}{fg=talkprimary}
+\setbeamercolor{block title}{bg=talkprimary,fg=white}
+\setbeamercolor{block body}{bg=talkprimaryBg,fg=talkink}
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamerfont{title}{series=\bfseries}
+\setbeamerfont{block title}{series=\bfseries}
+
+% --- Head and foot ----------------------------------------------------
+% a text too long for its box is made smaller
+\newsavebox{\T@box}\newsavebox{\T@lab}
+\newcommand{\T@fit}[2]{\sbox{\T@box}{#2}%
+  \ifdim\wd\T@box>#1\resizebox{#1}{!}{\usebox{\T@box}}\else\usebox{\T@box}\fi}
+\setbeamertemplate{headline}{\leavevmode\hbox{%
+  \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.6ex,dp=1.2ex]{section in head/foot}%
+    \hspace*{2ex}\usebeamerfont{section in head/foot}\hypersetup{linkcolor=white}\insertsectionhead\end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.6ex,dp=1.2ex]{subsection in head/foot}%
+    \hspace*{2ex}\usebeamerfont{subsection in head/foot}\insertsubsectionhead\end{beamercolorbox}}}
+\setbeamertemplate{footline}{\leavevmode\hbox{%
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.25ex,dp=1ex,center]{author in head/foot}%
+    \usebeamerfont{author in head/foot}\T@fit{.31\paperwidth}{\insertshortauthor
+    \sbox{\T@lab}{\insertshortinstitute}\ifdim\wd\T@lab>0pt~~(\insertshortinstitute)\fi}\end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.25ex,dp=1ex,center]{title in head/foot}%
+    \usebeamerfont{title in head/foot}\T@fit{.31\paperwidth}{\insertshorttitle}\end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.25ex,dp=1ex,right]{date in head/foot}%
+    \usebeamerfont{date in head/foot}\insertshortdate\hspace*{2em}%
+    \insertframenumber{} / \inserttotalframenumber\hspace*{2ex}\end{beamercolorbox}}}
+
+% --- Title page -------------------------------------------------------
+% logos under the authors: \logos{\logo{images/lab.png}\hfil\logo[0.7cm]{images/team.pdf}}
+\graphicspath{{./}{logos/}}
+\newcommand{\T@logos}{}
+\newcommand{\logos}[1]{\renewcommand{\T@logos}{#1}}
+\renewcommand{\logo}[2][0.95cm]{\raisebox{-0.5\height}{\includegraphics[height=#1]{#2}}}
+\addtobeamertemplate{title page}{}{%
+  \ifdefempty{\T@logos}{}{\vfill{\centering\T@logos\par}}}
+
+\newcommand{\logoslot}{\raisebox{-0.5\height}{\begin{tikzpicture}
+  \node[draw=talkslate!55,dashed,rounded corners=2pt,text=talkslate,font=\scriptsize,
+    minimum width=2cm,minimum height=.8cm] {Logo};\end{tikzpicture}}}
+% the picture of the style shows where they go
+\ifdefined\TFourSample\logos{\logoslot\hspace{1cm}\logoslot\hspace{1cm}\logoslot}\fi
+
+% --- References -------------------------------------------------------
+\RequirePackage{csquotes}
+\RequirePackage[backend=biber,style=numeric-comp,sorting=none,maxnames=2]{biblatex}
+\renewcommand*{\bibfont}{\scriptsize}
+\setbeamercolor{bibliography entry note}{fg=talkslate}
+\setbeamertemplate{bibliography item}{\textcolor{talkaccent}{\insertbiblabel}}
+\hypersetup{colorlinks=true,citecolor=talkaccent,linkcolor=talkprimary,urlcolor=talkaccent}
+
+
+% --- Blocks, used sparingly -------------------------------------------
+\newcommand{\T@say}[2]{\iflanguage{french}{#2}{#1}}
+\newcommand{\T@block}[3]{% name, title, colour
+  \newenvironment{#1}[1][#2]{%
+    \setbeamercolor{block title}{bg=#3,fg=white}%
+    \setbeamercolor{block body}{bg=#3Bg,fg=talkink}%
+    \setbeamercolor{itemize item}{fg=#3}%
+    \begin{block}{##1}}{\end{block}}}
+\T@block{keyidea}{\T@say{Key idea}{Idée clé}}{talkaccent}
+\T@block{warning}{\T@say{Warning}{Attention}}{talkcrimson}
+\T@block{remark}{\T@say{Note}{Remarque}}{talkslate}
+\T@block{intuition}{Intuition}{talkamber}
+\T@block{result}{\T@say{Result}{Résultat}}{talkviolet}
+\T@block{defn}{\T@say{Definition}{Définition}}{talkprimary}
+
+% --- Small tools ------------------------------------------------------
+\newcommand{\highlight}[1]{{\centering\setlength{\fboxsep}{5pt}%
+  \colorbox{talkaccentBg}{\parbox{0.93\linewidth}{\centering #1}}\par}}  % message of the slide
+\newcommand{\soft}[1]{\textcolor{talkslate}{#1}}                          % secondary text
+\newcommand{\sources}[1]{\par\vfill{\footnotesize\soft{Sources\T@say{:}{ :}} \cite{#1}\par}}

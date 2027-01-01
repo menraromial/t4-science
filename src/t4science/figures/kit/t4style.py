@@ -36,7 +36,6 @@ from matplotlib.transforms import Bbox, ScaledTranslation
 
 PREFIX = "t4-"
 LINES = ("-", "--", ":", "-.")
-FORMER_FONTS = {"sans": "Liberation Sans", "serif": "Liberation Serif"}
 ROLE_FONTS = {  # kind of font of each role of a text
     "title": "title",
     "x_label": "labels",
@@ -118,16 +117,29 @@ def _recolor(artist: Any, old: str, new: str) -> None:
 # --- fonts --------------------------------------------------------------------
 
 
+def _index() -> dict[str, list[str]]:
+    """Files of each font of the machine, written by the application. "" gives the usual font."""
+    file = Path(os.environ.get("MPLCONFIGDIR", "")) / "fonts.json"
+    try:
+        return json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # script run without the application
+        return {}
+
+
+def kit_font() -> str:
+    """Font of a figure whose style names none."""
+    return _index().get("", ["Liberation Sans"])[0]
+
+
 def find_font(name: str) -> bool:
     """Make a font of the machine known to matplotlib. One that is absent is remembered."""
     manager = font_manager.fontManager
     if any(f.name == name for f in manager.ttflist):
         return True
-    index = Path(os.environ.get("MPLCONFIGDIR", "")) / "fonts.json"  # written by the application
-    try:
-        for file in json.loads(index.read_text(encoding="utf-8")).get(name, []):
-            _add_font(file, name)
-    except (OSError, ValueError):  # script run without the application
+    index = _index()
+    for file in index.get(name, []):
+        _add_font(file, name)
+    if not index:
         known = {f.fname for f in manager.ttflist}
         for file in font_manager.findSystemFonts():
             if file not in known:
@@ -151,10 +163,11 @@ def _add_font(file: str, name: str = "") -> None:
         fonts.ttflist.append(replace(added[0], name=name))
 
 
-def _family(name: str) -> list[str]:
+def font_family(name: str) -> list[str]:
     """Font of a text, and the one that draws the characters it lacks."""
-    name = FORMER_FONTS.get(name, name)
-    return [name, "DejaVu Sans"] if find_font(name) else ["Liberation Sans", "DejaVu Sans"]
+    former = {"sans": kit_font(), "serif": "Liberation Serif"}
+    name = former.get(name, name)
+    return [name if find_font(name) else kit_font(), "DejaVu Sans"]
 
 
 def _font_role(fig: Any, e: Element) -> str:
@@ -181,15 +194,15 @@ def _apply_fonts(fig: Any, elements: list[Element], r: dict[str, Any]) -> None:
         if _is_colorbar(ax):
             texts += [("labels", ax.xaxis.label), ("labels", ax.yaxis.label)]
     if r.get("font"):
-        family = _family(r["font"])
+        family = font_family(r["font"])
         styles = {"rm": "", "sf": "", "cal": "", "it": ":italic", "bf": ":bold"}
         mpl.rcParams.update({f"mathtext.{k}": family[0] + end for k, end in styles.items()})
-        mpl.rcParams.update({"font.family": "sans-serif", "font.sans-serif": family})
+        mpl.rcParams.update({"font.family": family, "font.sans-serif": family})
         for _, text in texts:
             text.set_fontfamily(family)
         _set_ticks_font(fig, family)
     for role, name in (r.get("fonts") or {}).items():
-        family = _family(name)
+        family = font_family(name)
         if role == "ticks":
             _set_ticks_font(fig, family)
         for kind, text in texts:
@@ -519,7 +532,7 @@ def _apply_text(fig: Any, t: Text, r: dict[str, Any]) -> None:
     if r.get("italic") is not None:
         t.set_fontstyle("italic" if r["italic"] else "normal")
     if r.get("font"):
-        t.set_fontfamily(_family(r["font"]))
+        t.set_fontfamily(font_family(r["font"]))
     if r.get("color"):
         t.set_color(r["color"])
     if r.get("offset"):

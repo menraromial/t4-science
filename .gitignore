@@ -18,3 +18,4 @@ desktop/build/
 dist/
 *.egg-info/
 .env
+*.tsbuildinfo

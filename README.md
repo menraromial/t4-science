@@ -2,7 +2,7 @@
 
 [Français](README.fr.md)
 
-A local application that analyses research data and produces figures at the exact format of a conference or journal (SIGMETRICS, ACM, OSDI, Nature), or in a style of your own. You describe the figure, an AI agent writes the Python script, and the application runs it in a sandbox and checks the result.
+A local application that analyses research data and produces figures at the exact format of a conference or journal (SIGMETRICS, ACM, OSDI, Nature), or in a style of your own. You describe the figure, an AI agent writes the Python script, and the application runs it in a sandbox and checks the result. It then turns the figures into a PDF report, slides or an article in LaTeX.
 
 It runs on Linux. The interface is in English or French, with a light and a dark theme that can follow the system.
 
@@ -13,14 +13,14 @@ Download a package from the [releases page](https://github.com/menraromial/t4-sc
 On Ubuntu and Debian:
 
 ```bash
-sudo apt install ./t4-science-0.4.2-amd64.deb
+sudo apt install ./t4-science-0.5.0-amd64.deb
 ```
 
-Elsewhere, install `bubblewrap`, `fontconfig` and the Liberation fonts with your package manager, then run the AppImage:
+Elsewhere, install `bubblewrap` and `fontconfig` with your package manager, then run the AppImage:
 
 ```bash
-chmod +x t4-science-0.4.2-x86_64.AppImage
-./t4-science-0.4.2-x86_64.AppImage
+chmod +x t4-science-0.5.0-x86_64.AppImage
+./t4-science-0.5.0-x86_64.AppImage
 ```
 
 Ubuntu 24.04 blocks `bubblewrap` by default. If a figure fails with `setting up uid map: Permission denied`, load the profile that Ubuntu ships:
@@ -32,6 +32,16 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 ```
 
 Ubuntu 26.04 needs no such step.
+
+Reports, slides and articles need a LaTeX compiler, which the packages do not contain. Figures work without it. If you already have TeX Live, the application finds it. Otherwise, **Settings**, then **LaTeX**, offers two ways:
+
+- download Tectonic, a compiler in one file that fetches the LaTeX packages of a document the first time it needs them;
+- install TeX Live with the command shown for your distribution. On Ubuntu and Debian, it downloads about 1 GB:
+
+```bash
+sudo apt install latexmk biber texlive-latex-extra texlive-fonts-extra texlive-science \
+  texlive-publishers texlive-luatex texlive-xetex texlive-lang-french
+```
 
 When a new version is published, **Update available** appears at the bottom of the sidebar. Click it to download the update or to skip that version; nothing is downloaded before. The application then offers to restart. The deb package asks for your password, and the AppImage replaces its own file. To look for a version right away, open **Settings**, then **About**.
 
@@ -131,9 +141,45 @@ A text under each figure describes the axes, the data, the transformations with 
 
 Click a curve, an axis, a text or the legend to change its colour, line, marker, font or position. These edits go to `style.json` and are applied after the script, so they survive a new version of it.
 
+## Reports, slides and articles
+
+Above a figure, choose **Export**, then **Make a report** or **Make slides**. You can also open the **Documents** tab, or ask for the document in the conversation. Pick the figures, a style, the language, and what the agent should know, for instance who will read the document and how long it should be. The agent writes the text from the figures, their explanations and the numbers they computed. Without an agent, the application puts the figures and their explanations together.
+
+The document opens with its PDF and its LaTeX source side by side. The PDF is made again when you stop typing, and an error is shown on its line. Double-click a page to go to its source; **Ctrl+Enter** in the source shows the line on the page. You can change the text yourself or ask the agent for it. Each text written over goes to the former versions.
+
+Figures stay linked to the project. Each one is drawn at the width of the text of the document, with texts of the right size, and the PDF follows when a figure changes. The same goes for the numbers: `\figvalue{my-figure}{median}` is the value that the script records with `t4.result`.
+
+You can also add your own pictures and PDF files: drop them on the source, paste them, or choose **Insert**, then **Picture or PDF…**. Each one goes where the cursor is, on its own slide or in a figure with a caption. The pictures of the document are shown above the source, where a click inserts one again and the cross deletes it. Photos are turned the right way, and WebP, GIF, BMP and TIFF pictures become PNG. EPS files need Ghostscript on the machine. The agent can put in a document a picture that you join to your message.
+
+The **Talk** and **Course** styles of slides have room for logos on the title page. Add yours to the document, then write `\logos{\logo{images/lab.png}\hfil\logo[0.7cm]{images/team.pdf}}` before `\begin{document}`, or ask the agent. Without a logo, that room stays empty.
+
+A report can become slides, and slides a report. **Export** gives the PDF, or a zip of the sources that compiles without the application, for instance on Overleaf. **Open a LaTeX document** brings in an article you have already started, as a zip or as files.
+
+There are two styles of report, four of slides, and five of article: ACM in two columns, SIGMETRICS, IEEE, Elsevier and Springer LNCS. You can add your own in three ways:
+
+- in the settings, under **Document styles**, from your LaTeX files (`.tex`, `.sty`, `.cls`, images and fonts);
+- from a document, with **Keep its look as a style**;
+- in a conversation, by giving a template or an example and saying what you want.
+
+Your styles stay on your machine, in `~/.config/t4-science/document-styles`, and are available in all your projects.
+
+LaTeX runs in a sandbox that sees the document, the fonts and the TeX installation, but not your data. It has no network either, except with Tectonic, which downloads LaTeX packages. In a protected project, the agent compiles and corrects the text without seeing the pages, unless you agree to show them.
+
+### Who compiles, and with what
+
+The application looks for the compilers of your machine: pdfLaTeX, LuaLaTeX, XeLaTeX and Tectonic. In **Settings**, then **LaTeX**, you can choose:
+
+- who compiles: the application, each time you stop typing, or the agent, when you ask it or press **Compile**;
+- the compiler you prefer, or the one that suits each document. A document can also have its own;
+- the folder of your TeX Live, if it is not in a usual place.
+
+The agent uses the same compilers as the application, so it needs one on the machine too. If a document asks for a compiler that you do not have, another one is used and the document says so.
+
+Fonts also come from your machine. When a style names one that is not installed, the closest font you have takes its place, in figures and in documents, and you are told which.
+
 ## Files written to disk
 
-The application creates a `t4-figures` folder inside the main folder of the project and writes nothing else in your folders. Conversations are kept there too, in `conversations/`. Each figure has its own folder with `figure.py`, `style.json`, the previous versions, the explanations and the exports in `out/`.
+The application creates a `t4-figures` folder inside the main folder of the project and writes nothing else in your folders. Conversations are kept there too, in `conversations/`. Each figure has its own folder with `figure.py`, `style.json`, the previous versions, the explanations and the exports in `out/`. Each document has its own in `documents/`, with its sources, its former versions and its PDF.
 
 A script runs without the application:
 

@@ -36,7 +36,7 @@ def router(workspace: Workspace) -> APIRouter:
     @routes.get("/events")
     async def events() -> StreamingResponse:
         """List of the projects and of their conversations, at each change."""
-        return event_stream(workspace.updates())
+        return event_stream(workspace.updates(), workspace.closing)
 
     @routes.get("/folders")
     def folders(path: str = "") -> dict[str, Any]:

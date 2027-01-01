@@ -1,4 +1,5 @@
 import {
+  BookText,
   ChevronDown,
   CircleAlert,
   CircleCheck,
@@ -9,11 +10,13 @@ import {
   PencilLine,
   Play,
   Plus,
+  Presentation,
   RulerDimensionLine,
   Settings2,
   Sparkles,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
+import type { DocumentKind } from "./documents";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { message, type Figure, type ProjectApi, type RunResult } from "./api";
 import { Explanation } from "./Explanation";
@@ -39,6 +42,8 @@ interface Props {
   onStyling: (on: boolean) => void;
   selected: string;
   onSelect: (id: string) => void;
+  /** Make a document with the figures of the project. */
+  onDocument: (kind: DocumentKind) => void;
 }
 
 export function FigureView(props: Props) {
@@ -133,7 +138,7 @@ export function FigureView(props: Props) {
           <Palette size={15} aria-hidden="true" />
           {t("Adjust")}
         </button>
-        <ExportMenu api={api} figure={figure} />
+        <ExportMenu api={api} figure={figure} onDocument={props.onDocument} />
       </div>
 
       <div className="canvas" aria-busy={busy}>
@@ -333,7 +338,13 @@ const FORMATS = [
   { ext: "png", hint: "Word, PowerPoint" },
 ];
 
-function ExportMenu({ api, figure }: { api: ProjectApi; figure: Figure }) {
+interface ExportProps {
+  api: ProjectApi;
+  figure: Figure;
+  onDocument: (kind: DocumentKind) => void;
+}
+
+function ExportMenu({ api, figure, onDocument }: ExportProps) {
   return (
     <Menu
       trigger={
@@ -351,6 +362,14 @@ function ExportMenu({ api, figure }: { api: ProjectApi; figure: Figure }) {
           </a>
         </DropdownMenu.Item>
       ))}
+      <MenuLine />
+      <MenuTitle>{t("With the other figures")}</MenuTitle>
+      <MenuItem icon={BookText} onSelect={() => onDocument("report")}>
+        {t("Make a report")}
+      </MenuItem>
+      <MenuItem icon={Presentation} onSelect={() => onDocument("slides")}>
+        {t("Make slides")}
+      </MenuItem>
     </Menu>
   );
 }

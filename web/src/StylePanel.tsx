@@ -1,7 +1,7 @@
 import { Redo2, Undo2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Choice, ColorField, Field, GridIcon, LineIcon, MarkerIcon, Slider, Toggle } from "./controls";
-import { FONT_ROLES, fontName, inheritedFont, KIT_FONT, withFont } from "./figureStyle";
+import { FONT_ROLES, fontName, inheritedFont, kitFont, withFont } from "./figureStyle";
 import { FontPicker } from "./FontPicker";
 import { AXES_PRESETS, COLORMAPS, PALETTES, withPalette, type AxesPreset } from "./presets";
 import type {
@@ -239,7 +239,7 @@ function WholeFigure({ preview, style, change }: SectionProps) {
         <FontPicker
           label={t("All the texts")}
           value={part.font && fontName(part.font)}
-          otherwise={preview.font ?? KIT_FONT}
+          otherwise={preview.font ?? kitFont}
           follow={t("that of the style")}
           onChange={(font) => set({ font })}
         />

@@ -9,8 +9,10 @@ from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
 from t4science.chat import Choice
 from t4science.i18n import Language
+from t4science.latex.draft import Kind as DocumentKind
+from t4science.latex.toolchain import Engine
 from t4science.project import Mode
-from t4science.settings import Kind, VariableName, Voice
+from t4science.settings import Kind, Latex, VariableName, Voice
 
 
 class _Body(BaseModel):
@@ -56,6 +58,7 @@ class SendMessage(_Body):
     model: str = Field(default="", max_length=200)
     effort: str = Field(default="", max_length=40)
     figure: str = ""
+    document: str = ""
     attach_image: bool = False
     files: list[GivenFile] = Field(default_factory=list, max_length=100)
 
@@ -80,6 +83,7 @@ class SetPreferences(_Body):
     send_key: Literal["enter", "ctrl-enter"] | None = None
     instructions: str | None = Field(default=None, max_length=4000)
     voice: Voice | None = None
+    latex: Latex | None = None
 
 
 class SetChoice(_Body):
@@ -126,6 +130,61 @@ class StartSignIn(_Body):
 
 class SendCode(_Body):
     code: str = Field(min_length=1, max_length=4000, pattern=r"^[!-~ ]+$")
+
+
+class CreateDocument(_Body):
+    title: str = Field(min_length=1, max_length=300)
+    author: str = Field(default="", max_length=500)
+    style: str = Field(max_length=80)
+    figures: list[str] = Field(default_factory=list, max_length=100)
+    language: Language = "en"
+
+
+class BringDocument(_Body):
+    """Document written elsewhere."""
+
+    title: str = Field(default="", max_length=300)
+    files: list[GivenFile] = Field(min_length=1, max_length=200)
+
+
+class GiveFiles(_Body):
+    files: list[GivenFile] = Field(min_length=1, max_length=200)
+
+
+class ChangeDocument(_Body):
+    """A missing field is left as it is."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    engine: Engine | Literal[""] | None = None
+    figure_style: str | None = Field(default=None, max_length=80)
+    language: Language | None = None
+
+
+class SaveSource(_Body):
+    """`known` is the mark of the text before the changes."""
+
+    text: str = Field(max_length=2_000_000)
+    known: str | None = Field(default=None, max_length=40)
+
+
+class CreateDocumentStyle(_Body):
+    """Style made from files, or from the look of a document of a project."""
+
+    name: str = Field(min_length=1, max_length=80)
+    kind: DocumentKind = "report"
+    notes: str = Field(default="", max_length=4000)
+    figure_style: str = Field(default="", max_length=80)
+    files: list[GivenFile] = Field(default_factory=list, max_length=200)
+    project: str = ""
+    document: str = ""
+
+
+class ChangeDocumentStyle(_Body):
+    """A missing field is left as it is."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    notes: str | None = Field(default=None, max_length=4000)
+    figure_style: str | None = Field(default=None, max_length=80)
 
 
 class DownloadModel(_Body):

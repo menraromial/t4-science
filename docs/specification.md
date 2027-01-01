@@ -16,7 +16,7 @@ The quality of the figures comes before the number of features. Existing tools, 
 
 - Training or fine-tuning neural networks, GPU computing, clusters.
 - User accounts, hosting, collaborative editing.
-- Systematic literature reviews and article writing by the AI.
+- Systematic literature reviews, and articles written entirely by the AI. The agent writes reports and slides from the figures of the project; in an article, it writes the parts it is asked for.
 
 ## 3. Interface
 
@@ -51,7 +51,7 @@ A figure is a folder that holds the script, the list of the data read and the ex
 - matplotlib for numerical results, with `paperfig.py` as the base library;
 - LaTeX (TikZ and PGFPlots) for diagrams, with `papier.sty`, `diagramme.sty` and `ecran.sty`.
 
-Eight plotting scripts form the initial gallery. Sixteen TikZ examples will join them with the LaTeX step. The user picks a model in the gallery and connects their data, and the agent adapts the script.
+Eight plotting scripts form the initial gallery. TikZ examples will join them with the diagrams. The user picks a model in the gallery and connects their data, and the agent adapts the script.
 
 Mouse editing, for matplotlib figures: a click on a curve, an axis, a text or the legend opens its settings. Texts and legend are moved by dragging. The elements that share an original colour form a series and change together, or one by one on request. The settings are written to `style.json` and applied after the script, so a new run does not erase them. The script runs once and the figure stays in memory in the sandbox; a change is redrawn in 0.3 to 0.4 s without reading the data again.
 
@@ -104,9 +104,18 @@ The excess width probably comes from `savefig.bbox = "tight"`, which computes th
 
 ### 4.5 LaTeX documents
 
-- An editor with the PDF beside it, automatic compilation, and errors reported on the right line.
-- Starting models: `acmart`, `IEEEtran`, and the user's own styles.
-- Insertion of a project figure at the right width. The PDF is updated when the figure changes.
+A document is a report, slides (Beamer) or an article. It is a folder of `t4-figures/documents` that holds the sources, the former versions and the PDF.
+
+- The agent writes it from the figures, their explanations and the computed numbers. Without an agent, the application puts the figures and their explanations together. A report can become slides, and slides a report.
+- The editor shows the PDF beside the source, compiles when the user stops typing and reports each error on its line. A place in the PDF leads to its source, and a line of the source to its place in the PDF.
+- A project figure is drawn at the width measured in the document (text, column or page), and drawn again when it changes. A number is written `\figvalue{figure}{key}` and follows the script.
+- The user adds pictures and PDF files by dropping, pasting or choosing them; each goes to the place of the cursor, and a strip shows those of the document. Ghostscript converts the EPS files when the machine has it.
+- A document style is a folder of LaTeX files. Eleven are provided: two reports, four sets of slides, ACM in two columns, SIGMETRICS, IEEE, Elsevier and Springer LNCS. Users add their own from their files, a document or a conversation; these stay in their configuration folder.
+- A document started elsewhere opens from a zip or from its files. The export gives the PDF, or an archive of the sources that compiles without the application.
+- The compilers of the machine (pdfLaTeX, LuaLaTeX, XeLaTeX, Tectonic) are detected, and the user picks one in the settings or for a document. Without any, the application offers to download Tectonic. A font that the machine lacks is replaced by the closest one installed, and the document says so.
+- The settings also say who compiles: the application when the user stops typing, or the agent on request. Both use the compilers of the machine.
+- LaTeX runs without `shell-escape`, in a sandbox that does not see the data. Only Tectonic has the network, to download LaTeX packages.
+- The tools of the agent are `list_documents`, `create_document`, `read_source`, `write_source`, `edit_source`, `add_picture`, `compile_document`, `view_document` and `save_document_style`. In a protected project, seeing a page needs the user's agreement, and so does reading a text that the user wrote or brought.
 
 ### 4.6 Function search
 
@@ -156,7 +165,7 @@ The microphone of the message box turns speech into text, which the user correct
 | Dictation | whisper.cpp | runs on the processor, without a service |
 | Data | DuckDB and pandas | read compressed CSV and Parquet directly |
 | Computation | one isolated process per run | each figure is computed again identically; a persistent kernel will be added if large files require it |
-| LaTeX | `latexmk` and LuaLaTeX | part of TeX Live |
+| LaTeX | pdfLaTeX, LuaLaTeX, XeLaTeX or Tectonic, whichever the machine has | left out of the packages, as TeX Live weighs about 1 GB; Tectonic can be downloaded from the application |
 | Storage | ordinary files, conversation included | the project is readable and can be versioned with Git |
 
 Forking T3 Code is ruled out. Its code mostly manages repositories, branches and programming agents, and it changes every day. Only the idea of connecting several agents is kept.
@@ -175,7 +184,7 @@ The server only listens on the machine and requires a token, since another progr
 
 **Projects and conversations (done).** List of projects, projects with several folders, simultaneous conversations, choice of the model and effort, dictation, themes.
 
-**Step 3, LaTeX.** TikZ diagrams, documents, insertion of figures. The step succeeds if a two-page `acmart` article with three project figures compiles from the application.
+**Step 3, LaTeX (in progress).** Reports, slides and articles are done, with the editor and the document styles. A two-page `acmart` article with three project figures compiles from the application, which was the criterion of success. Claude Code wrote a report and slides on the made-up data. TikZ diagrams remain.
 
 **Step 4, function search.** The step succeeds if the module finds the same scores as the `perf_power_approximation_generic` notebook.
 

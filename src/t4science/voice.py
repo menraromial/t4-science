@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import io
 import os
 import wave
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
@@ -15,7 +13,8 @@ from typing import Any, Final
 import httpx
 import numpy as np
 
-from t4science.errors import BusyError, InvalidInputError, T4Error
+from t4science.downloads import TIMEOUT, Download, Remote
+from t4science.errors import InvalidInputError, T4Error
 
 RATE: Final = 16_000
 MAX_SECONDS: Final = 600
@@ -23,7 +22,6 @@ MAX_BYTES: Final = MAX_SECONDS * RATE * 2 + 1000
 QUIET: Final = 0.003  # amplitude under which a recording holds no voice
 IDLE_SECONDS: Final = 600
 SOURCE: Final = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main"
-TIMEOUT: Final = httpx.Timeout(20, read=300)
 
 
 @dataclass(frozen=True)
@@ -75,8 +73,7 @@ class Transcriber:
     def __init__(self, folder: Path, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self._folder = folder
         self._transport = transport
-        self._download: asyncio.Task[None] | None = None
-        self._progress: dict[str, Any] = {}
+        self._download = Download(transport)
         self._loaded: tuple[str, Any] | None = None
         self._busy = asyncio.Lock()
         self._idle: asyncio.TimerHandle | None = None
@@ -95,59 +92,26 @@ class Transcriber:
             {"id": name, "size": model.size, "installed": self.installed(name)}
             for name, model in MODELS.items()
         ]
-        return {"models": models, "download": self._progress or None}
+        return {"models": models, "download": self._download.progress or None}
 
     def download(self, model: str) -> None:
         """Start a download. Its progress is read in `state`."""
         if model not in MODELS:
             raise InvalidInputError("Unknown model. Models: {names}", names=", ".join(MODELS))
-        if self._download is not None and not self._download.done():
-            raise BusyError("A download is already running.")
         if not self.installed(model):
-            self._progress = {"model": model, "received": 0, "size": MODELS[model].size}
-            self._download = asyncio.create_task(self._fetch(model))
+            wanted = MODELS[model]
+            remote = Remote(f"{SOURCE}/{wanted.file}", wanted.size, wanted.sha256)
+            self._download.start(model, remote, self._path(model), Path.replace)
 
     async def cancel(self) -> None:
         """Stop the download."""
-        if self._download is not None:
-            self._download.cancel()
-            with suppress(asyncio.CancelledError):
-                await self._download
+        await self._download.cancel()
 
     def delete(self, model: str) -> None:
         if self._loaded is not None and self._loaded[0] == model:
             self._loaded = None
         if model in MODELS:
             self._path(model).unlink(missing_ok=True)
-
-    async def _fetch(self, model: str) -> None:
-        wanted = MODELS[model]
-        self._folder.mkdir(parents=True, exist_ok=True)
-        part = self._path(model).with_suffix(".part")
-        digest = hashlib.sha256()
-        error = ""
-        try:
-            async with (
-                httpx.AsyncClient(
-                    timeout=TIMEOUT, follow_redirects=True, transport=self._transport
-                ) as client,
-                client.stream("GET", f"{SOURCE}/{wanted.file}") as response,
-            ):
-                response.raise_for_status()
-                with part.open("wb") as stream:
-                    async for chunk in response.aiter_bytes(1 << 20):
-                        stream.write(chunk)
-                        digest.update(chunk)
-                        self._progress["received"] += len(chunk)
-            if digest.hexdigest() != wanted.sha256:
-                error = "The downloaded file is damaged."
-            else:
-                part.replace(self._path(model))
-        except (httpx.HTTPError, OSError) as problem:
-            error = str(problem) or type(problem).__name__
-        finally:
-            part.unlink(missing_ok=True)
-            self._progress = {"model": model, "error": error} if error else {}
 
     # --- transcription ------------------------------------------------------
 

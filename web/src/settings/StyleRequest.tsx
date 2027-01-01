@@ -9,6 +9,8 @@ import { useShared } from "../shared";
 interface Props {
   /** Style to improve. Missing for a new one. */
   style?: FigureStyle;
+  /** A style of documents, and not of figures. */
+  documents?: boolean;
   onCancel: () => void;
 }
 
@@ -24,7 +26,7 @@ const isAddress = (text: string) => {
 };
 
 /** Gives the agent what it needs to write a style, in a conversation where it can be refined. */
-export function StyleRequest({ style, onCancel }: Props) {
+export function StyleRequest({ style, documents, onCancel }: Props) {
   const { projects, current, start } = useShared();
   const usable = projects.filter((p) => p.available);
   const [project, setProject] = useState(() => current || latest(usable)?.id || "");
@@ -44,10 +46,15 @@ export function StyleRequest({ style, onCancel }: Props) {
     const text = [
       style
         ? t("Improve my figure style “{name}”.", { name: style.name })
-        : t("Make a figure style from what I give you."),
+        : documents
+          ? t("Make a document style from what I give you: create a document with this look, show it to me, then keep it as a style.")
+          : t("Make a figure style from what I give you."),
       !style && name.trim() && t("Name of the style: {name}", { name: name.trim() }),
       list && `${t("Pages to follow:")}\n${list}`,
-      files.length > 0 && t("Take the look of the figures in the files I give you, and follow the rules they state."),
+      files.length > 0 &&
+        (documents
+          ? t("Take the look of the files I give you: fonts, colours, layout.")
+          : t("Take the look of the figures in the files I give you, and follow the rules they state.")),
       wish.trim() && `${t("What I want:")}\n${wish.trim()}`,
     ];
     setSending(true);
@@ -64,7 +71,9 @@ export function StyleRequest({ style, onCancel }: Props) {
     <div className="form-row">
       <h3>{style ? t("Images and documents (optional)") : t("Images and documents")}</h3>
       <p className="hint">
-        {t("Figures you like, an article, a guide or a template: images, PDF, Word, PowerPoint or text. They go to your AI provider when the agent looks at them.")}
+        {documents
+          ? t("A document or slides whose look you like, a template, a logo: PDF, images, LaTeX, Word or PowerPoint. They go to your AI provider when the agent looks at them.")
+          : t("Figures you like, an article, a guide or a template: images, PDF, Word, PowerPoint or text. They go to your AI provider when the agent looks at them.")}
       </p>
       <AttachmentList files={files} onRemove={(id) => setFiles((now) => now.filter((f) => f.id !== id))} />
       <FilePicker onPick={(picked) => void add(picked)}>
@@ -77,7 +86,9 @@ export function StyleRequest({ style, onCancel }: Props) {
     <label className="form-row">
       <h3>{style ? t("Web pages (optional)") : t("Web pages")}</h3>
       <p className="hint">
-        {t("Instructions of a conference or a journal, a guide, a PDF, an article whose figures you like. One address per line.")}
+        {documents
+          ? t("Instructions of a conference or a journal, a template, the page of a visual identity. One address per line.")
+          : t("Instructions of a conference or a journal, a guide, a PDF, an article whose figures you like. One address per line.")}
       </p>
       <textarea
         rows={4}
@@ -96,7 +107,11 @@ export function StyleRequest({ style, onCancel }: Props) {
         rows={4}
         maxLength={4000}
         value={wish}
-        placeholder={t("e.g. the font of the article, larger labels, colours that stay readable in greyscale")}
+        placeholder={
+          documents
+            ? t("e.g. sober slides in dark blue, the logo of the laboratory on the first page, large figures")
+            : t("e.g. the font of the article, larger labels, colours that stay readable in greyscale")
+        }
         onChange={(e) => setWish(e.target.value)}
       />
     </label>
