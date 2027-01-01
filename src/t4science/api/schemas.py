@@ -106,5 +106,17 @@ class CheckProvider(ProviderDraft):
     id: str = ""
 
 
+class StartSignIn(_Body):
+    """Sign-in to a saved provider, or to a preset that is saved afterwards."""
+
+    provider: str = ""
+    preset: str = ""
+    way: str = Field(min_length=1, max_length=200)
+
+
+class SendCode(_Body):
+    code: str = Field(min_length=1, max_length=4000, pattern=r"^[!-~ ]+$")
+
+
 class DownloadModel(_Body):
     model: str

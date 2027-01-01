@@ -22,7 +22,7 @@ from t4science.figures.store import FigureStore
 from t4science.i18n import catalogue
 from t4science.migration import migrate
 from t4science.project import Project
-from t4science.settings import Secrets, SettingsStore, validated
+from t4science.settings import Provider, Secrets, SettingsStore, validated
 from t4science.workspace import Workspace
 
 HEADERS = {"X-T4": "1"}
@@ -120,7 +120,7 @@ def test_unknown_provider(tmp_path: Path) -> None:
 
 def test_every_preset_builds_a_connector(tmp_path: Path) -> None:
     for preset in PRESETS:
-        fields = {k: v for k, v in preset.items() if k not in {"needs_key", "env_names"}}
+        fields = {k: v for k, v in preset.items() if k in Provider.model_fields}
         provider = validated(fields | {"id": "x", "model": "m"})
         assert connector(provider, Secrets(), tmp_path).name == preset["name"]
 

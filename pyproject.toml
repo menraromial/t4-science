@@ -1,6 +1,6 @@
 [project]
 name = "t4-science"
-version = "0.3.0"
+version = "0.4.0"
 description = "Research figures and analyses assisted by an AI agent, on your own machine"
 requires-python = ">=3.12"
 license = "MIT"

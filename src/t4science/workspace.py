@@ -25,6 +25,7 @@ from t4science.figures.store import FigureStore
 from t4science.files import write_atomic
 from t4science.project import Project, checked_folder, named_folders
 from t4science.settings import Provider, Secrets, SettingsStore
+from t4science.signin import SignIns
 from t4science.voice import Transcriber
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,7 @@ class Workspace:
         self._former_file = config_dir / "recents.json"
         self._agent_dir = data_dir / "agent"
         self._connect = connect
+        self.sign_ins = SignIns(self._agent_dir, self.settings, self.agent)
         self._sessions: dict[str, Session] = {}
         self._entries = {e.id: e for e in self._load()}
         self._changed = asyncio.Event()
@@ -259,6 +261,7 @@ class Workspace:
         for session in self._sessions.values():
             with suppress(T4Error):
                 await session.conversations.stop()
+        await self.sign_ins.cancel()
         self.live.close()
         await self.voice.close()
 

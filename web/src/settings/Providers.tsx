@@ -1,12 +1,13 @@
-import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, LogIn, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Preset, type Provider, type ProviderDraft } from "../api";
+import { api, type Access, type Preset, type Provider, type ProviderDraft } from "../api";
 import { count, t, type TextKey } from "../i18n";
 import { Logo } from "../Logo";
 import { effortName, modelName } from "../ModelPicker";
 import { useShared } from "../shared";
 import { Switch } from "../ui";
 import { KINDS, ProviderForm } from "./ProviderForm";
+import { SignIn, useAccess } from "./SignIn";
 
 type Step = { at: "list" } | { at: "add" } | { at: "form"; provider?: Provider; preset?: Preset };
 
@@ -23,6 +24,20 @@ const asDraft = (p: Provider): ProviderDraft => ({
   writable: p.writable,
   api_key: null,
   env: Object.fromEntries(p.env_names.map((name) => [name, null])),
+});
+
+const presetDraft = (p: Preset): ProviderDraft => ({
+  name: p.name,
+  kind: p.kind,
+  model: p.model ?? "",
+  effort: "",
+  enabled: true,
+  command: p.command ?? "",
+  base_url: p.base_url ?? "",
+  images: true,
+  writable: p.writable ?? [],
+  api_key: null,
+  env: {},
 });
 
 export function Providers() {
@@ -69,15 +84,62 @@ export function Providers() {
       {step.at === "add" ? (
         <PresetList presets={settings.presets} onPick={(preset) => setStep({ at: "form", preset })} />
       ) : (
-        <ProviderForm
+        <ProviderPage
           provider={step.provider}
           preset={step.preset}
-          onDone={() => {
-            if (step.provider) catalogs.forget(step.provider.id);
+          onDone={(id) => {
+            if (id) catalogs.load(id, true);
+            else if (step.provider) catalogs.forget(step.provider.id);
             void reload();
             setStep({ at: "list" });
           }}
         />
+      )}
+    </>
+  );
+}
+
+interface PageProps {
+  provider?: Provider;
+  preset?: Preset;
+  /** `id`: provider that has just been signed in. */
+  onDone: (id?: string) => void;
+}
+
+/** Sign-in in the browser when the provider has one, and the fields to fill in by hand. */
+function ProviderPage({ provider, preset, onDone }: PageProps) {
+  const { report } = useShared();
+  const shown = provider ?? preset;
+  const custom = preset && !preset.command && !preset.base_url && preset.kind !== "claude" && preset.kind !== "codex";
+  const access = useAccess(provider ? { provider: provider.id } : { preset: preset?.name ?? "" }, !custom);
+  const [byHand, setByHand] = useState(Boolean(provider) || custom);
+  // without any sign-in there is nothing to choose between
+  const fields = byHand || (access !== "asking" && access.ways.length === 0);
+  return (
+    <>
+      {shown && (
+        <h2 className="with-logo">
+          <Logo of={shown} size={24} />
+          {shown.name}
+        </h2>
+      )}
+      <SignIn
+        access={access}
+        name={shown?.name ?? ""}
+        target={provider ? { provider: provider.id } : { preset: preset?.name ?? "" }}
+        onDone={onDone}
+        onAdd={
+          preset &&
+          (() => void api.addProvider(presetDraft(preset)).then((added) => onDone(added.id), report))
+        }
+      />
+      {fields ? (
+        <ProviderForm provider={provider} preset={preset} onDone={() => onDone()} />
+      ) : (
+        <button type="button" className="button quiet by-hand" onClick={() => setByHand(true)}>
+          {t("Set it up by hand")}
+          <ChevronRight size={15} aria-hidden="true" />
+        </button>
       )}
     </>
   );
@@ -98,11 +160,19 @@ function ProviderCard({ provider, onEdit, onEnable }: CardProps) {
     if (available && enabled) load(id);
   }, [id, available, enabled, load]);
 
+  // these commands answer at once, without a request to the provider
+  const asked = provider.kind === "claude" || provider.kind === "codex";
+  const [access, setAccess] = useState<Access | null>(null);
+  useEffect(() => {
+    if (available && enabled && asked) api.access({ provider: id }).then(setAccess, () => {});
+  }, [id, available, enabled, asked]);
+
   const models = listed?.catalog?.models.filter((m) => m.id).length ?? 0;
-  const state = !available ? "missing" : !enabled ? "off" : listed?.error ? "error" : listed?.catalog ? "ready" : "asking";
+  const state = !available ? "missing" : !enabled ? "off" : access?.signed_in === false ? "signed-out" : listed?.error ? "error" : listed?.catalog ? "ready" : "asking";
   const told = {
     missing: t("Not installed"),
     off: t("Turned off"),
+    "signed-out": t("Not signed in"),
     error: listed?.error,
     asking: t("Asking for its models…"),
     ready: [
@@ -135,6 +205,17 @@ function ProviderCard({ provider, onEdit, onEnable }: CardProps) {
         </span>
         <ChevronRight size={16} aria-hidden="true" />
       </button>
+      {(state === "signed-out" || (state === "error" && provider.kind === "acp")) && (
+        <button
+          type="button"
+          className="button primary small"
+          aria-label={t("Sign in to {name}", { name })}
+          onClick={onEdit}
+        >
+          <LogIn size={14} aria-hidden="true" />
+          {t("Sign in")}
+        </button>
+      )}
       <Switch label={t("Offer {name} in the conversations", { name })} on={enabled} onChange={onEnable} />
     </li>
   );

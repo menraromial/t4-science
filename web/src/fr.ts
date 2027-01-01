@@ -6,6 +6,8 @@ export const fr = {
     "Un projet réunit les dossiers qui contiennent tes données. Les figures vont dans un sous-dossier nommé t4-figures, et tes fichiers ne sont pas modifiés.",
   "A provider":
     "Un fournisseur",
+  "Add this provider":
+    "Ajouter ce fournisseur",
   "An agent is still answering. Restarting now stops it.":
     "Un agent répond encore. Redémarrer maintenant l'arrête.",
   "API key":
@@ -66,6 +68,8 @@ export const fr = {
     "Équilibré",
   "Band opacity":
     "Opacité de la bande",
+  "Billed by use, like an API key.":
+    "Facturé à l'usage, comme une clé d'API.",
   "Black and white":
     "Noir et blanc",
   "Bold":
@@ -108,6 +112,10 @@ export const fr = {
     "Cadre fermé",
   "Code":
     "Code",
+  "Code of the page":
+    "Code de la page",
+  "Code to type on the page:":
+    "Code à saisir sur la page :",
   "Codex command":
     "Commande Codex",
   "Colour":
@@ -140,6 +148,10 @@ export const fr = {
     "Copier",
   "Create a first project":
     "Créer un premier projet",
+  "Continue":
+    "Continuer",
+  "Create a key on the site of the provider":
+    "Créer une clé sur le site du fournisseur",
   "Create the project":
     "Créer le projet",
   "Create your first project":
@@ -252,6 +264,8 @@ export const fr = {
     "Fichiers lus par le script : {files}",
   "Filter the files":
     "Filtrer les fichiers",
+  "Finish in your browser. This page follows by itself.":
+    "Termine dans ton navigateur. Cette page suivra toute seule.",
   "Fix the defects found by the inspection on this figure.":
     "Corrige les défauts relevés par le contrôle sur cette figure.",
   "Folders":
@@ -352,6 +366,8 @@ export const fr = {
     "Liste les figures",
   "Look":
     "Habillage",
+  "Looking for the ways to sign in…":
+    "Recherche des façons de se connecter…",
   "Looks at":
     "Observe",
   "Looks at the files":
@@ -432,6 +448,8 @@ export const fr = {
     "Aucune",
   "Not installed":
     "Absent de cette machine",
+  "Not signed in":
+    "Non connecté",
   "Numbers":
     "Nombres",
   "Numbers computed by the script ({n})":
@@ -446,8 +464,14 @@ export const fr = {
     "Opacité",
   "Open":
     "Ouvert",
+  "Open the page again":
+    "Rouvrir la page",
+  "Open the page that gives a code, then paste it here":
+    "Ouvre la page qui donne un code, puis colle-le ici",
   "OpenAI compatible API":
     "API compatible OpenAI",
+  "Opening your browser…":
+    "Ouverture de ton navigateur…",
   "Opens the figure kit":
     "Consulte le kit de figures",
   "Optional for a local server":
@@ -566,6 +590,8 @@ export const fr = {
     "Envoyées avec chaque message de ce projet, par exemple les unités, le vocabulaire ou le contenu des fichiers.",
   "Sent with each message, in every project: your field, your habits, the style of your answers.":
     "Envoyées avec chaque message, dans tous les projets, par exemple ton domaine, tes habitudes ou le style des réponses.",
+  "Set it up by hand":
+    "Configurer à la main",
   "Settings":
     "Réglages",
   "Settings of {name}":
@@ -590,6 +616,22 @@ export const fr = {
     "Afficher la légende",
   "Show the sidebar (Ctrl+B)":
     "Afficher la barre latérale (Ctrl+B)",
+  "Sign in":
+    "Se connecter",
+  "Sign in to Claude Code":
+    "Se connecter à Claude Code",
+  "Sign in to {name}":
+    "Se connecter à {name}",
+  "Sign in with ChatGPT":
+    "Se connecter avec ChatGPT",
+  "Sign in with OpenRouter":
+    "Se connecter avec OpenRouter",
+  "Sign in with the Anthropic Console":
+    "Se connecter avec la Console Anthropic",
+  "Signed in":
+    "Connecté",
+  "Signed in as {account}":
+    "Connecté avec {account}",
   "Size":
     "Taille",
   "Skip this version":
@@ -636,6 +678,8 @@ export const fr = {
     "L'application demande à GitHub le numéro de la dernière version à l'ouverture, puis toutes les six heures.",
   "The application does not answer any more. Start it again.":
     "L'application ne répond plus. Relance-la.",
+  "The browser does not come back here":
+    "Le navigateur ne revient pas ici",
   "The check failed. Look at the connection, then try again.":
     "La vérification a échoué. Regarde la connexion, puis réessaie.",
   "The code has changed since this explanation.":
@@ -782,10 +826,16 @@ export const fr = {
     "Travaille…",
   "Writing what you said…":
     "Transcription…",
+  "With a Claude subscription, through the installed command.":
+    "Avec un abonnement Claude, par la commande installée.",
   "You have the latest version.":
     "Tu as la dernière version.",
   "You have version {version}.":
     "Tu as la version {version}.",
+  "Your browser opens the page of OpenRouter, which gives a key to T4 Science. You can revoke it on its site.":
+    "Ton navigateur ouvre la page d'OpenRouter, qui donne une clé à T4 Science. Tu peux la révoquer sur son site.",
+  "Your browser opens the page of the provider. {name} keeps the sign-in itself: T4 Science does not see your password.":
+    "Ton navigateur ouvre la page du fournisseur. {name} garde lui-même la connexion : T4 Science ne voit pas ton mot de passe.",
   "Your projects":
     "Tes projets",
   "Your voice does not leave this machine.":

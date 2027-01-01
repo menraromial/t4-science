@@ -26,6 +26,7 @@ from t4science.agents.base import (
     ToolFinished,
     ToolStarted,
 )
+from t4science.agents.browser import Opener
 from t4science.agents.confine import INNER_DIR, TOOL_SERVER, confined, tool_socket
 from t4science.agents.process import AgentProcess, agent_environment, find_program, spawn
 from t4science.agents.prompt import SYSTEM_PROMPT
@@ -34,6 +35,7 @@ from t4science.errors import InvalidInputError, T4Error
 PROTOCOL_VERSION: Final = 1
 AUTHENTICATION_REQUIRED: Final = -32000
 START_SECONDS: Final = 90
+SIGN_IN_SECONDS: Final = 3600  # the caller gives up before
 EFFORT: Final = "thought_level"
 REFUSED_KINDS: Final = {"execute", "edit", "delete", "move", "fetch"}
 TOOLS: Final = (
@@ -148,11 +150,13 @@ class _Link:
             "{name} stopped (code {code}). {detail}", name=self._name, code=code, detail=detail
         )
 
-    async def result(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def result(
+        self, method: str, params: dict[str, Any], seconds: float = START_SECONDS
+    ) -> dict[str, Any]:
         """Send a request and wait for its result. Updates are ignored."""
         try:
             async with (
-                asyncio.timeout(START_SECONDS),
+                asyncio.timeout(seconds),
                 aclosing(self.call(method, params)) as messages,  # type: ignore[type-var]
             ):
                 async for message in messages:
@@ -205,6 +209,24 @@ def parse_models(session: Mapping[str, Any]) -> list[Model]:
     return [Model("", efforts=efforts), *(Model(i, n, d, efforts) for i, n, d in found)]
 
 
+def sign_in_methods(started: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Identifier and name of the sign-ins that the agent does by itself, in a browser.
+
+    Some need a terminal, and say so in their description only. Keys are typed in the settings.
+    """
+    found = []
+    for method in started.get("authMethods") or []:
+        identifier, name = str(method.get("id", "")), str(method.get("name") or method.get("id"))
+        terminal = (
+            method.get("type", "agent") != "agent"
+            or "terminal-auth" in (method.get("_meta") or {})
+            or "terminal" in str(method.get("description", "")).lower()
+        )
+        if identifier and not terminal and not re.search(r"key|vertex|gateway", identifier, re.I):
+            found.append((identifier, name[:80]))
+    return found
+
+
 class AcpConnector:
     """Starts the command of the agent for each request and loads the same session."""
 
@@ -240,7 +262,7 @@ class AcpConnector:
     def available(self) -> bool:
         return self._program() is not None
 
-    def _confined(self, hidden: Iterable[Path], socket: Path | None) -> list[str]:
+    def _confined(self, hidden: Iterable[Path], socket: Path | None, *shared: Path) -> list[str]:
         command = self._program()
         if command is None:
             raise InvalidInputError("{name} is not installed on this machine.", name=self.name)
@@ -251,7 +273,7 @@ class AcpConnector:
                 raise InvalidInputError(
                     "The agent can only write to folders inside your home folder."
                 )
-        return confined(command, hidden=hidden, writable=folders, socket=socket)
+        return confined(command, hidden=hidden, writable=[*folders, *shared], socket=socket)
 
     async def _start(self, link: _Link) -> dict[str, Any]:
         return await link.result(
@@ -265,6 +287,21 @@ class AcpConnector:
                 "clientInfo": {"name": "t4-science", "title": "T4 Science", "version": __version__},
             },
         )
+
+    async def sign_in_methods(self) -> list[tuple[str, str]]:
+        """Ways to sign in that the agent offers."""
+        line = self._confined([self._work_dir], None)
+        async with spawn(line, self._work_dir, self._environment) as process:
+            return sign_in_methods(await self._start(_Link(self.name, process)))
+
+    async def sign_in(self, method: str, browser: Opener) -> None:
+        """Let the agent open its page and wait for the user."""
+        line = self._confined([self._work_dir], None, browser.folder)
+        environment = browser.environment(self._environment)
+        async with spawn(line, self._work_dir, environment) as process:
+            link = _Link(self.name, process)
+            await self._start(link)
+            await link.result("authenticate", {"methodId": method}, SIGN_IN_SECONDS)
 
     async def check(self) -> None:
         """Nothing more than `catalog`, which already starts the agent."""

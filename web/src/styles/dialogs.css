@@ -92,6 +92,18 @@
 .provider-card[data-state="error"] .state { color: var(--bad); }
 .provider-card[data-state="error"] .state i { background: var(--bad); }
 .provider-card:is([data-state="missing"], [data-state="off"]) .logo { opacity: 0.45; filter: grayscale(1); }
+.provider-card[data-state="signed-out"] .state i { background: var(--accent); }
+.sign-in { display: grid; justify-items: start; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: var(--raised); }
+.sign-in > div > small { display: block; margin-top: 4px; }
+.sign-in details { justify-self: stretch; }
+.sign-in summary { color: var(--muted); cursor: pointer; }
+.sign-in details > * + * { margin-top: 10px; }
+.signed-in, .asking { display: flex; align-items: center; gap: 9px; }
+.signed-in { font-weight: 500; }
+.signed-in > svg:not(.spinner) { color: var(--good); }
+.code-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.device-code { font-size: 1.1rem; letter-spacing: 0.08em; user-select: all; }
+.by-hand { justify-self: start; margin-left: -10px; }
 .back { justify-self: start; margin: -6px 0 -4px -10px; }
 .preset-group { display: grid; gap: 8px; }
 .preset-group h3 { color: var(--muted); font-weight: 500; }

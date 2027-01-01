@@ -117,6 +117,7 @@ La régression symbolique, qui cherche une formule sans catalogue, pourra s'ajou
 - La réponse est dans la langue demandée par l'utilisateur, sinon dans celle des réglages, sinon dans celle du message.
 - L'utilisateur peut écrire des consignes pour tous ses projets et d'autres pour un seul.
 - Des préréglages remplissent les champs pour les fournisseurs courants. Une commande ou une adresse personnelle s'ajoute de la même façon.
+- L'utilisateur se connecte à un fournisseur dans son navigateur, et l'application suit toute seule. La commande du fournisseur s'en charge et garde le résultat ; l'application ne voit ni mot de passe ni jeton. OpenRouter donne une clé à la place. Tout peut encore être saisi à la main.
 - Les clés sont écrites dans un fichier séparé, lisible par le seul compte de l'utilisateur, et l'interface ne les reçoit jamais.
 - Codex et les agents ACP s'exécutent dans un bac à sable qui masque le dossier personnel, sauf les dossiers que leurs réglages indiquent.
 - L'agent n'accède à aucun fichier directement. Il passe par des outils fournis par l'application (protocole MCP), qui sont les mêmes pour tous les agents.
@@ -155,7 +156,7 @@ Le serveur n'écoute que sur la machine et demande un jeton, car un autre progra
 
 **Étape 2, la retouche (en cours).** Les réglages à la souris sont faits. Il reste la galerie visible, le contrôle des couleurs et des polices embarquées, et les gabarits ASPLOS et SOSP. Elle est réussie si les défauts listés en 4.4 sont tous détectés.
 
-**Langues, fournisseurs et bureau (faits).** L'interface est en anglais ou en français. Les fournisseurs se règlent dans l'application. Les paquets AppImage et deb contiennent Python et ses bibliothèques ; les agents s'installent à part. L'application signale une nouvelle version, et l'utilisateur choisit de l'installer ou de l'ignorer. Claude Code et Codex ont produit de vraies figures. Les agents ACP et les API ne sont essayés qu'avec des simulations.
+**Langues, fournisseurs et bureau (faits).** L'interface est en anglais ou en français. Les fournisseurs se règlent dans l'application. Les paquets AppImage et deb contiennent Python et ses bibliothèques ; les agents s'installent à part. L'application signale une nouvelle version, et l'utilisateur choisit de l'installer ou de l'ignorer. Claude Code et Codex ont produit de vraies figures. Les agents ACP et les API ne sont essayés qu'avec des simulations. La connexion de Claude Code, Codex, Gemini CLI, Auggie et OpenRouter a été essayée jusqu'à la page du fournisseur, sans compte.
 
 **Projets et conversations (faits).** Liste des projets, projets à plusieurs dossiers, conversations simultanées, choix du modèle et de l'effort, dictée, thèmes.
 
@@ -169,7 +170,7 @@ La mise en ligne vient après l'étape 4.
 
 - Choisir un nom éloigné de la marque T3 Code.
 - N'ajouter à la galerie aucune capture d'article, car les droits appartiennent aux éditeurs ou aux auteurs.
-- Relire les conditions des fournisseurs sur l'usage d'un abonnement personnel par une application tierce.
+- Relire les conditions des fournisseurs sur l'usage d'un abonnement personnel par une application tierce. Anthropic ne leur permet pas de proposer la connexion claude.ai ; le cas d'une application qui lance pour son utilisateur la commande Claude Code telle quelle n'est pas traité, donc poser la question avant une diffusion plus large.
 
 ## 8. Sources
 

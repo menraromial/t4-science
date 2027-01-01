@@ -169,9 +169,34 @@ export interface Preset {
   command?: string;
   base_url?: string;
   writable?: string[];
+  model?: string;
   needs_key?: boolean;
+  /** Page where the user creates a key. */
+  key_page?: string;
   env_names?: string[];
 }
+
+/** What is known of the access to a provider. `signed_in` is null when it cannot be told. */
+export interface Access {
+  installed: boolean;
+  ways: { id: string; name: string }[];
+  signed_in: boolean | null;
+  account: string;
+}
+
+/** A sign-in that continues in the browser. */
+export interface SignInView {
+  provider: string;
+  state: "waiting" | "done" | "failed";
+  url: string;
+  other_url: string;
+  asks_code: boolean;
+  device_code: string;
+  error: string;
+}
+
+/** A saved provider, or the name of a preset. */
+export type SignInTarget = { provider: string } | { preset: string };
 
 export interface Model {
   id: string;
@@ -296,6 +321,13 @@ export const api = {
     request<Catalog>("GET", `/api/providers/${id}/catalog?${query({ refresh: String(refresh) })}`),
   checkProvider: (id: string, draft: ProviderDraft) =>
     request<Catalog>("POST", "/api/providers/check", { ...draft, id }),
+
+  access: (target: SignInTarget) => request<Access>("GET", `/api/sign-in/access?${query(target)}`),
+  signIn: (target: SignInTarget, way: string) =>
+    request<SignInView>("POST", "/api/sign-in", { ...target, way }),
+  signInView: () => request<SignInView | null>("GET", "/api/sign-in"),
+  sendCode: (code: string) => request<void>("POST", "/api/sign-in/code", { code }),
+  cancelSignIn: () => request<void>("DELETE", "/api/sign-in"),
 
   voice: () => request<VoiceState>("GET", "/api/voice"),
   downloadVoice: (model: string) => request<void>("POST", "/api/voice/download", { model }),

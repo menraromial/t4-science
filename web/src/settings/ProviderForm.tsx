@@ -9,7 +9,6 @@ import {
   type ProviderKind,
 } from "../api";
 import { count, t, type TextKey } from "../i18n";
-import { Logo } from "../Logo";
 import { effortName } from "../ModelPicker";
 import { useShared } from "../shared";
 
@@ -40,11 +39,11 @@ interface Props {
 }
 
 export function ProviderForm({ provider, preset, onDone }: Props) {
-  const { catalogs } = useShared();
+  const { catalogs, settings } = useShared();
   const start = provider ?? preset;
   const [name, setName] = useState(start?.name ?? "");
   const [kind, setKind] = useState<ProviderKind>(start?.kind ?? "openai");
-  const [model, setModel] = useState(provider?.model ?? "");
+  const [model, setModel] = useState(start?.model ?? "");
   const [effort, setEffort] = useState(provider?.effort ?? "");
   const [command, setCommand] = useState(start?.command ?? "");
   const [address, setAddress] = useState(start?.base_url ?? "");
@@ -60,6 +59,7 @@ export function ProviderForm({ provider, preset, onDone }: Props) {
   const [deleting, setDeleting] = useState(false);
   const listId = useId();
   const isApi = kind === "openai";
+  const keyPage = settings.presets.find((p) => p.base_url && p.base_url === address.trim())?.key_page;
   const { models } = tested ?? (provider && catalogs.of(provider.id)?.catalog) ?? { models: [] };
   const efforts = models.find((m) => m.id === model.trim())?.efforts ?? [];
 
@@ -120,10 +120,6 @@ export function ProviderForm({ provider, preset, onDone }: Props) {
         );
       }}
     >
-      <h2 className="with-logo">
-        <Logo of={{ name, kind, command, base_url: address }} size={24} />
-        {name.trim() || t("Provider")}
-      </h2>
       <label>
         <span>{t("Name")}</span>
         <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
@@ -167,6 +163,11 @@ export function ProviderForm({ provider, preset, onDone }: Props) {
               onChange={(e) => setKey(e.target.value || (provider?.has_key ? null : ""))}
             />
           </label>
+          {keyPage && (
+            <a className="link" href={keyPage} target="_blank" rel="noreferrer">
+              {t("Create a key on the site of the provider")}
+            </a>
+          )}
           {provider?.has_key && key === null && (
             <button type="button" className="link" onClick={() => setKey("")}>
               {t("Remove the key")}

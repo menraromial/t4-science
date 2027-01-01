@@ -13,14 +13,14 @@ Download a package from the [releases page](https://github.com/menraromial/t4-sc
 On Ubuntu and Debian:
 
 ```bash
-sudo apt install ./t4-science-0.3.0-amd64.deb
+sudo apt install ./t4-science-0.4.0-amd64.deb
 ```
 
 Elsewhere, install `bubblewrap` and the Liberation fonts with your package manager, then run the AppImage:
 
 ```bash
-chmod +x t4-science-0.3.0-x86_64.AppImage
-./t4-science-0.3.0-x86_64.AppImage
+chmod +x t4-science-0.4.0-x86_64.AppImage
+./t4-science-0.4.0-x86_64.AppImage
 ```
 
 Ubuntu 24.04 blocks `bubblewrap` by default. If a figure fails with `setting up uid map: Permission denied`, load the profile that Ubuntu ships:
@@ -67,6 +67,10 @@ There are four kinds of provider:
 - Codex, with the sign-in of the installed command;
 - any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (Gemini CLI, OpenCode, GitHub Copilot CLI and others are prefilled), or your own command;
 - any server that offers `/chat/completions` in the OpenAI format, online (OpenAI, Mistral, DeepSeek, OpenRouter) or on your machine (Ollama, LM Studio, vLLM), or your own address.
+
+**Sign in** opens the page of the provider in your browser, and the application follows when you are done. It works with Claude Code, Codex, OpenRouter and the ACP agents that offer it, such as Gemini CLI and Auggie. The installed command does the sign-in and keeps it, as in a terminal; OpenRouter gives a key to the application instead. You can also fill in a key, a command or environment variables by hand. This is the only way for the other APIs, whose form has a link to the page where keys are created, and for GitHub Copilot CLI, which needs a token in `COPILOT_GITHUB_TOKEN`: its own sign-in goes to the system keyring, which the sandbox hides.
+
+Anthropic [does not let other applications offer a claude.ai sign-in](https://code.claude.com/docs/en/legal-and-compliance) as their own. T4 Science starts the unmodified `claude auth login` command and never receives its result. Use the Anthropic Console or an API key if your use goes beyond a personal one.
 
 An API model must support tool calls. Keys are stored in `~/.config/t4-science/secrets.json`, readable by your account only and not encrypted. The interface never shows them again.
 

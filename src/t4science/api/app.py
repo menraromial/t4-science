@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from t4science.api import chat, figures, projects, settings, voice
+from t4science.api import chat, figures, projects, settings, signin, voice
 from t4science.errors import BusyError, InvalidInputError, NotFoundError, T4Error
 from t4science.i18n import translate
 from t4science.workspace import Workspace
@@ -40,7 +40,7 @@ def create_app(
         title="T4 Science", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
     _add_guards(app, workspace, token)
-    for module in (settings, projects, figures, chat, voice):
+    for module in (settings, signin, projects, figures, chat, voice):
         app.include_router(module.router(workspace), prefix="/api")
     if web_dir is not None and web_dir.is_dir():
         app.mount("/", StaticFiles(directory=web_dir, html=True))

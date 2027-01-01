@@ -14,8 +14,16 @@ from t4science.agents.openai_api import OpenAIConnector
 from t4science.settings import Provider, Secrets
 
 
-def _api(name: str, base_url: str, *, key: bool = True) -> dict[str, Any]:
-    return {"name": name, "kind": "openai", "base_url": base_url, "needs_key": key}
+def _api(name: str, base_url: str, keys: str = "", model: str = "") -> dict[str, Any]:
+    """Server that answers over HTTP. `keys` is the page where the user creates a key."""
+    return {
+        "name": name,
+        "kind": "openai",
+        "base_url": base_url,
+        "needs_key": bool(keys),
+        "key_page": keys,
+        "model": model,
+    }
 
 
 def _agent(name: str, command: str, writable: list[str], variable: str = "") -> dict[str, Any]:
@@ -42,16 +50,27 @@ PRESETS: Final[list[dict[str, Any]]] = [
     _agent("Mistral Vibe", "vibe-acp", ["~/.vibe"], "MISTRAL_API_KEY"),
     _agent("OpenHands", "openhands acp", ["~/.openhands"]),
     _agent("Auggie", "auggie --acp", ["~/.augment"]),
-    _api("OpenAI", "https://api.openai.com/v1"),
-    _api("Anthropic API", "https://api.anthropic.com/v1"),
-    _api("Google Gemini API", "https://generativelanguage.googleapis.com/v1beta/openai"),
-    _api("Mistral", "https://api.mistral.ai/v1"),
-    _api("DeepSeek", "https://api.deepseek.com"),
-    _api("Groq", "https://api.groq.com/openai/v1"),
-    _api("OpenRouter", "https://openrouter.ai/api/v1"),
-    _api("Ollama", "http://localhost:11434/v1", key=False),
-    _api("LM Studio", "http://localhost:1234/v1", key=False),
-    _api("vLLM", "http://localhost:8000/v1", key=False),
+    _api("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys"),
+    _api(
+        "Anthropic API", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys"
+    ),
+    _api(
+        "Google Gemini API",
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "https://aistudio.google.com/apikey",
+    ),
+    _api("Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys"),
+    _api("DeepSeek", "https://api.deepseek.com", "https://platform.deepseek.com/api_keys"),
+    _api("Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys"),
+    _api(
+        "OpenRouter",
+        "https://openrouter.ai/api/v1",
+        "https://openrouter.ai/settings/keys",
+        "openrouter/auto",
+    ),
+    _api("Ollama", "http://localhost:11434/v1"),
+    _api("LM Studio", "http://localhost:1234/v1"),
+    _api("vLLM", "http://localhost:8000/v1"),
 ]
 
 

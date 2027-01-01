@@ -117,6 +117,7 @@ Symbolic regression, which looks for a formula without a catalogue, may be added
 - The answer is in the language the user asks for, otherwise in the one of the settings, otherwise in that of the message.
 - Users can write instructions for all their projects and others for one project.
 - Presets fill in the fields for common providers. A custom command or address is added in the same way.
+- Users sign in to a provider in their browser, and the application follows by itself. The command of the provider does it and keeps the result; the application sees neither password nor token. OpenRouter gives a key instead. Everything can still be filled in by hand.
 - Keys are written to a separate file, readable by the user's account only, and the interface never receives them.
 - Codex and ACP agents run in a sandbox that hides the home folder, except the folders listed in their settings.
 - The agent has no direct access to any file. It uses tools provided by the application (MCP protocol), which are the same for all agents.
@@ -155,7 +156,7 @@ The server only listens on the machine and requires a token, since another progr
 
 **Step 2, editing (in progress).** Mouse editing is done. The visible gallery, the checks of colours and embedded fonts, and the ASPLOS and SOSP templates remain. The step succeeds if all the defects listed in 4.4 are detected.
 
-**Languages, providers and desktop (done).** The interface is in English or French. Providers are set up in the application. The AppImage and deb packages contain Python and its libraries; agents are installed separately. The application reports a new version, and the user decides to install it or to skip it. Claude Code and Codex have produced real figures. ACP agents and APIs have only been tried against simulations.
+**Languages, providers and desktop (done).** The interface is in English or French. Providers are set up in the application. The AppImage and deb packages contain Python and its libraries; agents are installed separately. The application reports a new version, and the user decides to install it or to skip it. Claude Code and Codex have produced real figures. ACP agents and APIs have only been tried against simulations. The sign-in of Claude Code, Codex, Gemini CLI, Auggie and OpenRouter has been tried up to the page of the provider, without an account.
 
 **Projects and conversations (done).** List of projects, projects with several folders, simultaneous conversations, choice of the model and effort, dictation, themes.
 
@@ -169,7 +170,7 @@ An online version comes after step 4.
 
 - Choose a name that is further from the T3 Code brand.
 - Add no screenshot of an article to the gallery, because the rights belong to publishers or authors.
-- Read the terms of the providers on the use of a personal subscription by a third-party application.
+- Read the terms of the providers on the use of a personal subscription by a third-party application. Anthropic does not let them offer a claude.ai sign-in; starting the unmodified Claude Code command for its user is not covered explicitly, so ask before a wider release.
 
 ## 8. Sources
 
