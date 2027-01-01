@@ -18,8 +18,9 @@ INSTALLERS: Final = {
     "suse": "sudo zypper install",
 }
 LATEX: Final = {
-    "debian": "latexmk biber texlive-latex-extra texlive-fonts-extra texlive-science "
-    "texlive-publishers texlive-luatex texlive-xetex texlive-lang-french",
+    "debian": "latexmk biber texlive-latex-extra texlive-plain-generic texlive-bibtex-extra "
+    "texlive-fonts-extra texlive-science texlive-publishers texlive-luatex texlive-xetex "
+    "texlive-lang-french",
     "fedora": "latexmk biber texlive-scheme-medium texlive-collection-latexextra "
     "texlive-collection-fontsextra texlive-collection-publishers "
     "texlive-collection-langfrench",

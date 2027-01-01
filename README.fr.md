@@ -39,7 +39,8 @@ Les rapports, les présentations et les articles demandent un compilateur LaTeX,
 - installer TeX Live avec la commande affichée pour ta distribution. Sous Ubuntu et Debian, elle télécharge environ 1 Go :
 
 ```bash
-sudo apt install latexmk biber texlive-latex-extra texlive-fonts-extra texlive-science \
+sudo apt install latexmk biber texlive-latex-extra texlive-plain-generic \
+  texlive-bibtex-extra texlive-fonts-extra texlive-science \
   texlive-publishers texlive-luatex texlive-xetex texlive-lang-french
 ```
 

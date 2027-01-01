@@ -39,7 +39,8 @@ Reports, slides and articles need a LaTeX compiler, which the packages do not co
 - install TeX Live with the command shown for your distribution. On Ubuntu and Debian, it downloads about 1 GB:
 
 ```bash
-sudo apt install latexmk biber texlive-latex-extra texlive-fonts-extra texlive-science \
+sudo apt install latexmk biber texlive-latex-extra texlive-plain-generic \
+  texlive-bibtex-extra texlive-fonts-extra texlive-science \
   texlive-publishers texlive-luatex texlive-xetex texlive-lang-french
 ```
 

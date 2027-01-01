@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import sys
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -387,6 +388,6 @@ def test_the_tool_server_receives_the_gate(project: Project) -> None:
     given = tool_arguments(str(project.root), "/x.sock", 5)
     assert given[-4:] == ["--gate", "/x.sock", "--patience", "5"]
     helped = subprocess.run(
-        ["python", "-m", "t4science.mcp_server", "--help"], capture_output=True, check=True
+        [sys.executable, "-m", "t4science.mcp_server", "--help"], capture_output=True, check=True
     )
     assert b"--gate" in helped.stdout
