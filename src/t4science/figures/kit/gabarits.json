@@ -1,0 +1,23 @@
+{
+  "sigmetrics": {
+    "nom": "SIGMETRICS (acmsmall)", "largeurs_po": {"pleine": 5.477},
+    "hauteur_max_po": null, "texte_pt": [6, 10], "taille": 7.5, "style": "papier",
+    "source": "https://sigmetrics.org/sigmetrics2027/pages/cfp.html", "lu_le": "2027-01-01"
+  },
+  "acm": {
+    "nom": "ACM deux colonnes (sigconf)", "largeurs_po": {"colonne": 3.337, "pleine": 7.005},
+    "hauteur_max_po": null, "texte_pt": [6, 10], "taille": 7.5, "style": "papier",
+    "source": "classe acmart installée, mesurée", "lu_le": "2027-01-01"
+  },
+  "osdi": {
+    "nom": "OSDI (USENIX)", "largeurs_po": {"colonne": 3.335, "pleine": 7.0},
+    "hauteur_max_po": 9.0, "texte_pt": [6, 10], "taille": 7.5, "style": "papier",
+    "source": "https://www.usenix.org/conference/osdi27/call-for-papers", "lu_le": "2027-01-01"
+  },
+  "nature": {
+    "nom": "Nature", "largeurs_po": {"colonne": 3.504, "pleine": 7.205},
+    "hauteur_max_po": 6.693, "texte_pt": [5, 7], "taille": 6.5, "style": "nature",
+    "source": "https://research-figure-guide.nature.com/figures/preparing-figures-our-specifications",
+    "lu_le": "2027-01-01"
+  }
+}

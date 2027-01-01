@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+web/node_modules/
+src/t4science/web_dist/
+
+# Figures et conversations créées dans les projets ouverts
+t4-figures/
+
+# Divers
+dist/
+*.egg-info/
+.env
