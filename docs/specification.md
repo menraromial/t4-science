@@ -26,7 +26,7 @@ The screen has three areas:
 - in the centre, the conversation with the agent;
 - on the right, the figures and the data of the project.
 
-The application opens on the list of projects, without choosing one. The left and right areas can be hidden, and the right one can be resized or take the full width.
+The application opens on the list of projects, without choosing one, with a message box below it. A message written there starts a new project, or a conversation in the project chosen under the message. The left and right areas can be hidden, and the right one can be resized or take the full width.
 
 The code of a figure opens in one click beside the figure. There are no notebook cells.
 
@@ -36,7 +36,8 @@ The theme is light, dark, or that of the system. A figure always keeps its white
 
 ### 4.1 Projects and data
 
-- A project has one or several folders. The first one receives the `t4-figures` folder; the others are only read, and a file in them is written `@folder/file.csv`.
+- A project can be created without a folder, by hand or by a first message. It then gets one in `T4 Science`, in the documents folder of the system or in the place chosen in the settings. Its name is the beginning of the message until the agent gives a title with `name_project`, once, and never over a name given by the user. Folders can be added at any time.
+- A project can have several folders. The first one receives the `t4-figures` folder; the others are only read, and a file in them is written `@folder/file.csv`.
 - A project keeps several conversations, and agents can work in several of them at the same time.
 - Formats read: CSV, TSV, Parquet, JSON, JSONL, YAML, Excel, logs and text, alone or compressed (gzip, zstd, zip, tar).
 - For an unstructured log, the agent proposes an extraction rule, the application shows it on a sample, and the user approves it.
@@ -46,16 +47,24 @@ The theme is light, dark, or that of the system. A figure always keeps its white
 
 ### 4.2 Figures
 
-A figure is a folder that holds the script, the list of the data read and the exports (PDF, SVG, PNG). Two engines are planned:
+A figure is a folder that holds the script, the list of the data read and the exports (PDF, SVG, PNG). There are two engines:
 
 - matplotlib for numerical results, with `paperfig.py` as the base library;
-- LaTeX (TikZ and PGFPlots) for diagrams, with `papier.sty`, `diagramme.sty` and `ecran.sty`.
+- LaTeX (TikZ) for diagrams, with `t4diagram.sty` as the base library and `t4objects.tex` for its drawn objects.
 
-Eight plotting scripts form the initial gallery. TikZ examples will join them with the diagrams. The user picks a model in the gallery and connects their data, and the agent adapts the script.
+The gallery has eight plotting scripts and eight diagrams. For a plot, the user picks a model in the gallery and connects their data, and the agent adapts the script. For a diagram, no model is needed: the user describes, and the agent chooses or invents the form. Any diagram can be kept as a model, in the `models` folder of the settings, which every project shares (`save_model` for the agent, with the consent of the user).
 
 Mouse editing, for matplotlib figures: a click on a curve, an axis, a text or the legend opens its settings. Texts and legend are moved by dragging. The elements that share an original colour form a series and change together, or one by one on request. The settings are written to `style.json` and applied after the script, so a new run does not erase them. The script runs once and the figure stays in memory in the sandbox; a change is redrawn in 0.3 to 0.4 s without reading the data again.
 
-For a TikZ figure, a click in the PDF opens the matching line of the source. How precise this link is inside a diagram remains to be measured.
+A diagram is a figure folder whose source is `figure.tex` instead of `figure.py`. It has the same versions, styles, widths, explanation and exports, and the same place in the documents. Its look comes from its style through `t4diagram-style.tex`, which the application writes: font, text sizes, colours, width. A diagram wider or higher than its style is reduced, and a defect says by how much.
+
+A diagram is changed on its image, and the TikZ source stays the only truth. While it compiles, LaTeX writes in its log the position of each node and the route of each line (`diagram-nodes.tex`); `sketch.py` matches them with the statements that `tikz.py` has read in the source, by name, then by line and order. An edit (`POST /api/diagrams/edit`) changes one option, one text or one statement, and returns the new source without a compilation or a call to the agent. A move adds `shift={(..mm,..mm)}` to the block, and the opposite one to the blocks that TikZ places from it. What the reader does not recognise is only changed in the editor. The changes made by hand in a row are one version, and those of position or size leave the explanation up to date.
+
+The drawn objects are nodes with a PGF shape of the library. The drawing is at the top and the text below it; arrows stop at the drawing, which keeps its proportions when its size changes. A source adds others with `\newobject{name}{colour}{width}{height}{drawing}`, and the editor then offers them in its palette. The pictures of the palette come from the library, through `scripts/object_icons.py`.
+
+The sandbox of a diagram holds its source and the library, and no data. The agent therefore sees the image and the errors of a diagram even in a protected project. It writes one with `write_diagram`, after `diagram_help`, which gives the styles of the library and the models.
+
+A hook on the nodes of TikZ writes their place and their line in the log of LaTeX. A click on a block of the image then opens its line in the source, which SyncTeX does not do inside a picture. A node made in a loop or by a command leads to the line of that loop or command. An error of TikZ is told in plain words, on its line.
 
 Under each figure, an explanation describes the axes, the data, the transformations and what the figure shows, with formulas in LaTeX. The agent writes it. The numbers it quotes are computed and recorded by the script, then inserted by the application. It belongs to one version of the script and is marked as out of date when the code changes.
 
@@ -184,7 +193,7 @@ The server only listens on the machine and requires a token, since another progr
 
 **Projects and conversations (done).** List of projects, projects with several folders, simultaneous conversations, choice of the model and effort, dictation, themes.
 
-**Step 3, LaTeX (in progress).** Reports, slides and articles are done, with the editor and the document styles. A two-page `acmart` article with three project figures compiles from the application, which was the criterion of success. Claude Code wrote a report and slides on the made-up data. TikZ diagrams remain.
+**Step 3, LaTeX (done).** Reports, slides and articles are done, with the editor and the document styles. A two-page `acmart` article with three project figures compiles from the application, which was the criterion of success. Claude Code wrote a report and slides on the made-up data. TikZ diagrams are figures of the project, with a library, models, editing on the image, and defects measured in the PDF.
 
 **Step 4, function search.** The step succeeds if the module finds the same scores as the `perf_power_approximation_generic` notebook.
 

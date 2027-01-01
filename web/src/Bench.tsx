@@ -6,21 +6,25 @@ import {
   Database,
   FileText,
   Folder,
+  FolderPlus,
   Maximize2,
   Minimize2,
   Search,
   Table2,
+  Workflow,
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { DataFile, Project, ProjectApi } from "./api";
 import { DataView } from "./DataView";
+import { DiagramDialog } from "./DiagramDialog";
 import { CreateDialog, type Beginning } from "./DocumentDialogs";
 import { Documents } from "./Documents";
 import type { DocumentList } from "./documents";
 import { DocumentView } from "./DocumentView";
 import { FigureView } from "./FigureView";
 import { fileSize, formatNumber, t } from "./i18n";
+import { useShared } from "./shared";
 import type { StyleEditor } from "./style";
 import { IconButton } from "./ui";
 
@@ -34,6 +38,8 @@ interface Props {
   figures: string[] | null;
   figure: string;
   onFigure: (name: string) => void;
+  /** A figure that was just created. */
+  onDrawn: (name: string) => void;
   documents: DocumentList | null;
   /** Document that is open, or "". */
   document: string;
@@ -41,7 +47,7 @@ interface Props {
   files: DataFile[] | null;
   file: string;
   onFile: (path: string) => void;
-  folders: Project["folders"];
+  project: Project;
   revision: number;
   onChanged: () => Promise<unknown>;
   onAsk: (text: string) => void;
@@ -60,6 +66,7 @@ export function Bench(props: Props) {
   const { api, tab, onTab, figures, figure, files, file, onFile, wide, onWide, onClose, onAsk } = props;
   const { documents, document, onDocument } = props;
   const [beginning, setBeginning] = useState<Beginning | null>(null);
+  const [drawing, setDrawing] = useState(false);
   const tabs = [
     { id: "figures", icon: ChartSpline, name: t("Figures"), size: figures?.length },
     { id: "documents", icon: BookText, name: t("Documents"), size: documents?.documents.length },
@@ -80,6 +87,16 @@ export function Bench(props: Props) {
           onClose={() => setBeginning(null)}
         />
       )}
+      {drawing && (
+        <DiagramDialog
+          api={api}
+          onCreated={(name) => {
+            setDrawing(false);
+            props.onDrawn(name);
+          }}
+          onClose={() => setDrawing(false)}
+        />
+      )}
       <header className="bar">
         <div className="tabs" role="tablist">
           {tabs.map(({ id, icon: Icon, name, size }) => (
@@ -91,6 +108,7 @@ export function Bench(props: Props) {
           ))}
         </div>
         <span className="space" />
+        {tab === "figures" && <IconButton icon={Workflow} label={t("New diagram")} onClick={() => setDrawing(true)} />}
         <IconButton
           icon={wide ? Minimize2 : Maximize2}
           label={wide ? t("Show the conversation") : t("Use the whole width")}
@@ -124,6 +142,10 @@ export function Bench(props: Props) {
                 </span>
                 <h2>{t("No figure yet")}</h2>
                 <p>{t("Ask for one in the conversation: it appears here as soon as it is drawn.")}</p>
+                <button type="button" className="button" onClick={() => setDrawing(true)}>
+                  <Workflow size={15} aria-hidden="true" />
+                  {t("New diagram")}
+                </button>
               </div>
             )}
           </div>
@@ -156,7 +178,7 @@ export function Bench(props: Props) {
           {file ? (
             <DataView api={api} path={file} onBack={() => onFile("")} onAsk={onAsk} />
           ) : (
-            files && <Files files={files} folders={props.folders} onFile={onFile} />
+            files && <Files files={files} project={props.project} onFile={onFile} />
           )}
         </div>
       )}
@@ -210,12 +232,14 @@ const iconOf = (path: string) => ICONS.find(([kind]) => kind.test(path.toLowerCa
 
 interface FilesProps {
   files: DataFile[];
-  folders: Project["folders"];
+  project: Project;
   onFile: (path: string) => void;
 }
 
 /** Files of every folder of the project. Those of an added folder start with its alias. */
-function Files({ files, folders, onFile }: FilesProps) {
+function Files({ files, project, onFile }: FilesProps) {
+  const { addFolder } = useShared();
+  const { folders } = project;
   const [filter, setFilter] = useState("");
   const shown = useMemo(() => {
     const wanted = filter.toLowerCase();
@@ -228,7 +252,7 @@ function Files({ files, folders, onFile }: FilesProps) {
       path,
       files: shown.filter((f) => f.path.startsWith(`@${alias}/`)),
     })),
-  ];
+  ].filter((group) => group.alias || !project.own || group.files.length > 0);
   if (files.length === 0) {
     return (
       <div className="nothing-yet">
@@ -236,7 +260,11 @@ function Files({ files, folders, onFile }: FilesProps) {
           <Database size={22} aria-hidden="true" />
         </span>
         <h2>{t("No data file")}</h2>
-        <p>{t("The folders of this project hold no readable data file. Add a folder in the settings of the project.")}</p>
+        <p>{t("Add the folder that holds your files: they are only read.")}</p>
+        <button type="button" className="button" onClick={() => addFolder(project)}>
+          <FolderPlus size={15} aria-hidden="true" />
+          {t("Add a folder")}
+        </button>
       </div>
     );
   }

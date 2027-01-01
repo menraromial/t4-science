@@ -1,0 +1,35 @@
+% Method in numbered panels with a dark title bar: collection, features, model.
+\documentclass{standalone}
+\usepackage{t4diagram}
+\begin{document}
+\begin{diagram}
+  % 1. collection
+  \foreach \i/\name in {0/Logs, 1/Traces, 2/Metrics}
+    \node[flat=tint8, minimum width=4.6em] (source\i) at (0,-.75*\i) {\name};
+  \node[database=tint2] (raw) at (2.5,-.75) {Raw\\records};
+  \foreach \i in {0,1,2} \draw[flow] (source\i.east) -- (raw);
+
+  % 2. features
+  \cells{x}{(5.3,.05)}{5}{6}
+  \foreach \row/\col in {1/2,1/5,2/1,2/4,3/3,3/6,4/2,4/4,5/1,5/5}
+    \node[cell=tint1] at (x-\row-\col) {};
+  \foreach \col in {1,...,6} \node[cell=tint4] at (x-3-\col) {};
+  \node[aside, below=.2em of x] {one row per run};
+  \node[strong note=deep4, right=.2em of x] (one) {$x_i$};
+
+  % 3. model
+  \node[block=tint6, minimum height=3.4em] (encoder) at (10.1,-.75) {Encoder\\$f_\theta$};
+  \node[block=tint3, right=of encoder] (head) {Regression\\head};
+  \node[plus, above=2.4em of $(encoder)!.5!(head)$] (sum) {};
+  \draw[flow] (encoder) -- (head);
+  \draw[flow, turning] (encoder.north) |- (sum);
+  \draw[flow, turning] (sum) -| (head.north);
+
+  % panels of the same height on the same line
+  \panel{collect}{(-.9,.45)(3.4,-2)}{1}{Collection}
+  \panel{features}{(4.9,.45)(7.8,-2)}{2}{Features}
+  \panel{model}{(9.3,.45)(head.east |- 0,-2)}{3}{Model}
+  \node[big arrow] at ($(collect-body.east)!.5!(features-body.west)$) {};
+  \node[big arrow] at ($(features-body.east)!.5!(model-body.west)$) {};
+\end{diagram}
+\end{document}

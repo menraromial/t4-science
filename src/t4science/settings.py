@@ -111,6 +111,15 @@ class Preferences(BaseModel):
     instructions: str = Field(default="", max_length=4000)
     voice: Voice = Field(default_factory=Voice)
     latex: Latex = Field(default_factory=Latex)
+    projects_folder: str = Field(default="", max_length=1000)  # "" takes one in the documents
+
+    @field_validator("projects_folder")
+    @classmethod
+    def _whole_path(cls, value: str) -> str:
+        value = value.strip()
+        if value and not Path(value).expanduser().is_absolute():
+            raise ValueError("not a full path")
+        return value
 
 
 class Settings(Preferences):

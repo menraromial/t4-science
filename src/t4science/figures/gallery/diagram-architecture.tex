@@ -1,0 +1,45 @@
+% System with a request path, a decision, coloured regions, numbered steps and a feedback loop.
+\documentclass{standalone}
+\usepackage{t4diagram}
+\begin{document}
+\begin{diagram}
+  % request path, from left to right
+  \node[people=white] (client) {Clients};
+  \node[decision, right=3.4em of client] (hit) {known\\request?};
+  \node[neural network=tint8, right=4.4em of hit] (model) {Predictor};
+  \node[cache=tint8, above=2.4em of model] (cache) {Cache};
+  \node[gauge=tint4, right=7em of model] (admit) {Admission};
+  \node[table=tint4] (registry) at (cache -| admit) {Registry};
+  \node[server=white, right=4.4em of admit] (workers) {Workers};
+  \node[storage=tint1, below=3.4em of admit] (log) {Measures};
+
+  \draw[flow] (client) -- (hit);
+  \draw[flow] (hit) -- node[above, note] {no} (model);
+  \draw[flow, turning] (hit) |- node[pos=.25, left, note] {yes} (cache);
+  \draw[dashed flow=grey] (model) -- node[right, aside] {stores} (cache);
+  \draw[flow] (model) -- node[below, note] {estimate} (admit);
+  \draw[flow, turning] (cache.east) -- ++(2.6em,0) |- ([yshift=.7em]admit.west);
+  \draw[two-way flow=deep4] (registry) -- (admit);
+  \draw[flow] (admit) -- node[pos=.64, above, note] {task} (workers);
+  \draw[dashed flow=deep1, turning] (workers) |- node[pos=.25, right, note=deep1] {end of task}
+    (log);
+  \draw[dashed flow=deep1, turning] (log) -| node[pos=.25, above, note=deep1] {later update}
+    (model);
+
+  % regions behind, with their title and their number
+  \begin{scope}[on background layer]
+    \node[region=series8, fit=(hit)(cache)(model), inner ysep=1.9em] (left) {};
+    \node[region=series4, fit=(registry)(admit), inner ysep=1.9em] (right) {};
+  \end{scope}
+  \node[heading, text=deep8, anchor=north west] at ([shift={(.5em,-.4em)}]left.north west)
+    {Prediction};
+  \node[heading, text=deep4, anchor=north west] at ([shift={(.5em,-.4em)}]right.north west)
+    {Scheduling};
+  \node[step=series8] at (left.north east) {1};
+  \node[step=series4] at (right.north east) {2};
+  \node[step=series1] at (log.north west) {3};
+
+  \legend{([yshift=-9.5em]client.west)}{{flow}/request, {dashed flow=deep1}/feedback,
+    {two-way flow=deep4}/reservation}
+\end{diagram}
+\end{document}

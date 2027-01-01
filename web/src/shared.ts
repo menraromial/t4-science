@@ -30,6 +30,8 @@ export interface Shared {
   projects: Project[];
   /** Project on the screen, or "". */
   current: string;
+  /** Let the user add a folder to a project. */
+  addFolder: (project: Project) => void;
   /** Send a first message to the agent, in a new conversation that is then shown. */
   start: (project: string, text: string, files: GivenFile[], document?: string) => Promise<void>;
   catalogs: Catalogs;

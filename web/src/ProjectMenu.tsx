@@ -1,4 +1,4 @@
-import { Ellipsis, Settings2, SquarePen, Trash2 } from "lucide-react";
+import { Ellipsis, FolderPlus, Settings2, SquarePen, Trash2 } from "lucide-react";
 import { api, type Project } from "./api";
 import { t } from "./i18n";
 import { go } from "./router";
@@ -11,11 +11,13 @@ interface Props {
 }
 
 export function ProjectMenu({ project, onEdit }: Props) {
-  const { confirm, report } = useShared();
+  const { confirm, report, addFolder, state } = useShared();
   const remove = async () => {
     const yes = await confirm({
       title: t("Remove {name} from the list?", { name: project.name }),
-      text: t("Its data, its figures and its conversations stay on the disk. Add the folder again to find them."),
+      text: t("Its data, its figures and its conversations stay on the disk, in {path}. Add this folder again to find them.", {
+        path: project.root.replace(state.home, "~"),
+      }),
       action: t("Remove"),
       danger: true,
     });
@@ -34,6 +36,9 @@ export function ProjectMenu({ project, onEdit }: Props) {
         <>
           <MenuItem icon={SquarePen} onSelect={() => go(project.id)}>
             {t("New conversation")}
+          </MenuItem>
+          <MenuItem icon={FolderPlus} onSelect={() => addFolder(project)}>
+            {t("Add a folder")}
           </MenuItem>
           <MenuItem icon={Settings2} onSelect={() => onEdit(project)}>
             {t("Project settings")}

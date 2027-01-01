@@ -1,5 +1,5 @@
 import { ArrowUp, Image, Mic, Square } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Choice } from "./api";
 import { AttachmentList, FilePicker, useFiles, type Attachment } from "./Attachments";
 import { Dictation } from "./Dictation";
@@ -21,6 +21,9 @@ interface Props {
   /** Figure or document on the screen. */
   shown: string;
   attachable: boolean;
+  /** Button shown first in the bar. */
+  before?: ReactNode;
+  placeholder?: string;
   onSend: (attach: boolean) => Promise<void>;
   onStop: () => void;
 }
@@ -28,6 +31,7 @@ interface Props {
 /** Message box, with who answers, how hard it thinks, the figure and the voice. */
 export function Composer(props: Props) {
   const { text, onText, files, onFiles, focus, choice, onChoice, running, shown, attachable, onSend, onStop } = props;
+  const usual = shown ? t("Change {figure}, or ask for something else", { figure: shown }) : t("Ask for a figure");
   const { settings, configure, report } = useShared();
   const [attach, setAttach] = useState(false);
   const [sending, setSending] = useState(false);
@@ -77,7 +81,7 @@ export function Composer(props: Props) {
       <textarea
         ref={input}
         aria-label={t("Message to the agent")}
-        placeholder={shown ? t("Change {figure}, or ask for something else", { figure: shown }) : t("Ask for a figure")}
+        placeholder={props.placeholder ?? usual}
         rows={2}
         value={text}
         onChange={(e) => onText(() => e.target.value)}
@@ -93,6 +97,7 @@ export function Composer(props: Props) {
         <Dictation onText={dictated} onCancel={() => setSpeaking(false)} />
       ) : (
         <div className="composer-bar">
+          {props.before}
           {choice.provider ? (
             <>
               <ModelPicker choice={choice} onChoice={onChoice} />

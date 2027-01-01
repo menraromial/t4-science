@@ -13,10 +13,11 @@ const COMMANDS = [
   ..."section subsection subsubsection paragraph textbf textit emph texttt footnote label ref eqref cite citep citet".split(" "),
   ..."includegraphics caption centering figvalue href url item frac sqrt sum int alpha beta gamma delta lambda mu sigma".split(" "),
   ..."leq geq neq approx times cdot mathrm mathbf left right hline toprule midrule bottomrule pause alert".split(" "),
+  ..."node draw path coordinate foreach".split(" "),
 ];
 const ENVIRONMENTS = [
   ..."figure figure* table table* tabular equation equation* align align* itemize enumerate description".split(" "),
-  ..."center quote abstract frame columns column block keypoints".split(" "),
+  ..."center quote abstract frame columns column block keypoints diagram tikzpicture scope".split(" "),
 ];
 
 interface Props {
@@ -32,7 +33,7 @@ interface Props {
   entries: string[];
   /** Ctrl+Enter on a line. */
   onLocate: (line: number) => void;
-  onReady: (view: EditorView) => void;
+  onReady?: (view: EditorView) => void;
 }
 
 /** Editor of a LaTeX source. Loaded when a source is opened, like the other editor. */
@@ -94,7 +95,7 @@ export default function LatexEditor({ value, onChange, problems, goal, figures, 
       onChange={onChange}
       onCreateEditor={(created) => {
         setView(created);
-        onReady(created);
+        onReady?.(created);
       }}
     />
   );

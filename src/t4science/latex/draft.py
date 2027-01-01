@@ -47,6 +47,7 @@ class Illustration:
     name: str
     explanation: Explanation | None = None
     single_column: bool = False  # its width in the project
+    diagram: bool = False  # it shows how something works, and no data
 
 
 def heading(figure: Illustration) -> str:
@@ -146,7 +147,7 @@ class _Writer:
 
     def report(self, figures: Sequence[Illustration], *, has_keypoints: bool) -> str:
         parts = [r"\maketitle"]
-        explained = [f for f in figures if f.explanation is not None]
+        explained = [f for f in figures if f.explanation is not None and not f.diagram]
         if explained:
             items = "\n".join(
                 f"  \\item {markup.inline(' '.join(f.explanation.summary.split()), f.name)}"
@@ -162,10 +163,10 @@ class _Writer:
                 parts.append(f"\\section*{{{self._say('key')}}}\n{points}")
         for figure in figures:
             parts.append(f"\\section{{{markup.escape(heading(figure))}}}\n\n{self.include(figure)}")
-            parts.append(self._part(figure, "findings"))
+            parts.append(self._part(figure, "reading" if figure.diagram else "findings"))
             for section in ("reading", "data", "transformations", "limits"):
                 text = self._part(figure, section)
-                if text:
+                if text and not (figure.diagram and section == "reading"):
                     parts.append(f"\\subsection*{{{self._say(section)}}}\n{text}")
         return "\n\n".join(filter(None, parts))
 
@@ -190,7 +191,8 @@ class _Writer:
             if figure.explanation is None:
                 continue
             title = markup.escape(heading(figure))
-            parts.append(self._text_slide(title, self._part(figure, "findings"), "small"))
+            if findings := self._part(figure, "findings"):
+                parts.append(self._text_slide(title, findings, "small"))
             details += [
                 self._text_slide(f"{title} ({self._say(s)})", self._part(figure, s), "footnotesize")
                 for s in ("reading", "data", "transformations", "limits")
@@ -212,15 +214,17 @@ class _Writer:
             for f in explained
             if f.explanation is not None
         )
-        method = [
-            f"\\subsection{{{markup.escape(heading(f))}}}\n"
-            + "\n\n".join(filter(None, (self._part(f, "data"), self._part(f, "transformations"))))
-            for f in explained
-        ]
+        method = []
+        for f in figures:
+            shown = [self.include(f), self._part(f, "reading")] if f.diagram else []
+            shown += [self._part(f, "data"), self._part(f, "transformations")]
+            if text := "\n\n".join(filter(None, shown)):
+                method.append(f"\\subsection{{{markup.escape(heading(f))}}}\n\n{text}")
         results = [
             f"\\subsection{{{markup.escape(heading(f))}}}\n\n"
             f"{self.include(f)}\n\n{self._part(f, 'findings')}".rstrip()
             for f in figures
+            if not f.diagram
         ]
         for mark, text in (
             (SUMMARY, summary),

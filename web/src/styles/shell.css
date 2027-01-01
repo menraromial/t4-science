@@ -51,9 +51,11 @@
 .main { container-type: inline-size; min-width: 0; height: 100vh; height: 100dvh; background: var(--surface); border-left: 1px solid var(--line); }
 
 /* Home */
-.home { position: relative; height: 100%; overflow-y: auto; }
+.home { position: relative; height: 100%; display: flex; flex-direction: column; }
+.home-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.home .write { padding-top: 10px; }
 .home-toggle { position: absolute; left: 12px; top: 9px; }
-.home-inner { max-width: 1080px; margin: 0 auto; padding: 11vh 36px 60px; animation: appear var(--slow) var(--ease); }
+.home-inner { max-width: 1080px; margin: 0 auto; padding: 9vh 36px 36px; animation: appear var(--slow) var(--ease); }
 .home-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
 .home h1 { font-size: 1.75rem; letter-spacing: -0.02em; }
 .home-empty { display: grid; justify-items: center; gap: 14px; max-width: 480px; margin: 9vh auto 0; text-align: center; }
@@ -89,6 +91,9 @@
 .talk { position: relative; min-width: 0; height: 100%; min-height: 0; overflow: hidden; }
 .bar { flex: none; height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 11px 0 18px; border-bottom: 1px solid var(--line); }
 .bar h1, .bar h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
+.bar .of { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); border-radius: 6px; }
+.bar .of:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.bar .of::after { content: "/"; display: inline-block; margin: 0 5px 0 8px; color: var(--line-strong); }
 .bar > .icon-button:first-child { margin-left: -8px; }
 
 @media (max-width: 860px) {

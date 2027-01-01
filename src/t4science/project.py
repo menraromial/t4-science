@@ -264,7 +264,7 @@ def named_folders(root: Path, paths: Iterable[Path]) -> dict[str, Path]:
 def slug(name: str, taken: set[str], default: str) -> str:
     """Short identifier made from a name, different from those already taken."""
     plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:50] or default
+    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:50].rstrip("-") or default
     number = 1
     found = base
     while found in taken:

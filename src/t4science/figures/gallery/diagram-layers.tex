@@ -1,0 +1,43 @@
+% Stacked layers of a network, with residual links, a repeated block and copies in depth.
+\documentclass{standalone}
+\usepackage{t4diagram}
+\begin{document}
+\begin{diagram}[node distance=1em and 5em]
+  \tikzset{layer/.style={block=#1, minimum width=9em}}
+  % a: the network, from the bottom to the top
+  \node (input) {Input};
+  \node[layer=tint3, above=of input] (embed) {Embedding};
+  \node[layer=tint4, above=2.6em of embed] (mix) {Attention};
+  \node[layer=tint2, above=of mix] (norm1) {Normalisation};
+  \node[layer=tint8, above=1.8em of norm1] (dense) {Feed forward};
+  \node[layer=tint2, above=of dense] (norm2) {Normalisation};
+  \node[layer=tint6, above=2.4em of norm2] (linear) {Linear};
+  \node[above=of linear] (output) {Output};
+  \foreach \from/\to in {input/embed,embed/mix,mix/norm1,norm1/dense,dense/norm2,norm2/linear,
+      linear/output}
+    \draw[flow] (\from) -- (\to);
+  \draw[flow, turning] ($(embed)!.55!(mix)$) -- ++(-5.9em,0) |- (norm1.west);
+  \draw[flow, turning] ($(norm1)!.5!(dense)$) -- ++(-5.9em,0) |- (norm2.west);
+  \begin{scope}[on background layer]
+    \node[group, fit={(mix)(norm2)($(embed)!.55!(mix)+(-5.9em,0)$)}] (repeated) {};
+  \end{scope}
+  \node[note, anchor=east] at (repeated.west) {$N\times$};
+  \node[panel letter] at ([xshift=-2em]repeated.west |- output) {a};
+
+  % b: one of its layers
+  \node[layer=tint6, right=13em of linear] (join) {Concatenation};
+  \node[layer=tint4, stack=tint4, minimum height=3em, minimum width=14em] (heads) at (join |- norm1)
+    {Scaled product};
+  \foreach \name/\shift in {Q/-4.4em, K/0em, V/4.4em}{
+    \node[block=tint8, stack=tint8, minimum width=3.4em] (\name)
+      at ([xshift=\shift]heads |- embed) {Linear};
+    \node[below=1.6em of \name] (in\name) {$\name$};
+    \draw[flow] (in\name) -- (\name);
+    \draw[flow] (\name.north) ++(0,.55em) -- (\name.north |- heads.south);}
+  \draw[flow] ([yshift=.55em]heads.north) -- (join);
+  \draw[flow] (join) -- ++(0,2.6em);
+  \draw[brace below] ([shift={(.9em,0)}]heads.south east) -- ([shift={(.9em,.5em)}]heads.north east)
+    node[midway, right=.6em, note] {$h$ heads};
+  \node[panel letter] at ([xshift=-2em]heads.west |- output) {b};
+\end{diagram}
+\end{document}

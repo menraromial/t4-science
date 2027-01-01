@@ -6,6 +6,7 @@ import ast
 from pathlib import Path
 
 import t4science
+from t4science.figures.models import diagrams
 from t4science.figures.report import MESSAGES, ROLES
 from t4science.latex import draft, log
 
@@ -34,6 +35,7 @@ def user_messages() -> set[str]:
     """Every English message that needs a translation."""
     headings = set(draft.HEADINGS.values())
     found = {"unknown defect", *MESSAGES.values(), *ROLES, *headings, *log.MESSAGES.values()}
+    found |= set(diagrams().values())
     for path in PACKAGE.rglob("*.py"):
         if path.parent.name in {"kit", "gallery"}:
             continue

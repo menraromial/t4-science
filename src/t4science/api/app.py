@@ -42,6 +42,7 @@ def create_app(
     _add_guards(app, workspace, token)
     for module in (settings, signin, styles, projects, figures, documents, latex, chat, voice):
         app.include_router(module.router(workspace), prefix="/api")
+    app.include_router(figures.models(workspace), prefix="/api")
     if web_dir is not None and web_dir.is_dir():
         app.mount("/", StaticFiles(directory=web_dir, html=True))
     return app

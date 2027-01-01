@@ -55,6 +55,23 @@ export function General({ save }: { save: Save }) {
       </Setting>
       <Setting
         below
+        name={t("Folder of the new projects")}
+        hint={t("A project created without a folder gets one of its own there. The existing projects do not move.")}
+      >
+        <input
+          key={settings.projects_folder}
+          aria-label={t("Folder of the new projects")}
+          spellCheck={false}
+          placeholder={settings.projects_place}
+          defaultValue={settings.projects_folder}
+          onBlur={(e) => {
+            const projects_folder = e.target.value.trim();
+            if (projects_folder !== settings.projects_folder) void save({ projects_folder });
+          }}
+        />
+      </Setting>
+      <Setting
+        below
         name={t("Personal instructions")}
         hint={t("Sent with each message, in every project: your field, your habits, the style of your answers.")}
       >

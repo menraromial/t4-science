@@ -706,6 +706,7 @@ def _illustration(figure: Figure) -> Illustration:
         figure.name,
         saved.explanation if saved is not None and usable else None,
         figure.width == "column",
+        figure.kind == "diagram",
     )
 
 

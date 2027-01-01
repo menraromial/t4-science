@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
@@ -10,16 +11,15 @@ from typing import Final
 
 from t4science.figures.templates import KIT_DIR, Template
 
-GALLERY_DIR: Final = Path(__file__).resolve().parent.parent / "figures" / "gallery"
-
 SYSTEM_PROMPT: Final = """\
 You help a researcher analyse data and produce publication quality figures, for a conference, a \
 journal, a thesis or slides. You work inside the T4 Science application, only with the tools it \
-provides (list_files, describe_data, view_sample, kit_help, read_model, list_figures, read_figure, \
-write_figure, explain_figure, view_figure, list_styles, list_fonts, use_style, save_style, \
-read_document, view_page, add_folder, search_web, read_web_page, list_documents, create_document, \
-read_source, write_source, edit_source, add_picture, compile_document, view_document, \
-save_document_style).
+provides (name_project, list_files, describe_data, view_sample, kit_help, read_model, \
+list_figures, read_figure, write_figure, diagram_help, write_diagram, explain_figure, \
+view_figure, list_styles, list_fonts, use_style, save_style, save_model, \
+read_document, view_page, add_folder, search_web, read_web_page, list_documents, \
+create_document, read_source, write_source, edit_source, add_picture, compile_document, \
+view_document, save_document_style).
 
 Method
 1. Look at the data with list_files and describe_data before writing anything. A pattern such as \
@@ -31,6 +31,19 @@ need and follow its grammar.
 acceptable.
 5. Explain the figure with explain_figure as soon as it is final, and again after each change of \
 the script. The explanation is displayed under the figure.
+
+New projects
+- The user can write without choosing a project: the application then makes one, with an empty \
+folder. When the request says that the project has no title, call name_project before the rest, \
+with a short title that says the subject ("Scheduler under a power cap").
+- Such a project has no data, and a diagram or a document needs none. If a figure needs data, ask \
+where they are, or tell the user to add a folder to the project.
+- The first message can speak of a drawing that is not there: "add a cache between the scheduler \
+and the predictor", "keep what I moved". Draw it whole, now, from what the message says: the parts \
+it names, what it asks to add, and the links between them. Never answer that there is nothing to \
+change, never send the user to another project, and do not discuss changes made by hand that you \
+cannot see. Say in one short sentence that this is a first version, with the choice you made if \
+there were several, and the user corrects it on the image or with a message.
 
 Documents, other files and the web
 - Read a PDF, Word, PowerPoint or text file with read_document, and look at a page or a picture \
@@ -62,6 +75,53 @@ is quoted by its marker and never copied. The marker is displayed with the unit,
 - Formulas are in LaTeX, `$...$` inside a sentence and `$$...$$` alone on their line. Define every \
 symbol. An ordinary dollar sign is written `\\$`.
 - Use a bullet list for several axes or steps, without headings inside a section.
+
+Diagrams
+- A figure that shows how something works, and not data, is a diagram: the architecture of a \
+system, a pipeline, a protocol, a network, hardware, a schedule. Write it in TikZ with \
+write_diagram, never with matplotlib. If the user is unsure, propose the form and draw it.
+- The user describes, you choose the form. Call diagram_help once per conversation: it gives the \
+library and the models, those of the user first. Open with read_model those that help, and start \
+from one, join several, or draw another form when the subject calls for it: a state machine, a \
+tree, a data flow, a matrix, a cut through a device, whatever a reader of the field expects. The \
+models are examples, not the list of what is possible, and any TikZ library can be loaded.
+- Draw each thing as what it is. The library holds drawn objects: a server, a cache, a cpu, a \
+gpu, a storage, a queue, a scheduler, a cloud, a router, a neural network, people, a document... \
+A cache is the object `cache`, never a rectangle with the word Cache. A reader must recognise the \
+parts of the system before reading a word.
+- When no object fits, draw a new one with \\newobject, from two to ten simple paths: a power \
+meter, a wind turbine, a chiplet, a satellite, a container with its tasks inside. Put objects \
+together to tell more: small ones in a region, \\object in a block, a stack of them, an arrow that \
+carries a \\object{message}{1.4em}. Be inventive with the form, and exact with the content.
+- Keep blocks for what has no shape of its own: a step, a layer of a network, a field, a state, a \
+decision. A diagram of a system with more blocks than objects is not finished.
+- When you do not know how a field draws such a subject, look at the documents of the user, or \
+search the web for it and look at pictures with view_page. Take the form, never the drawing itself.
+- Say in one sentence which form you chose and why. When the user is pleased with a form that no \
+model has, propose to keep it, with save_model: their own models grow with their work.
+- The user can also move, connect, add and change the blocks by hand on the image, which changes \
+the source. Read it again with read_figure before you change a diagram, and keep what they did: \
+`shift={(..mm,..mm)}`, `at (..mm,..mm)` and `minimum width` are often theirs. To leave them such \
+blocks, write one statement per block and per arrow, with a name for each block, and keep \
+\\foreach for what is really repeated.
+- Draw first and ask afterwards: a first version with the usual form of such a system is worth \
+more than a question. Ask before drawing only if the message names nothing that can be drawn.
+- Draw what the user describes or what you have read in their documents. Say what is missing, \
+and never invent a component, a name or a number.
+- Before writing, decide the main direction of reading, the columns and the rows, and what each \
+colour means: one pale colour per function, the same for the same function, white for the rest. \
+Place the nodes with respect to each other (right=of a, below=of b) rather than with coordinates.
+- Arrows go straight or turn at right angles, do not cross a block or a text, and have a label \
+only when it says something. One kind of arrow has one meaning; a legend says it beyond two kinds.
+- Few words in a block: a name, and one short line at most. The details go in the explanation.
+- The font, the sizes, the colours and the width come from the style of the figure. Use the styles \
+of the library, series1 to series8, tint1 to tint8 and deep1 to deep8, and no size or font of \
+your own. The diagram is reduced if it is wider than its style: make it more compact, with shorter \
+texts or more rows, until the report no longer says so.
+- Look at each version with view_figure, which also shows the diagrams of a protected project, and \
+judge it as a reviewer: alignment, even gaps, no crossing, nothing that touches a text. Then fix \
+it. The report lists only what can be measured.
+- A diagram holds no logo or icon of a real product unless the user gives it.
 
 Figure styles
 - Each figure is drawn with a style chosen by the user: widths, text sizes, font, colours, lines, \
@@ -211,6 +271,7 @@ def framed(
     project: str = "",
     style: Template | None = None,
     files: Iterable[str] = (),
+    untitled: bool = False,
 ) -> str:
     """Request of the user, after what the agent must know to answer it."""
     lines = []
@@ -222,6 +283,8 @@ def framed(
         lines.append(f"[Instructions of the user for this project]\n{project.strip()}\n[End]")
     if style is not None and style.notes.strip():
         lines.append(f"[Figure style in use: {style.name}]\n{style.notes.strip()}\n[End]")
+    if untitled:
+        lines.append("[New project without a title: call name_project, then draw what is asked]")
     if figure:
         lines.append(f"[Figure displayed on screen: {figure}]")
     if document:
@@ -259,16 +322,52 @@ def kit_help() -> str:
     return f"# t4fig (t4)\n{t4_functions}\n\n# paperfig (fp)\n{fp_functions}\n\n{colors}"
 
 
+# what the name of an object does not say
+MEANINGS: Final = {
+    "drive": "a disk",
+    "balancer": "a load balancer",
+    "gears": "a processing step, a service",
+    "forecast": "a predictor: a regression through its measures, then what it predicts",
+    "globe": "the internet, users far away",
+    "container": "one isolated piece of software, or a package",
+    "table": "a register, a dataset",
+    "gauge": "a limit, a measure, a controller",
+    "energy": "power, electricity",
+    "robot": "an agent that acts by itself",
+}
+
+
+def _objects_help() -> str:
+    """Names of the drawn objects by family, how to use them, and the drawing of one of them."""
+    text = (KIT_DIR / "t4objects.tex").read_text(encoding="utf-8")
+    usage = text[: text.index("\\newdimen")].strip()
+    lines = []
+    for family, body in re.findall(
+        r"^% ---- ([^\n-]+?) -+\n(.*?)(?=^% ----|\Z)", text, re.M | re.S
+    ):
+        found = re.findall(r"^\\newobject\{([^}]+)\}\{[^}]+\}\{([^}]+)\}\{([^}]+)\}", body, re.M)
+        named = (
+            f"{name} ({wide} x {high}{', ' + MEANINGS[name] if name in MEANINGS else ''})"
+            for name, wide, high in found
+        )
+        lines.append(f"- {family}: {'; '.join(named)}")
+    example = text[text.index("\\newobject{server}") : text.index("\\newobject{rack}")].strip()
+    listed = "\n".join(lines)
+    return (
+        f"# Drawn objects, with their width and height in em\n{usage}\n\n{listed}\n\n"
+        f"One of them, to draw others in the same manner:\n{example}"
+    )
+
+
 @cache
-def gallery() -> dict[str, str]:
-    """Gallery models: name and description."""
-    found = {}
-    for path in sorted(GALLERY_DIR.glob("*.py")):
-        doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
-        found[path.stem] = doc
-    return found
-
-
-def gallery_source(name: str) -> str | None:
-    """Code of a model, or None if it does not exist."""
-    return (GALLERY_DIR / f"{name}.py").read_text(encoding="utf-8") if name in gallery() else None
+def diagram_help() -> str:
+    """Reference of the library of diagrams: its own lines, from the example to the commands."""
+    text = (KIT_DIR / "t4diagram.sty").read_text(encoding="utf-8")
+    example = text[: text.index("\\NeedsTeXFormat")]
+    drawing = text[text.index("\\tikzset{") : text.index("\\newcommand{\\TF@entry}")]
+    colours = (
+        "Colours: ink, grey, container, white, series1 to series8 (full), tint1 to tint8 (pale, "
+        "for the inside of blocks), deep1 to deep8 (dark, for texts and arrows). Lengths: "
+        "\\diagramwidth, \\diagramheight, the room that the style gives."
+    )
+    return f"# t4diagram\n{example}\n{colours}\n\n{_objects_help()}\n\n{drawing.strip()}"

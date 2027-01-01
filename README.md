@@ -13,14 +13,14 @@ Download a package from the [releases page](https://github.com/menraromial/t4-sc
 On Ubuntu and Debian:
 
 ```bash
-sudo apt install ./t4-science-0.5.0-amd64.deb
+sudo apt install ./t4-science-0.6.0-amd64.deb
 ```
 
 Elsewhere, install `bubblewrap` and `fontconfig` with your package manager, then run the AppImage:
 
 ```bash
-chmod +x t4-science-0.5.0-x86_64.AppImage
-./t4-science-0.5.0-x86_64.AppImage
+chmod +x t4-science-0.6.0-x86_64.AppImage
+./t4-science-0.6.0-x86_64.AppImage
 ```
 
 Ubuntu 24.04 blocks `bubblewrap` by default. If a figure fails with `setting up uid map: Permission denied`, load the profile that Ubuntu ships:
@@ -62,7 +62,11 @@ The command adds the folder to the list of projects, then opens the browser on a
 
 ## Projects and conversations
 
-The application opens on the list of your projects. A project has one or several folders: the figures go into the first one, and the others are only read. In a script or a message, a file of an added folder is written `@folder/file.csv`.
+The application opens on your projects, with a message box below them. Write what you want there: the application creates a project, and the agent gives it a title. To continue an existing project instead, choose it next to the model, under the message.
+
+A project needs no folder to begin with, since a diagram or a report does without data. It then gets a folder of its own, in `T4 Science` among your documents, or in the place chosen in the general settings. **Add a folder**, in the menu of the project, gives it data at any time.
+
+**New project** creates one by hand, with a name and folders if you want. The figures go into the first folder, and the others are only read. In a script or a message, a file of an added folder is written `@folder/file.csv`.
 
 The sidebar shows every project with its conversations. Several agents can work at the same time, in one project or in several. Removing a project from the list deletes nothing on the disk.
 
@@ -113,7 +117,7 @@ The search is made by Claude Code, Codex or Antigravity, in a separate session t
 
 ## What the agent can see
 
-A project starts **Protected**. The agent then receives file names, field names, types, statistics and the numbers recorded by the scripts. It receives no text value, no error message and no image, unless you choose to show it a figure or let it read a document.
+A project starts **Protected**. The agent then receives file names, field names, types, statistics and the numbers recorded by the scripts. It receives no text value, no error message and no image, unless you choose to show it a figure or let it read a document. Diagrams are the exception: they are drawn without access to the data, so the agent sees them.
 
 In **Open** mode, it also reads extracts of the data, error messages and images.
 
@@ -141,6 +145,20 @@ A style also has a field for what no setting can say, for instance "one message 
 A text under each figure describes the axes, the data, the transformations with their formulas, and what the figure shows. Its numbers come from the script, which records them with `t4.result("median", value, "ms", group="A")`. The application says when the code has changed since the explanation was written.
 
 Click a curve, an axis, a text or the legend to change its colour, line, marker, font or position. These edits go to `style.json` and are applied after the script, so they survive a new version of it.
+
+## Diagrams
+
+A diagram shows how something works: the architecture of a system, a pipeline, a protocol, a network, hardware, a schedule. Describe it in the conversation or with **New diagram**, the button at the top of the figures, and the agent draws it in TikZ. It chooses the form: one of the models, several of them joined, or another one, for which it can search the web with your consent. Diagrams need LaTeX on the machine, or Tectonic, which the settings can download.
+
+A diagram is a figure like the others. It takes the font, the text sizes, the colours and the width of its style, keeps its former versions, has an explanation, and can go into a report, slides or an article. It is exported as PDF, SVG and PNG. The application finds the lines that go through a text, the texts that overlap or are hidden, and those too small for the publication.
+
+Each part is drawn as what it is: a server, a cache, a processor, a queue, a cloud, a router, a battery, a neural network, people. The library has 51 of these objects, and the agent draws others when a subject needs them.
+
+You then change the image by hand, without the agent: drag an element, double-click to write in it, choose its drawing and its colour, drag its corner to resize it, drag an object from the palette, connect two elements, bring the end of an arrow to another block, delete. The work plane keeps its size whatever that of the diagram. **Ctrl** and the wheel enlarge the image on the screen, and a button opens the editor in the whole window. Each change is written at once in the TikZ source, and the diagram is drawn again in about two seconds. The blocks next to the one you move stay in place; hold **Alt** to take along those that are placed from it. The arrow keys move a block by half a millimetre, and **Ctrl+Z** undoes.
+
+**Export > Keep as a model** adds a diagram to your own models, for you and the agent, in all your projects. The agent can propose it too. The gallery has eight models to begin with, and yours come first.
+
+The source stays yours to edit in the **Code** tab. **Ctrl+Enter** draws the diagram again, and an error is shown on its line. The source uses a small library of drawn objects, blocks, arrows, regions and legends, `t4diagram`, and accepts any TikZ.
 
 ## Reports, slides and articles
 
@@ -180,12 +198,18 @@ Fonts also come from your machine. When a style names one that is not installed,
 
 ## Files written to disk
 
-The application creates a `t4-figures` folder inside the main folder of the project and writes nothing else in your folders. Conversations are kept there too, in `conversations/`. Each figure has its own folder with `figure.py`, `style.json`, the previous versions, the explanations and the exports in `out/`. Each document has its own in `documents/`, with its sources, its former versions and its PDF.
+The application creates a `t4-figures` folder inside the main folder of the project and writes nothing else in your folders. Conversations are kept there too, in `conversations/`. Each figure has its own folder with `figure.py` (`figure.tex` for a diagram), `style.json`, the previous versions, the explanations and the exports in `out/`. Each document has its own in `documents/`, with its sources, its former versions and its PDF.
 
 A script runs without the application:
 
 ```bash
 PYTHONPATH=t4-figures/kit python t4-figures/my-figure/figure.py
+```
+
+So does a diagram, from its folder:
+
+```bash
+TEXINPUTS=../kit: lualatex figure.tex
 ```
 
 ## Develop

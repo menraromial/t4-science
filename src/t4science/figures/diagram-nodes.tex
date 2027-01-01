@@ -1,0 +1,32 @@
+% Write in the log where each node and each line is, with its line in the source. Read after TikZ.
+\makeatletter
+\newcount\tfour@depth
+\def\tfour@drawn{drawn object}
+\def\tfour@grow#1{%
+  \pgf@process{\pgfpointtransformed{\pgfpointanchor{\tikzlastnode}{#1}}}%
+  \ifdim\pgf@x<\pgf@xa\pgf@xa\pgf@x\fi\ifdim\pgf@x>\pgf@xb\pgf@xb\pgf@x\fi
+  \ifdim\pgf@y<\pgf@ya\pgf@ya\pgf@y\fi\ifdim\pgf@y>\pgf@yb\pgf@yb\pgf@y\fi}
+\def\tfour@node{\ifnum\tfour@depth=1 \begingroup
+  \pgf@xa16000pt\pgf@ya16000pt\pgf@xb-16000pt\pgf@yb-16000pt
+  \expandafter\ifx\csname pgf@anchor@\csname pgf@sh@ns@\tikzlastnode\endcsname @north east\endcsname
+    \relax\else
+    \@for\tfour@side:=north west,north east,south west,south east,north,south,east,west\do{%
+      \expandafter\tfour@grow\expandafter{\tfour@side}}%
+    \pgf@x0pt\pgf@y0pt
+    \edef\tfour@shape{\csname pgf@sh@ns@\tikzlastnode\endcsname}%
+    \ifx\tfour@shape\tfour@drawn % size of the drawing of an object, without its text
+      \csname pgf@sh@np@\tikzlastnode\endcsname\half\pgf@x2\pgf@x\pgf@y2\pgf@y
+    \fi
+    \typeout{T4 node
+      \the\inputlineno|\the\pgf@xa|\the\pgf@ya|\the\pgf@xb|\the\pgf@yb|\the\pgf@x|\the\pgf@y|\tikzlastnode}%
+  \fi\endgroup\fi}
+\def\tfour@path{\ifnum\tfour@depth=1 \ifx\tikz@actions@path\pgfutil@empty\else
+  \typeout{T4 path \the\inputlineno|\detokenize\expandafter{\tikz@actions@path}}\fi\fi}
+\tikzset{
+  every path/.append style={/utils/exec={\tikz@addmode{\tfour@path}}},
+  every picture/.append style={
+    execute at begin picture={\advance\tfour@depth1\relax},
+    execute at end picture={\ifnum\tfour@depth=1 \typeout{T4 picture
+      |\the\pgf@picminx|\the\pgf@picminy|\the\pgf@picmaxx|\the\pgf@picmaxy|\pgf@pt@aa|\pgf@pt@bb}\fi}},
+  every node/.append style={append after command={\pgfextra{\tfour@node}}}}
+\makeatother

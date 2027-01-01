@@ -1,4 +1,4 @@
-import { ArrowDown, Eye, PanelLeft, PanelRight, ShieldCheck } from "lucide-react";
+import { ArrowDown, Eye, FolderPlus, PanelLeft, PanelRight, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { follow, type ChatItem, type ChatUpdate, type Choice, type Project, type ProjectApi, type Settings } from "./api";
 import type { SidebarState } from "./App";
@@ -11,7 +11,7 @@ import { useShared } from "./shared";
 import { IconButton, Tip } from "./ui";
 
 /** Tools after which the displayed figure must be read again. */
-const CHANGES = new Set(["write_figure", "explain_figure"]);
+const CHANGES = new Set(["write_figure", "write_diagram", "explain_figure"]);
 /** Those that write a document. Only the first one brings it to the screen. */
 const WRITES = new Set(["create_document", "write_source", "edit_source", "add_picture", "compile_document"]);
 const NEAR_END = 80; // pixels from the end under which new text is followed
@@ -101,6 +101,9 @@ export function Conversation(props: Props) {
         {!sidebar.open && (
           <IconButton icon={PanelLeft} label={t("Show the sidebar (Ctrl+B)")} onClick={sidebar.toggle} />
         )}
+        <button type="button" className="of" title={t("Project settings")} onClick={onEdit}>
+          {project.name}
+        </button>
         <h1 title={summary?.title}>{summary?.title || t("New conversation")}</h1>
         <Tip
           text={
@@ -141,7 +144,7 @@ export function Conversation(props: Props) {
             onDecide={(index, allow) => api.decide(id, index, allow)}
           />
         ) : (
-          <Start files={dataFiles} folders={project.folders.length + 1} onPick={setText} />
+          <Start files={dataFiles} project={project} onPick={setText} />
         )}
       </div>
       <div className="write">
@@ -178,7 +181,7 @@ export function Conversation(props: Props) {
 type Providers = ReturnType<typeof useShared>["settings"]["providers"];
 
 /** The provider of a former message may have been removed or turned off since. */
-const usable = (choice: Choice | null, providers: Providers) =>
+export const usable = (choice: Choice | null, providers: Providers) =>
   choice && providers.some((p) => p.id === choice.provider && p.enabled) ? choice : null;
 
 /** Choice of the last message. */
@@ -187,7 +190,7 @@ export function usual({ provider, providers }: { provider: string; providers: Pr
   return { provider, model: found?.model ?? "", effort: found?.effort ?? "" };
 }
 
-const withChoice = (settings: Settings, { provider, model, effort }: Choice): Settings => ({
+export const withChoice = (settings: Settings, { provider, model, effort }: Choice): Settings => ({
   ...settings,
   provider,
   providers: settings.providers.map((p) => (p.id === provider ? { ...p, model, effort } : p)),
@@ -228,13 +231,20 @@ const SUGGESTIONS: TextKey[] = [
   "Plot the relation between two measurements, one colour per category.",
 ];
 
+const DRAWINGS: TextKey[] = [
+  "Draw the architecture of my system: a load balancer, three services and a database.",
+  "Draw the steps of my method, from the collection of the measurements to the model.",
+];
+
 interface StartProps {
   files: number | null;
-  folders: number;
+  project: Project;
   onPick: (text: string) => void;
 }
 
-function Start({ files, folders, onPick }: StartProps) {
+function Start({ files, project, onPick }: StartProps) {
+  const { addFolder } = useShared();
+  const folders = project.folders.length + (project.own ? 0 : 1);
   return (
     <div className="start">
       <h2>{t("What do you want to show?")}</h2>
@@ -243,13 +253,19 @@ function Start({ files, folders, onPick }: StartProps) {
       </p>
       <p className="muted">
         {files === 0
-          ? t("No readable data file in the folders of this project.")
+          ? t("This project has no data yet. Diagrams and documents need none; a plot needs a folder that holds your files.")
           : files !== null &&
             `${count(files, "{n} data file", "{n} data files")} · ${count(folders, "{n} folder", "{n} folders")}`}
       </p>
-      {files !== 0 && (
+      {files === 0 && (
+        <button type="button" className="button" onClick={() => addFolder(project)}>
+          <FolderPlus size={15} aria-hidden="true" />
+          {t("Add a folder")}
+        </button>
+      )}
+      {files !== null && (
         <ul>
-          {SUGGESTIONS.map((text) => (
+          {(files === 0 ? DRAWINGS : SUGGESTIONS).map((text) => (
             <li key={text}>
               <button type="button" onClick={() => onPick(t(text))}>
                 {t(text)}

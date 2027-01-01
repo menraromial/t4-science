@@ -13,14 +13,14 @@ Télécharge un paquet depuis la [page des versions](https://github.com/menrarom
 Sous Ubuntu et Debian :
 
 ```bash
-sudo apt install ./t4-science-0.5.0-amd64.deb
+sudo apt install ./t4-science-0.6.0-amd64.deb
 ```
 
 Ailleurs, installe `bubblewrap` et `fontconfig` avec ton gestionnaire de paquets, puis lance l'AppImage :
 
 ```bash
-chmod +x t4-science-0.5.0-x86_64.AppImage
-./t4-science-0.5.0-x86_64.AppImage
+chmod +x t4-science-0.6.0-x86_64.AppImage
+./t4-science-0.6.0-x86_64.AppImage
 ```
 
 Ubuntu 24.04 bloque `bubblewrap` par défaut. Si une figure échoue avec `setting up uid map: Permission denied`, charge le profil fourni par Ubuntu :
@@ -62,7 +62,11 @@ Le dossier `examples/test-data` contient des données fictives. [examples/GUIDE.
 
 ## Projets et conversations
 
-L'application s'ouvre sur la liste de tes projets. Un projet a un ou plusieurs dossiers ; les figures vont dans le premier, les autres sont seulement lus. Dans un script ou un message, un fichier d'un dossier ajouté s'écrit `@dossier/fichier.csv`.
+L'application s'ouvre sur tes projets, avec une zone de message en dessous. Écris-y ce que tu veux ; l'application crée un projet et l'agent lui donne un titre. Pour continuer un projet existant, choisis-le à côté du modèle, sous le message.
+
+Un projet n'a pas besoin de dossier au départ, car un schéma ou un rapport se passe de données. Il reçoit alors un dossier à lui, dans `T4 Science` parmi tes documents, ou à l'endroit choisi dans les réglages généraux. **Ajouter un dossier**, dans le menu du projet, lui donne des données à tout moment.
+
+**Nouveau projet** en crée un à la main, avec un nom et des dossiers si tu veux. Les figures vont dans le premier dossier, les autres sont seulement lus. Dans un script ou un message, un fichier d'un dossier ajouté s'écrit `@dossier/fichier.csv`.
 
 La barre latérale montre tous les projets avec leurs conversations. Plusieurs agents peuvent travailler en même temps, dans un projet ou dans plusieurs. Retirer un projet de la liste n'efface rien sur le disque.
 
@@ -113,7 +117,7 @@ La recherche est faite par Claude Code, Codex ou Antigravity, dans une session �
 
 ## Ce que l'agent peut voir
 
-Un projet est **protégé** au départ. L'agent reçoit alors les noms de fichiers et de champs, les types, des statistiques et les nombres enregistrés par les scripts. Il ne reçoit ni valeur textuelle, ni message d'erreur, ni image, sauf si tu choisis de lui montrer une figure ou de lui laisser lire un document.
+Un projet est **protégé** au départ. L'agent reçoit alors les noms de fichiers et de champs, les types, des statistiques et les nombres enregistrés par les scripts. Il ne reçoit ni valeur textuelle, ni message d'erreur, ni image, sauf si tu choisis de lui montrer une figure ou de lui laisser lire un document. Les schémas font exception, car ils sont dessinés sans accès aux données ; l'agent les voit donc.
 
 En mode **ouvert**, il lit aussi des extraits des données, les messages d'erreur et les images.
 
@@ -141,6 +145,20 @@ Un style a aussi un champ pour ce qu'aucun réglage ne permet de dire, par exemp
 Sous chaque figure, un texte décrit les axes, les données, les transformations avec leurs formules, et ce que la figure montre. Ses nombres viennent du script, qui les enregistre avec `t4.result("median", valeur, "ms", group="A")`. L'application signale quand le code a changé depuis la rédaction de l'explication.
 
 Un clic sur une courbe, un axe, un texte ou la légende permet d'en changer la couleur, le trait, le marqueur, la police ou la position. Ces retouches sont écrites dans `style.json` et appliquées après le script, si bien qu'elles restent quand le script change.
+
+## Les schémas
+
+Un schéma montre comment une chose fonctionne (architecture d'un système, chaîne de traitement, protocole, réseau, matériel, ordonnancement). Décris-le dans la conversation ou avec **Nouveau schéma**, le bouton en haut des figures, et l'agent le dessine en TikZ. Il choisit la forme, qui peut être un des modèles, plusieurs modèles réunis ou une autre, qu'il peut chercher sur le web avec ton accord. Les schémas demandent LaTeX sur la machine, ou Tectonic, que les réglages peuvent télécharger.
+
+Un schéma est une figure comme les autres. Il prend la police, les tailles de texte, les couleurs et la largeur de son style, garde ses versions précédentes, a une explication, et peut aller dans un rapport, une présentation ou un article. Il s'exporte en PDF, SVG et PNG. L'application repère les traits qui traversent un texte, les textes qui se chevauchent ou sont cachés, et ceux qui sont trop petits pour la publication.
+
+Chaque partie est dessinée comme l'objet qu'elle représente (serveur, cache, processeur, file d'attente, nuage, routeur, batterie, réseau de neurones, personnes). La bibliothèque contient 51 de ces objets, et l'agent en dessine d'autres quand un sujet le demande.
+
+Ensuite, tu modifies l'image à la main, sans l'agent. Tu peux faire glisser un élément, double-cliquer pour y écrire, choisir son dessin et sa couleur, tirer son coin pour changer sa taille, amener un objet depuis la palette, relier deux éléments, amener le bout d'une flèche sur un autre bloc, supprimer. Le plan de travail garde sa taille quelle que soit celle du schéma. **Ctrl** et la molette agrandissent l'image à l'écran, et un bouton ouvre l'éditeur dans toute la fenêtre. Chaque modification s'écrit aussitôt dans la source TikZ, et le schéma est redessiné en deux secondes environ. Les voisins du bloc déplacé restent en place ; **Alt** emmène ceux qui sont placés par rapport à lui. Les flèches du clavier déplacent un bloc d'un demi-millimètre et **Ctrl+Z** annule.
+
+**Exporter > Garder comme modèle** ajoute un schéma à tes propres modèles, pour toi et pour l'agent, dans tous tes projets. L'agent peut aussi le proposer. La galerie en contient huit au départ, et les tiens s'affichent en premier.
+
+La source reste modifiable dans l'onglet **Code**. **Ctrl+Entrée** redessine le schéma, et une erreur s'affiche à sa ligne. La source utilise une petite bibliothèque d'objets dessinés, de blocs, de flèches, de régions et de légendes, `t4diagram`, et accepte tout TikZ.
 
 ## Les rapports, les présentations et les articles
 
@@ -180,12 +198,18 @@ Les polices viennent aussi de ta machine. Quand un style en nomme une qui n'est 
 
 ## Ce qui est écrit sur le disque
 
-L'application crée un dossier `t4-figures` dans le dossier principal du projet et n'écrit nulle part ailleurs dans tes dossiers. Les conversations y sont aussi, dans `conversations/`. Chaque figure y a son dossier, avec `figure.py`, `style.json`, les versions précédentes, les explications et les exports dans `out/`. Chaque document a le sien dans `documents/`, avec ses sources, ses versions précédentes et son PDF.
+L'application crée un dossier `t4-figures` dans le dossier principal du projet et n'écrit nulle part ailleurs dans tes dossiers. Les conversations y sont aussi, dans `conversations/`. Chaque figure y a son dossier, avec `figure.py` (`figure.tex` pour un schéma), `style.json`, les versions précédentes, les explications et les exports dans `out/`. Chaque document a le sien dans `documents/`, avec ses sources, ses versions précédentes et son PDF.
 
 Un script se relance sans l'application :
 
 ```bash
 PYTHONPATH=t4-figures/kit python t4-figures/ma-figure/figure.py
+```
+
+Un schéma aussi, depuis son dossier :
+
+```bash
+TEXINPUTS=../kit: lualatex figure.tex
 ```
 
 ## Développer

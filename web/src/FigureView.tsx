@@ -13,22 +13,28 @@ import {
   Presentation,
   RulerDimensionLine,
   Settings2,
+  Shapes,
   Sparkles,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import type { DocumentKind } from "./documents";
+import type { DocumentKind, Problem } from "./documents";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { message, type Figure, type ProjectApi, type RunResult } from "./api";
+import { useSketch } from "./diagram";
 import { Explanation } from "./Explanation";
 import { FigureCanvas } from "./FigureCanvas";
 import { copyOf, grouped, styleName, widthsOf, withEdits, withoutEdits } from "./figureStyle";
 import { FigureStyleDialog } from "./FigureStyleForm";
 import { count, formatNumber, t } from "./i18n";
+import { KeepModelDialog } from "./DiagramDialog";
+import { DiagramEditor } from "./DiagramEditor";
 import { useShared } from "./shared";
 import type { StyleEditor } from "./style";
 import { Menu, MenuChoice, MenuItem, MenuLine, MenuTitle, Segmented, Spinner, Tip } from "./ui";
 
 const CodeEditor = lazy(() => import("./CodeEditor"));
+const LatexEditor = lazy(() => import("./LatexEditor"));
+const NOTHING: never[] = [];
 const mm = (value: number) => formatNumber(Number(value.toFixed(1)));
 
 interface Props {
@@ -53,13 +59,21 @@ export function FigureView(props: Props) {
   const [below, setBelow] = useState<"explanation" | "code">("explanation");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const [problems, setProblems] = useState<Problem[]>(NOTHING);
+  const [goal, setGoal] = useState({ line: 0, id: 0 });
   const [shaping, setShaping] = useState<"change" | "new" | null>(null);
+  const [keeping, setKeeping] = useState(false);
   const { templates } = useShared().state;
 
   useEffect(() => {
     let current = true;
     api.figure(name).then(
-      (found) => current && setFigure(found),
+      (found) => {
+        if (!current) return;
+        setFigure(found);
+        // what was typed is now saved
+        setEdited((now) => (now === found.script ? null : now));
+      },
       (e) => current && setFailure(message(e)),
     );
     return () => {
@@ -74,12 +88,11 @@ export function FigureView(props: Props) {
       setFailure("");
       try {
         const result = await action();
+        setProblems(result.problems);
         if (!result.ok) setFailure(result.output.trim());
         await onChanged();
-        return true;
       } catch (e) {
         setFailure(message(e));
-        return false;
       } finally {
         setBusy(false);
       }
@@ -87,12 +100,27 @@ export function FigureView(props: Props) {
     [onChanged],
   );
 
+  const sketch = useSketch({
+    api,
+    figure,
+    edited,
+    setEdited,
+    onDrawn: (result) => {
+      setProblems(result.problems);
+      setFailure(result.ok ? "" : result.output.trim());
+      return onChanged();
+    },
+  });
+
   if (!figure) return failure ? <p className="error-text">{failure}</p> : <div className="skeleton tall" />;
   const script = edited ?? figure.script;
-  const run = async () => {
-    // the script is saved even if it fails; only a lost connection keeps what was typed
-    if (await perform(() => api.saveScript(name, script))) setEdited(null);
+  const diagram = figure.kind === "diagram";
+  const goTo = (line: number) => {
+    setBelow("code");
+    setGoal(({ id }) => ({ line, id: id + 1 }));
   };
+  // the script is saved even if it fails; only a lost connection keeps what was typed
+  const run = () => perform(() => api.saveScript(name, script));
 
   const current = templates[figure.template];
   const redraw = (template: string) => {
@@ -105,7 +133,7 @@ export function FigureView(props: Props) {
     setShaping(null);
     await perform(async () => {
       // the new style holds these edits: kept here too, they would be applied twice
-      if (made) await api.setStyle(name, withoutEdits(editor.style));
+      if (made && !diagram) await api.setStyle(name, withoutEdits(editor.style));
       return redraw(id);
     });
   };
@@ -120,6 +148,7 @@ export function FigureView(props: Props) {
           onCancel={() => setShaping(null)}
         />
       )}
+      {keeping && <KeepModelDialog api={api} figure={name} onClose={() => setKeeping(false)} />}
       <div className="toolbar">
         <h2>{name}</h2>
         <FormatMenu
@@ -128,19 +157,33 @@ export function FigureView(props: Props) {
           onChange={(template, width, comma) => void perform(() => api.setFormat(name, template, width, comma))}
           onEdit={setShaping}
         />
-        <button
-          type="button"
-          className="button small"
-          aria-pressed={styling}
-          disabled={!figure.rendered_at}
-          onClick={() => onStyling(!styling)}
-        >
-          <Palette size={15} aria-hidden="true" />
-          {t("Adjust")}
-        </button>
-        <ExportMenu api={api} figure={figure} onDocument={props.onDocument} />
+        {!diagram && (
+          <button
+            type="button"
+            className="button small"
+            aria-pressed={styling}
+            disabled={!figure.rendered_at}
+            onClick={() => onStyling(!styling)}
+          >
+            <Palette size={15} aria-hidden="true" />
+            {t("Adjust")}
+          </button>
+        )}
+        <ExportMenu api={api} figure={figure} onDocument={props.onDocument} onKeep={() => setKeeping(true)} />
       </div>
 
+      {sketch.sketch && figure.rendered_at && figure.report ? (
+        <DiagramEditor
+          editor={sketch}
+          name={name}
+          printed={figure.report.width_mm}
+          src={api.exportUrl(name, "png", figure.rendered_at)}
+          vector={figure.exports.includes("figure.svg") ? api.exportUrl(name, "svg", figure.rendered_at) : null}
+          busy={busy}
+          onLine={goTo}
+          typed={edited !== null && !sketch.ready && !sketch.drawing && !failure}
+        />
+      ) : (
       <div className="canvas" aria-busy={busy}>
         {editor.preview ? (
           <FigureCanvas
@@ -173,13 +216,14 @@ export function FigureView(props: Props) {
         ) : (
           <p className="hint">{t("This figure has not been produced yet.")}</p>
         )}
-        {(editor.busy || busy) && (
+        {(editor.busy || busy || sketch.drawing) && (
           <span className="drawing" role="status">
             <Spinner size={13} />
-            {editor.preview ? t("Drawing…") : t("Preparing…")}
+            {editor.preview || diagram ? t("Drawing…") : t("Preparing…")}
           </span>
         )}
       </div>
+      )}
 
       <Report figure={figure} onAsk={onAsk} />
       {figure.template_changed && !busy && (
@@ -190,18 +234,38 @@ export function FigureView(props: Props) {
           </button>
         </p>
       )}
-      {figure.stale && !failure && (
+      {figure.stale && !failure && !sketch.drawing && (
         <p className="error-text">{t("The current code did not produce this image: its last run failed.")}</p>
       )}
       {failure && (
         <div className="failure" role="alert">
-          <strong>{t("The script failed.")}</strong>
+          <strong>{diagram ? t("The diagram could not be drawn.") : t("The script failed.")}</strong>
           {figure.rendered_at && ` ${t("The last successful image stays on screen.")}`}
-          <pre>{failure}</pre>
+          {problems.length > 0 ? (
+            <ul>
+              {problems.map(({ line, text }, index) => (
+                <li key={index}>
+                  {line > 0 && (
+                    <button type="button" className="link" onClick={() => goTo(line)}>
+                      {t("Line {line}", { line })}
+                    </button>
+                  )}{" "}
+                  {text}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <pre>{failure}</pre>
+          )}
           <button
             type="button"
             className="button small"
-            onClick={() => onAsk(t("The script fails with this message:\n{text}", { text: failure.slice(-1500) }))}
+            onClick={() => onAsk(
+                diagram
+                  ? t("The diagram {name} cannot be drawn:\n{text}", { name, text: failure.slice(0, 1500) })
+                  : t("The script fails with this message:\n{text}", { text: failure.slice(-1500) }),
+              )
+            }
           >
             {t("Send this message to the agent")}
           </button>
@@ -237,7 +301,13 @@ export function FigureView(props: Props) {
                 <button type="button" className="button quiet small" disabled={busy} onClick={() => setEdited(null)}>
                   {t("Discard my changes")}
                 </button>
-                <button type="button" className="button primary small" disabled={busy} onClick={() => void run()}>
+                <button
+                  type="button"
+                  className="button primary small"
+                  disabled={busy}
+                  title={diagram ? "Ctrl+Enter" : undefined}
+                  onClick={() => void run()}
+                >
                   <Play size={14} aria-hidden="true" />
                   {t("Run")}
                 </button>
@@ -248,7 +318,22 @@ export function FigureView(props: Props) {
       </div>
       {below === "code" ? (
         <Suspense fallback={<div className="skeleton tall" />}>
-          <CodeEditor value={script} onChange={(value) => setEdited(value === figure.script ? null : value)} />
+          {diagram ? (
+            <div className="diagram-source">
+              <LatexEditor
+                value={script}
+                onChange={(value) => setEdited(value === figure.script ? null : value)}
+                problems={problems}
+                goal={goal}
+                figures={NOTHING}
+                pictures={NOTHING}
+                entries={NOTHING}
+                onLocate={() => void run()}
+              />
+            </div>
+          ) : (
+            <CodeEditor value={script} onChange={(value) => setEdited(value === figure.script ? null : value)} />
+          )}
         </Suspense>
       ) : (
         <Explanation figure={figure} onAsk={onAsk} />
@@ -318,16 +403,20 @@ function FormatMenu({ figure, busy, onChange, onEdit }: FormatMenuProps) {
           />
         </>
       )}
-      <MenuLine />
-      <MenuTitle>{t("Numbers")}</MenuTitle>
-      <MenuChoice
-        value={figure.decimal_comma ? "comma" : "point"}
-        options={[
-          { value: "point", label: t("Decimal point (1.5)") },
-          { value: "comma", label: t("Decimal comma (1,5)") },
-        ]}
-        onChange={(mark) => onChange(figure.template, figure.width, mark === "comma")}
-      />
+      {figure.kind === "plot" && (
+        <>
+          <MenuLine />
+          <MenuTitle>{t("Numbers")}</MenuTitle>
+          <MenuChoice
+            value={figure.decimal_comma ? "comma" : "point"}
+            options={[
+              { value: "point", label: t("Decimal point (1.5)") },
+              { value: "comma", label: t("Decimal comma (1,5)") },
+            ]}
+            onChange={(mark) => onChange(figure.template, figure.width, mark === "comma")}
+          />
+        </>
+      )}
     </Menu>
   );
 }
@@ -342,9 +431,11 @@ interface ExportProps {
   api: ProjectApi;
   figure: Figure;
   onDocument: (kind: DocumentKind) => void;
+  /** Keep a diagram as a model. */
+  onKeep: () => void;
 }
 
-function ExportMenu({ api, figure, onDocument }: ExportProps) {
+function ExportMenu({ api, figure, onDocument, onKeep }: ExportProps) {
   return (
     <Menu
       trigger={
@@ -354,7 +445,7 @@ function ExportMenu({ api, figure, onDocument }: ExportProps) {
         </button>
       }
     >
-      {FORMATS.map(({ ext, hint }) => (
+      {FORMATS.filter(({ ext }) => figure.exports.includes(`figure.${ext}`)).map(({ ext, hint }) => (
         <DropdownMenu.Item key={ext} asChild className="menu-item">
           <a href={`${api.exportUrl(figure.name, ext, figure.rendered_at)}&download=true`}>
             <span className="menu-text">{ext.toUpperCase()}</span>
@@ -370,6 +461,15 @@ function ExportMenu({ api, figure, onDocument }: ExportProps) {
       <MenuItem icon={Presentation} onSelect={() => onDocument("slides")}>
         {t("Make slides")}
       </MenuItem>
+      {figure.kind === "diagram" && (
+        <>
+          <MenuLine />
+          <MenuTitle>{t("For the next diagrams")}</MenuTitle>
+          <MenuItem icon={Shapes} onSelect={onKeep}>
+            {t("Keep as a model")}
+          </MenuItem>
+        </>
+      )}
     </Menu>
   );
 }

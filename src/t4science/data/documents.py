@@ -7,7 +7,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from threading import Lock
 from typing import Any, Final
 
 import pypdfium2 as pdfium
@@ -16,6 +15,7 @@ from PIL import Image
 from t4science.data import looks, office
 from t4science.data.looks import Box
 from t4science.errors import InvalidInputError
+from t4science.pdfium import ALONE
 
 ANSWER_CHARS: Final = 20_000
 PAGE_CHARS: Final = 8_000
@@ -29,8 +29,6 @@ PICTURES: Final = ("PNG", "JPEG", "WEBP", "GIF", "TIFF", "BMP")
 PICTURE_SUFFIXES: Final = {
     *(".png", ".jpg", ".jpeg", ".webp", ".gif", ".tif", ".tiff", ".bmp"),
 }
-
-_pdfium = Lock()  # the library works in one thread at a time
 
 
 @dataclass(frozen=True)
@@ -58,7 +56,7 @@ class Reading:
 
 @contextmanager
 def _opened(source: Path | bytes) -> Iterator[pdfium.PdfDocument]:
-    with _pdfium:
+    with ALONE:
         try:
             document = pdfium.PdfDocument(source)
         except pdfium.PdfiumError as error:

@@ -3,34 +3,43 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import re
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from pydantic import ValidationError
 
 from t4science.errors import InvalidInputError, NotFoundError
+from t4science.figures import diagram, sketch, tikz
 from t4science.figures import explanation as explanations
 from t4science.figures.explanation import Explanation, Result, Saved
 from t4science.figures.live import Key, LiveError, LiveFigures, Request
 from t4science.figures.report import Report, RunResult
 from t4science.figures.sandbox import run_script
+from t4science.figures.sketch import Sketch
 from t4science.figures.style import Style
 from t4science.figures.templates import GENERAL, Template
 from t4science.files import write_atomic
-from t4science.project import Project
+from t4science.latex.toolchain import Setup
+from t4science.project import Project, slug
 
 NAME: Final = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 RESERVED: Final = {"kit", "conversations", "documents"}
 EXPORTS: Final = ("figure.pdf", "figure.svg", "figure.png")
 PREVIEW: Final = ("preview.svg", "elements.json", "report.json")
+BY_HAND: Final = ".by-hand.json"  # mark of the last source changed on the image
 MAX_SCRIPT_CHARS: Final = 200_000
+
+# a plot is a Python script that reads data, a diagram is a drawing in TikZ
+Kind = Literal["plot", "diagram"]
+SOURCES: Final[dict[Kind, str]] = {"plot": "figure.py", "diagram": diagram.SOURCE}
 
 
 @dataclass(frozen=True)
@@ -38,6 +47,7 @@ class Figure:
     """State of a figure on disk."""
 
     name: str
+    kind: Kind
     script: str
     template: str
     template_name: str
@@ -54,6 +64,8 @@ class Figure:
     explanation_stale: bool
     style: Style
     explanation_restyled: bool
+    exports: list[str]  # an old LaTeX has no tool to write the SVG of a diagram
+    sketch: Sketch | None  # where the blocks of a diagram are
 
 
 @dataclass(frozen=True)
@@ -67,9 +79,15 @@ class Preview:
 class FigureStore:
     """Reads, writes and runs the figures of a project."""
 
-    def __init__(self, project: Project, live: LiveFigures | None = None) -> None:
+    def __init__(
+        self,
+        project: Project,
+        live: LiveFigures | None = None,
+        latex: Callable[[], Setup] = Setup,
+    ) -> None:
         self._project = project
         self._live = live
+        self._latex = latex
 
     def _dir(self, name: str) -> Path:
         if not NAME.fullmatch(name) or name in RESERVED:
@@ -80,19 +98,23 @@ class FigureStore:
 
     def _existing(self, name: str) -> Path:
         directory = self._dir(name)
-        if not (directory / "figure.py").is_file():
+        if _source(directory) is None:
             raise NotFoundError("Figure not found: {name}", name=name)
         return directory
+
+    def kind(self, name: str) -> Kind:
+        return _kind(self._existing(name))
 
     def names(self) -> list[str]:
         """Names of the figures, the latest modified first."""
         scripts = [
             p
-            for p in self._project.app_dir.glob("*/figure.py")
+            for source in SOURCES.values()
+            for p in self._project.app_dir.glob(f"*/{source}")
             if NAME.fullmatch(p.parent.name) and p.parent.name not in RESERVED
         ]
         scripts.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-        return [p.parent.name for p in scripts]
+        return list(dict.fromkeys(p.parent.name for p in scripts))
 
     def drawn(self) -> list[str]:
         """Names of the figures that have an image. An agent also writes scripts without one."""
@@ -104,14 +126,18 @@ class FigureStore:
         settings = _read_json(directory / "figure.json", {})
         pdf = directory / "out" / "figure.pdf"
         rendered_at = pdf.stat().st_mtime if pdf.exists() else None
-        script = (directory / "figure.py").read_text(encoding="utf-8")
-        explanation, explanation_stale = explanations.load(directory, script)
+        source = directory / SOURCES[_kind(directory)]
+        script = source.read_text(encoding="utf-8")
+        explanation, explanation_stale = explanations.load(
+            directory, _explained(script, _kind(directory))
+        )
         style = _read_style(directory)
         report = _read_report(directory / "out")
         template_id = str(settings.get("template", "sigmetrics"))
         template = self._project.templates().get(template_id)
         return Figure(
             name=name,
+            kind=_kind(directory),
             script=script,
             template=template_id,
             template_name=template.name if template else template_id,
@@ -122,8 +148,7 @@ class FigureStore:
             decimal_comma=bool(settings.get("decimal_comma", False)),
             versions=len(_versions(directory)),
             rendered_at=rendered_at,
-            stale=rendered_at is not None
-            and (directory / "figure.py").stat().st_mtime > rendered_at,
+            stale=rendered_at is not None and source.stat().st_mtime > rendered_at,
             report=report,
             data=_read_data(directory / "out"),
             results=_read_results(directory / "out"),
@@ -132,6 +157,8 @@ class FigureStore:
             style=style,
             explanation_restyled=explanation is not None
             and explanation.appearance != style.appearance(),
+            exports=[f for f in EXPORTS if (directory / "out" / f).is_file()],
+            sketch=sketch.read(directory / "out"),
         )
 
     def explain(self, name: str, explanation: Explanation) -> None:
@@ -139,6 +166,9 @@ class FigureStore:
         figure = self.get(name)
         if figure.rendered_at is None or figure.stale:
             raise InvalidInputError("The current script has not produced a figure to explain.")
+        empty = [s for s in explanations.OF_DATA if not getattr(explanation, s).strip()]
+        if figure.kind == "plot" and empty:
+            raise InvalidInputError("Empty or too long section: {names}", names=", ".join(empty))
         available = explanations.describe_results(
             figure.results, figure.script, self._project.mode()
         )
@@ -146,7 +176,7 @@ class FigureStore:
         explanations.check_markers(explanation, figure.results, available)
         explanations.save(
             self._existing(name),
-            figure.script,
+            _explained(figure.script, figure.kind),
             explanation,
             figure.results,
             figure.style.appearance(),
@@ -164,19 +194,41 @@ class FigureStore:
             raise NotFoundError("This figure has not been produced yet.")
         return path
 
-    def write_script(self, name: str, source: str) -> None:
-        """Replace the script. The former one becomes a version."""
+    def write_script(
+        self, name: str, source: str, kind: Kind | None = None, *, by_hand: bool = False
+    ) -> None:
+        """Replace the script, or the source of a diagram. The former one becomes a version.
+
+        The changes made `by_hand` on an image follow each other: together, they are one version.
+        """
         if len(source) > MAX_SCRIPT_CHARS:
             raise InvalidInputError("This script is too long.")
         directory = self._dir(name)
-        script = directory / "figure.py"
+        kind = kind or _kind(directory)
+        if _source(directory) is not None and _kind(directory) != kind:
+            raise InvalidInputError(
+                "{name} is already the name of a figure of another kind. Choose another one.",
+                name=name,
+            )
+        script = directory / SOURCES[kind]
         if not script.exists():
             self._create(directory)
         if script.exists():
-            if script.read_text(encoding="utf-8") == source:
+            before = script.read_text(encoding="utf-8")
+            if before == source:
                 return
-            _archive(directory)
+            if not by_hand or _read_json(directory / BY_HAND, "") != _mark(before):
+                _archive(directory)
         write_atomic(script, source)
+        if by_hand:
+            write_atomic(directory / BY_HAND, json.dumps(_mark(source)))
+
+    def create_diagram(self, title: str, source: str) -> str:
+        """New diagram made from the source of a model. Gives its name."""
+        diagram.engine_of(source, self._latex())  # without a compiler, nothing is created
+        name = slug(title, {*self.names(), *RESERVED}, "diagram")
+        self.write_script(name, source, "diagram")
+        return name
 
     def _create(self, directory: Path) -> None:
         """Prepare a figure, with the style of the project or of the latest modified figure."""
@@ -212,7 +264,7 @@ class FigureStore:
         versions = _versions(directory)
         if not versions:
             raise InvalidInputError("There is no previous version.")
-        versions[-1].replace(directory / "figure.py")
+        versions[-1].replace(directory / SOURCES[_kind(directory)])
 
     def set_format(self, name: str, template: str, width: str, *, decimal_comma: bool) -> None:
         """Choose the figure style and the width."""
@@ -236,6 +288,8 @@ class FigureStore:
     def set_style(self, name: str, style: Style) -> RunResult:
         """Redraw the preview with this style, which is saved only if it can be drawn."""
         directory = self._existing(name)
+        if _kind(directory) == "diagram":
+            raise InvalidInputError("The look of a diagram is changed in its source or its style.")
         result = self._render_live(directory, style, full=False)
         if result.ok:
             write_atomic(
@@ -246,7 +300,7 @@ class FigureStore:
     def refresh(self, name: str) -> RunResult:
         """Write the exports again with the saved style."""
         directory = self._existing(name)
-        if self._live is None:
+        if self._live is None or _kind(directory) == "diagram":
             return self.run(name)
         return self._render_live(directory, _read_style(directory), full=True)
 
@@ -290,7 +344,18 @@ class FigureStore:
         ):
             staging = Path(temporary, "out")
             staging.mkdir()
-            script = (directory / "figure.py").read_text(encoding="utf-8")
+            source = directory / SOURCES[_kind(directory)]
+            script = source.read_text(encoding="utf-8")
+            if _kind(directory) == "diagram":
+                width = str(_read_json(directory / "figure.json", {}).get("width", "full"))
+                style = self.current_template(name) or self._project.templates()[GENERAL]
+                # beside the source, for those who compile it without the application
+                write_atomic(directory / diagram.SETTINGS, diagram.settings(style, width))
+                drawn = diagram.draw(script, style, width, staging, self._latex())
+                if drawn.ok:
+                    (directory / "out").mkdir(exist_ok=True)
+                    _replace_dir(staging, directory / "out")
+                return _result_of(drawn, directory / "out", script)
             completed = run_script(self._project, directory, staging)
             if completed.code != 0:
                 return RunResult(ok=False, output=completed.output)
@@ -310,6 +375,8 @@ class FigureStore:
     def draw_as(self, name: str, style: Template, target: Path) -> RunResult:
         """Draw a copy of a figure with another style. The figure itself does not change."""
         directory = self._existing(name)
+        if _kind(directory) == "diagram":
+            return self._draw_diagram_as(directory, style, target)
         settings = _read_json(directory / "figure.json", {})
         copied = settings | {"width": "full", "drawn_as": style.as_json()}
         with tempfile.TemporaryDirectory(prefix=".copy-", dir=self._project.app_dir) as temporary:
@@ -328,16 +395,52 @@ class FigureStore:
             produced.replace(target)
             return RunResult(ok=True, report=_read_report(staging))
 
+    def _draw_diagram_as(self, directory: Path, style: Template, target: Path) -> RunResult:
+        source = (directory / diagram.SOURCE).read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory(prefix=".copy-", dir=self._project.app_dir) as temporary:
+            staging = Path(temporary)
+            drawn = diagram.draw(source, style, "full", staging, self._latex(), images=False)
+            if drawn.ok:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (staging / "figure.pdf").replace(target)
+            return _result_of(drawn, staging, source)
+
+
+def _source(directory: Path) -> Path | None:
+    return next((p for s in SOURCES.values() if (p := directory / s).is_file()), None)
+
+
+def _kind(directory: Path) -> Kind:
+    source = _source(directory)
+    return "diagram" if source is not None and source.name == diagram.SOURCE else "plot"
+
+
+def _mark(source: str) -> str:
+    return hashlib.sha256(source.encode()).hexdigest()[:16]
+
+
+def _explained(source: str, kind: Kind) -> str:
+    """What an explanation depends on. A block moved by hand is still the same block."""
+    return tikz.content(source) if kind == "diagram" else source
+
+
+def _result_of(drawn: diagram.Drawn, out: Path, source: str) -> RunResult:
+    if not drawn.ok:
+        return RunResult(ok=False, problems=drawn.problems, script=source)
+    return RunResult(ok=True, report=_read_report(out), script=source)
+
 
 def _versions(directory: Path) -> list[Path]:
-    return sorted((directory / "versions").glob("[0-9]*.py"))
+    suffix = Path(SOURCES[_kind(directory)]).suffix
+    return sorted((directory / "versions").glob(f"[0-9]*{suffix}"))
 
 
 def _archive(directory: Path) -> None:
     versions = _versions(directory)
     number = int(versions[-1].stem) + 1 if versions else 1
     (directory / "versions").mkdir(exist_ok=True)
-    shutil.copy2(directory / "figure.py", directory / "versions" / f"{number:04d}.py")
+    source = directory / SOURCES[_kind(directory)]
+    shutil.copy2(source, directory / "versions" / f"{number:04d}{source.suffix}")
 
 
 def _replace_dir(source: Path, target: Path) -> None:

@@ -1,0 +1,416 @@
+% Drawn objects of a diagram: a server looks like a server, a cache like a cache.
+%
+%   \node[server=tint8] (s) {Server};            the drawing, with its text below
+%   \node[server=tint8, minimum width=7em] (s) {};   larger, without a text
+%
+% An arrow stops at the drawing, (s.south) is below the text. Another object is drawn with
+%   \newobject{name}{colour}{width}{height}{drawing}
+% in em around (0,0), from -width/2 to width/2, with the colours face (the one of the node), lit
+% (paler), dim (darker), deep (dark) and ink, and the styles filled=colour (with an edge), drawn (the
+% edge alone) and fine (a thin line). It is then used as the others: \node[name] ...
+% The same drawing goes in a block with \object[colour]{name}{height}.
+\newdimen\TF@wide\newdimen\TF@high\newdimen\TF@unit\newdimen\TF@other
+\newcommand{\TF@air}{.18em} % between the drawing and the arrows
+\def\TF@least#1{\pgfkeysvalueof{/pgf/minimum #1}}
+% size of the drawing: the one asked for, in the proportions of the object
+\def\TF@measure{%
+  \pgfmathsetlength\TF@wide{\TF@least{width}}\pgfmathsetlength\TF@high{\TF@least{height}}%
+  \pgfmathsetlength\TF@unit{1em}%
+  \pgfmathsetmacro\TF@sx{\TF@wide/(\TF@owide*\TF@unit)}%
+  \pgfmathsetmacro\TF@sy{\TF@high/(\TF@ohigh*\TF@unit)}%
+  \pgfmathsetmacro\TF@s{abs(\TF@sx-1)<.01 ? \TF@sy : (abs(\TF@sy-1)<.01 ? \TF@sx : min(\TF@sx,\TF@sy))}%
+  \pgfmathsetlength\TF@wide{\TF@s*\TF@owide*\TF@unit/2}%
+  \pgfmathsetlength\TF@high{\TF@s*\TF@ohigh*\TF@unit/2}}
+\pgfdeclareshape{drawn object}{
+  \savedanchor\half{\TF@measure\pgf@x=\TF@wide\pgf@y=\TF@high}
+  \savedanchor\reach{\TF@measure\pgfmathsetlength\TF@other{\TF@air}%
+    \pgf@x=\TF@wide\advance\pgf@x\TF@other\pgf@y=\TF@high\advance\pgf@y\TF@other}
+  \savedanchor\below{\TF@measure\pgfmathsetlength\TF@other{\TF@air}%
+    \pgf@x=\TF@wide\pgf@y=\TF@high
+    \ifdim.5\wd\pgfnodeparttextbox>\pgf@x\pgf@x=.5\wd\pgfnodeparttextbox\fi
+    \advance\pgf@x\TF@other\advance\pgf@y\TF@other
+    \ifdim\wd\pgfnodeparttextbox>0pt
+      \advance\pgf@y2\TF@other\advance\pgf@y\ht\pgfnodeparttextbox
+      \advance\pgf@y\dp\pgfnodeparttextbox\advance\pgf@y\TF@other\fi}
+  \savedanchor\written{\TF@measure\pgfmathsetlength\TF@other{\TF@air}%
+    \pgf@x=-.5\wd\pgfnodeparttextbox
+    \pgf@y=-\TF@high\advance\pgf@y-3\TF@other\advance\pgf@y-\ht\pgfnodeparttextbox}
+  \anchor{text}{\written}
+  \anchor{base}{\written\pgf@x=0pt}
+  \anchor{center}{\pgfpointorigin}
+  \anchor{mid}{\pgfpointorigin}
+  \anchor{north}{\reach\pgf@x=0pt}
+  \anchor{south}{\below\pgf@x=0pt\pgf@y=-\pgf@y}
+  \anchor{east}{\reach\pgf@y=0pt}
+  \anchor{west}{\reach\pgf@x=-\pgf@x\pgf@y=0pt}
+  \anchor{north east}{\reach\pgf@ya=\pgf@y\below\pgf@y=\pgf@ya}
+  \anchor{north west}{\reach\pgf@ya=\pgf@y\below\pgf@x=-\pgf@x\pgf@y=\pgf@ya}
+  \anchor{south east}{\below\pgf@y=-\pgf@y}
+  \anchor{south west}{\below\pgf@x=-\pgf@x\pgf@y=-\pgf@y}
+  \anchorborder{%
+    \edef\TF@towards{\noexpand\pgfqpoint{\the\pgf@x}{\the\pgf@y}}%
+    \ifdim\pgf@y<0pt \below\pgf@xa=\pgf@y\reach\pgf@y=\pgf@xa\else\reach\fi
+    \edef\TF@corner{\noexpand\pgfqpoint{\the\pgf@x}{\the\pgf@y}}%
+    \pgfpointborderrectangle{\TF@towards}{\TF@corner}}
+  % the picture makes room for the text, which is out of the drawing
+  \behindbackgroundpath{%
+    \below\edef\TF@corners{{\noexpand\pgfqpoint{-\the\pgf@x}{-\the\pgf@y}}%
+      {\noexpand\pgfqpoint{\the\pgf@x}{0pt}}}%
+    \expandafter\pgfpathrectanglecorners\TF@corners\pgfusepath{discard}}
+  \backgroundpath{%
+    \half\pgf@xa=\pgf@x\pgf@ya=\pgf@y
+    \advance\pgf@xa1pt\advance\pgf@ya1pt
+    \edef\TF@corners{{\noexpand\pgfqpoint{-\the\pgf@xa}{-\the\pgf@ya}}%
+      {\noexpand\pgfqpoint{\the\pgf@xa}{\the\pgf@ya}}}%
+    \expandafter\pgfpathrectanglecorners\TF@corners}
+}
+% a container goes around the text of an object, wider than its drawing
+\def\TF@object{drawn object}
+\let\TF@fit\tikz@lib@fit@scan@handle
+\def\tikz@lib@fit@scan@handle#1{%
+  \iftikz@shapeborder
+    \expandafter\ifx\csname pgf@sh@ns@\tikz@shapeborder@name\endcsname\TF@object
+      \tikz@lib@fit@adjust{\pgfpointanchor{\tikz@shapeborder@name}{south west}}%
+      \tikz@lib@fit@adjust{\pgfpointanchor{\tikz@shapeborder@name}{south east}}%
+    \fi
+  \fi
+  \TF@fit{#1}}
+\newcommand{\TF@colours}[1]{\colorlet{face}{#1}\colorlet{lit}{#1!45!white}%
+  \colorlet{dim}{#1!84!ink}\colorlet{deep}{#1!45!ink}}
+\tikzset{
+  object/.style n args={4}{/utils/exec={\def\TF@owide{#2}\def\TF@ohigh{#3}},
+    shape=drawn object, draw=none, fill=none, align=center, inner sep=0pt, outer sep=0pt,
+    minimum width=#2em, minimum height=#3em,
+    path picture={\TF@paint{#1}{#2}{#4}}},
+  drawn/.style={draw=ink, line width=.5pt, line cap=round, line join=round},
+  filled/.style={drawn, fill=#1}, filled/.default=face,
+  fine/.style={draw=ink, line width=.35pt, line cap=round},
+}
+\newcommand{\TF@paint}[3]{%
+  \ifdefined\tfour@depth\advance\tfour@depth1\relax\fi % its lines are not those of the diagram
+  \let\tikz@transform\relax % rotations of the drawing apply at once, as outside of a node
+  \TF@colours{#3}%
+  \pgfpointanchor{path picture bounding box}{east}\pgf@xa=\pgf@x
+  \pgfpointanchor{path picture bounding box}{west}\advance\pgf@xa-\pgf@x\advance\pgf@xa-2pt
+  \pgfmathsetlength\TF@unit{\pgf@xa/#2}%
+  \begin{scope}[shift={(path picture bounding box.center)}, x=\TF@unit, y=\TF@unit,
+      rounded corners=0pt, every node/.style={}]
+    \csname TF@object@#1\endcsname
+  \end{scope}}
+\newcommand{\newobject}[5]{%
+  \@namedef{TF@object@#1}{#5}\@namedef{TF@size@#1}{{#3}{#4}}%
+  \tikzset{#1/.style={object={#1}{#3}{#4}{##1}}, #1/.default=#2}}
+% a small copy of an object, in the text of a block
+\newcommand{\object}[3][white]{\begingroup
+  \edef\TF@pair{\csname TF@size@#2\endcsname}\expandafter\TF@small\TF@pair{#1}{#2}{#3}\endgroup}
+\newcommand{\TF@small}[5]{\TF@colours{#3}\pgfmathsetlength\TF@unit{#5/#2}%
+  \tikz[baseline=-.5ex, x=\TF@unit, y=\TF@unit, line cap=round, line join=round, every node/.style={}]{%
+    \path[use as bounding box] (-#1/2,-#2/2) rectangle (#1/2,#2/2);
+    \csname TF@object@#4\endcsname}}
+
+% ---- computers -------------------------------------------------------------------
+\newobject{server}{tint8}{4.2}{4.4}{
+  \foreach \y in {1.5,0,-1.5} {
+    \draw[filled, rounded corners=.12em] (-2.05,\y-.62) rectangle (2.05,\y+.62);
+    \fill[dim, rounded corners=.08em] (-1.9,\y-.5) rectangle (1.9,\y-.3);
+    \fill[deep] (-1.5,\y+.08) circle[radius=.17] (-.95,\y+.08) circle[radius=.17];
+    \draw[fine] (.1,\y+.24) -- (1.55,\y+.24) (.1,\y-.06) -- (1.55,\y-.06);}}
+\newobject{rack}{tint8}{3.4}{5.4}{
+  \draw[filled=dim, rounded corners=.12em] (-1.65,-2.5) rectangle (1.65,2.65);
+  \draw[filled=white] (-1.3,-2.15) rectangle (1.3,2.3);
+  \foreach \y in {1.9,1.25,.6,-.05,-.7,-1.35} {
+    \draw[fine, fill=face] (-1.15,\y-.24) rectangle (1.15,\y+.24);
+    \fill[deep] (-.85,\y) circle[radius=.1] (-.5,\y) circle[radius=.1];
+    \draw[fine] (.1,\y) -- (.9,\y);}
+  \fill[ink] (-1.35,-2.68) rectangle (-.85,-2.5) (.85,-2.68) rectangle (1.35,-2.5);}
+\newobject{data centre}{tint8}{5.8}{4.4}{
+  \foreach \x in {-1.85,0,1.85} {
+    \draw[filled, rounded corners=.1em] (\x-.82,-2.1) rectangle (\x+.82,1.55);
+    \foreach \y in {1.05,.45,-.15,-.75,-1.35} {
+      \draw[fine, fill=lit] (\x-.6,\y-.2) rectangle (\x+.6,\y+.2);
+      \fill[deep] (\x-.35,\y) circle[radius=.09];}}
+  \draw[filled=dim] (-2.85,1.55) -- (-2.2,2.15) -- (2.2,2.15) -- (2.85,1.55) -- cycle;}
+\newobject{computer}{tint8}{5}{4.3}{
+  \draw[filled=white, rounded corners=.16em] (-2.4,-1.05) rectangle (2.4,2.1);
+  \fill[face] (-2.1,-.72) rectangle (2.1,1.8);
+  \fill[lit] (-2.1,1.8) -- (.5,1.8) -- (-1,-.72) -- (-2.1,-.72) -- cycle;
+  \draw[filled=dim] (-.5,-1.05) -- (.5,-1.05) -- (.7,-1.8) -- (-.7,-1.8) -- cycle;
+  \draw[filled=white, rounded corners=.08em] (-1.4,-2.1) rectangle (1.4,-1.8);}
+\newobject{laptop}{tint8}{5.4}{3.6}{
+  \draw[filled=white, rounded corners=.16em] (-1.9,-1) rectangle (1.9,1.75);
+  \fill[face] (-1.62,-.75) rectangle (1.62,1.48);
+  \fill[lit] (-1.62,1.48) -- (.35,1.48) -- (-.95,-.75) -- (-1.62,-.75) -- cycle;
+  \draw[filled=dim, rounded corners=.1em] (-2.65,-1.65) -- (2.65,-1.65) -- (2.1,-1) -- (-2.1,-1) -- cycle;
+  \draw[fine] (-.55,-1.38) -- (.55,-1.38);}
+\newobject{phone}{tint8}{2.5}{4.4}{
+  \draw[filled=white, rounded corners=.28em] (-1.2,-2.15) rectangle (1.2,2.15);
+  \fill[face] (-.95,-1.5) rectangle (.95,1.6);
+  \fill[lit] (-.95,1.6) -- (.5,1.6) -- (-.5,-1.5) -- (-.95,-1.5) -- cycle;
+  \draw[fine] (-.25,1.87) -- (.25,1.87) (0,-1.83) circle[radius=.16];}
+\newobject{cpu}{tint4}{4.4}{4.4}{
+  \foreach \p in {-1.05,-.35,.35,1.05} {
+    \draw[line width=.9pt, draw=ink] (\p,1.6) -- (\p,2.1) (\p,-1.6) -- (\p,-2.1)
+      (1.6,\p) -- (2.1,\p) (-1.6,\p) -- (-2.1,\p);}
+  \draw[filled, rounded corners=.16em] (-1.6,-1.6) rectangle (1.6,1.6);
+  \draw[filled=lit, rounded corners=.08em] (-.95,-.95) rectangle (.95,.95);
+  \draw[fine] (0,-.95) -- (0,.95) (-.95,0) -- (.95,0);
+  \foreach \a/\b in {-.48/.48,.48/.48,-.48/-.48,.48/-.48}
+    \draw[fine, fill=dim] (\a-.22,\b-.22) rectangle (\a+.22,\b+.22);}
+\newobject{gpu}{tint1}{6.2}{3.6}{
+  \draw[filled=white] (-3,-1.65) -- (-3,1.7) -- (-2.65,1.7) -- (-2.65,-1.65) -- cycle;
+  \draw[filled=dim] (-1.9,-1.55) rectangle (.9,-1.15);
+  \foreach \x in {-1.6,-1.2,-.8,-.4,0,.4} \draw[fine] (\x,-1.55) -- (\x,-1.2);
+  \draw[filled, rounded corners=.16em] (-2.65,-1.15) rectangle (3,1.45);
+  \foreach \x in {-1.2,1.55} {
+    \draw[filled=lit] (\x,.15) circle[radius=1];
+    \foreach \a in {0,60,...,300}
+      \draw[fine, fill=dim] (\x,.15) -- ++(\a:.9) arc[start angle=\a, end angle=\a+32, radius=.9] -- cycle;
+    \draw[filled=white] (\x,.15) circle[radius=.28];}}
+\newobject{memory}{tint2}{6}{2.6}{
+  \foreach \x in {-2.5,-2.1,-1.7,-1.3,-.9,-.5,.1,.5,.9,1.3,1.7,2.1,2.5}
+    \draw[line width=.9pt, draw=ink] (\x,-.8) -- (\x,-1.2);
+  \draw[filled] (-2.9,1.15) -- (2.9,1.15) -- (2.9,-.8) -- (-2.9,-.8) -- cycle;
+  \foreach \x in {-2.05,-.68,.68,2.05}
+    \draw[drawn, fill=deep, rounded corners=.05em] (\x-.48,-.35) rectangle (\x+.48,.72);
+  \foreach \x in {-2.05,-.68,.68,2.05} \draw[line width=.4pt, draw=lit] (\x-.25,.42) -- (\x+.25,.42);}
+\newobject{cache}{tint2}{4.8}{4.4}{
+  \draw[filled=white, rounded corners=.18em] (-2.3,-1.7) rectangle (2,2.1);
+  \foreach \x/\y/\c in {-1.65/1.4/face,-.65/1.4/dim,.35/1.4/face,1.35/1.4/lit,
+      -1.65/.55/dim,-.65/.55/face,.35/.55/lit,1.35/.55/face,
+      -1.65/-.3/face,-.65/-.3/lit,.35/-.3/face,1.35/-.3/dim,
+      -1.65/-1.15/lit,-.65/-1.15/face,.35/-1.15/dim,1.35/-1.15/face}
+    \draw[fine, fill=\c] (\x-.4,\y-.34) rectangle (\x+.4,\y+.34);
+  \draw[filled=white] (1.35,-1.1) circle[radius=1.02];
+  \fill[deep] (1.62,-.28) -- (.78,-1.26) -- (1.28,-1.26) -- (1.06,-1.94) -- (1.94,-.9) -- (1.42,-.9) -- cycle;}
+\newobject{storage}{tint2}{4}{4.4}{
+  \foreach \y in {-1.5,-.35,.8} {
+    \draw[filled] (-1.9,\y) -- (-1.9,\y+.85) arc[start angle=180, end angle=0, x radius=1.9, y radius=.5]
+      -- (1.9,\y) arc[start angle=0, end angle=-180, x radius=1.9, y radius=.5];
+    \draw[filled=lit] (0,\y+.85) ellipse[x radius=1.9, y radius=.5];
+    \fill[deep] (1.35,\y+.02) circle[radius=.13];}}
+\newobject{drive}{tint8}{3.6}{4.4}{
+  \draw[filled, rounded corners=.2em] (-1.7,-2.1) rectangle (1.7,2.1);
+  \draw[filled=lit] (0,.5) circle[radius=1.35];
+  \draw[fine] (0,.5) circle[radius=.9];
+  \draw[filled=white] (0,.5) circle[radius=.34];
+  \draw[filled=dim] (1.28,-1.55) -- (.24,-.28) -- (.02,-.42) -- (.92,-1.82) -- cycle;
+  \draw[filled=white] (1.05,-1.55) circle[radius=.3];
+  \draw[fine] (-1.3,-1.5) -- (-.3,-1.5) (-1.3,-1.75) -- (-.6,-1.75);}
+% ---- network -----------------------------------------------------------------------
+\newobject{cloud}{tint8}{6}{3.9}{
+  \draw[filled] (-1.75,-1.7) .. controls (-3.2,-1.7) and (-3.3,.2) .. (-2.05,.3)
+    .. controls (-2.1,1.5) and (-.7,1.95) .. (-.1,1.2) .. controls (.6,2.2) and (2.2,1.6) .. (1.95,.35)
+    .. controls (3.25,.3) and (3.2,-1.7) .. (1.9,-1.7) -- cycle;
+  \draw[draw=white, line width=.9pt] (-1.55,.55) .. controls (-1.45,1.05) and (-.95,1.2) .. (-.6,1);}
+\newobject{globe}{tint8}{4.4}{4.4}{
+  \draw[filled] (0,0) circle[radius=2.1];
+  \draw[fine] (0,0) ellipse[x radius=.95, y radius=2.1] (0,-2.1) -- (0,2.1) (-2.1,0) -- (2.1,0)
+    (-1.82,1.05) -- (1.82,1.05) (-1.82,-1.05) -- (1.82,-1.05);}
+\newobject{router}{tint8}{5}{3.4}{
+  \draw[filled=dim] (-2.4,.55) -- (-2.4,-.6) arc[start angle=180, end angle=360, x radius=2.4, y radius=1]
+    -- (2.4,.55);
+  \draw[filled=lit] (0,.55) ellipse[x radius=2.4, y radius=1];
+  \foreach \a/\b in {.45/.18,-.45/-.18}
+    \draw[draw=ink, line width=.8pt, -{Latex[length=.45em, width=.4em]}] (\a,.55+\b) -- (4*\a,.55+2.6*\b);
+  \foreach \a/\b in {-1.65/.5,1.65/-.5}
+    \draw[draw=ink, line width=.8pt, -{Latex[length=.45em, width=.4em]}] (\a,.55+\b) -- (.22*\a,.55+.22*\b);}
+\newobject{switch}{tint8}{6}{2.6}{
+  \draw[filled=lit] (-2.9,.35) -- (-2.2,1.2) -- (2.9,1.2) -- (2.3,.35) -- cycle;
+  \draw[filled=dim] (2.3,.35) -- (2.9,1.2) -- (2.9,-.2) -- (2.3,-1.15) -- cycle;
+  \draw[filled] (-2.9,-1.15) rectangle (2.3,.35);
+  \foreach \x in {-2.35,-1.65,-.95,-.25,.45,1.15} \draw[fine, fill=deep] (\x-.24,-.85) rectangle (\x+.24,-.35);
+  \foreach \x in {-2.35,-1.65,-.95,-.25,.45,1.15} \fill[deep] (\x,0) circle[radius=.09];
+  \fill[deep] (1.85,-.6) circle[radius=.17];}
+\newobject{antenna}{tint8}{4}{4.4}{
+  \draw[filled] (0,.9) -- (1.15,-2.1) -- (.75,-2.1) -- (0,-.1) -- (-.75,-2.1) -- (-1.15,-2.1) -- cycle;
+  \draw[drawn] (-.5,-1.35) -- (.5,-1.35) (-.28,-.72) -- (.28,-.72);
+  \draw[filled=deep] (0,1.1) circle[radius=.27];
+  \foreach \r in {.85,1.4} \draw[line width=.9pt, draw=ink] (0,1.1) ++(-38:\r) arc[start angle=-38, end angle=38, radius=\r]
+    (0,1.1) ++(142:\r) arc[start angle=142, end angle=218, radius=\r];}
+\newobject{balancer}{tint1}{5}{3.8}{
+  \draw[filled=lit] (-1.55,0) -- (1.3,1.35) (-1.55,0) -- (1.3,0) (-1.55,0) -- (1.3,-1.35);
+  \foreach \y in {1.35,0,-1.35} \draw[line width=.9pt, draw=ink] (-1.5,0) -- (1.3,\y);
+  \draw[filled] (-1.55,0) circle[radius=.85];
+  \draw[line width=.9pt, draw=ink, -{Latex[length=.42em, width=.4em]}] (-2,0) -- (-1.1,0);
+  \foreach \y in {1.35,0,-1.35} \draw[filled=dim, rounded corners=.08em] (1.3,\y-.42) rectangle (2.4,\y+.42);
+  \foreach \y in {1.35,0,-1.35} \fill[deep] (1.6,\y) circle[radius=.11];}
+\newobject{queue}{tint4}{5.4}{2.4}{
+  \draw[line width=1pt, draw=ink] (-2.6,1.05) -- (2.6,1.05) (-2.6,-1.05) -- (2.6,-1.05);
+  \foreach \x/\c in {-2/lit,-1/lit,0/face,1/face,2/dim}
+    \draw[drawn, fill=\c, rounded corners=.06em] (\x-.4,-.75) rectangle (\x+.4,.75);}
+\newobject{message}{tint2}{4.8}{3.4}{
+  \draw[filled, rounded corners=.1em] (-2.3,-1.6) rectangle (2.3,1.6);
+  \draw[filled=lit] (-2.25,1.55) -- (0,-.25) -- (2.25,1.55) -- cycle;
+  \draw[fine] (-2.25,-1.5) -- (-.65,.28) (2.25,-1.5) -- (.65,.28);}
+% ---- work and methods ------------------------------------------------------------------
+\newobject{scheduler}{tint1}{5.4}{4.4}{
+  \draw[filled=white, rounded corners=.16em] (-2.55,-1.75) rectangle (2.1,1.75);
+  \draw[filled=dim, rounded corners=.16em] (-2.55,1.05) rectangle (2.1,1.75);
+  \foreach \x in {-1.7,1.25} \draw[filled=white, rounded corners=.06em] (\x-.14,1.4) rectangle (\x+.14,2.15);
+  \foreach \x/\w/\y/\c in {-2.2/1.5/.4/face,-.5/1.1/.4/dim,.8/.95/.4/lit,-2.2/.8/-.35/dim,
+      -1.2/1.9/-.35/face,-2.2/1.9/-1.1/lit,-.1/.9/-1.1/face}
+    \draw[fine, fill=\c] (\x,\y-.25) rectangle (\x+\w,\y+.25);
+  \draw[filled=white] (1.6,-1.15) circle[radius=.98];
+  \draw[line width=.9pt, draw=ink] (1.6,-.5) -- (1.6,-1.15) -- (2.08,-1.42);}
+\newobject{clock}{tint2}{4.2}{4.2}{
+  \draw[filled] (0,0) circle[radius=2];
+  \draw[filled=white] (0,0) circle[radius=1.6];
+  \foreach \a in {0,30,...,330} \draw[fine] (\a:1.36) -- (\a:1.5);
+  \draw[line width=1pt, draw=ink] (0,1.1) -- (0,0) -- (.75,-.45);}
+\newobject{gears}{tint4}{5}{4.3}{
+  \foreach \x/\y/\r/\n/\o in {-.75/.4/1.25/8/0,1.35/-1.05/.78/8/22} {
+    \foreach \k in {1,...,\n} \draw[filled, rotate around={\o+\k*360/\n:(\x,\y)}]
+      (\x+.82*\r,\y-.2*\r) -- (\x+1.3*\r,\y-.14*\r) -- (\x+1.3*\r,\y+.14*\r) -- (\x+.82*\r,\y+.2*\r);
+    \fill[face] (\x,\y) circle[radius=\r];
+    \foreach \k in {1,...,\n} \draw[drawn] (\x,\y) ++({\o+\k*360/\n+13}:\r)
+      arc[start angle=\o+\k*360/\n+13, end angle=\o+(\k+1)*360/\n-13, radius=\r];
+    \draw[filled=white] (\x,\y) circle[radius=.42*\r];}}
+\newobject{neural network}{tint6}{5.2}{4.4}{
+  \foreach \a in {1.5,0,-1.5} \foreach \b in {1.85,.62,-.62,-1.85} \draw[fine] (-2.15,\a) -- (0,\b);
+  \foreach \b in {1.85,.62,-.62,-1.85} \foreach \c in {.8,-.8} \draw[fine] (0,\b) -- (2.15,\c);
+  \foreach \a in {1.5,0,-1.5} \draw[filled=lit] (-2.15,\a) circle[radius=.36];
+  \foreach \b in {1.8,.62,-.62,-1.8} \draw[filled] (0,\b) circle[radius=.36];
+  \foreach \c in {.8,-.8} \draw[filled=dim] (2.15,\c) circle[radius=.36];}
+\newobject{forecast}{tint3}{5.2}{4.3}{
+  \fill[lit] (.5,.55) -- (2.35,2.05) -- (2.35,.45) -- cycle;
+  \draw[line width=.9pt, draw=ink, {Latex[length=.45em, width=.4em]}-{Latex[length=.45em, width=.4em]}]
+    (-2.35,2.1) -- (-2.35,-1.9) -- (2.55,-1.9);
+  \draw[fine, dash pattern=on 1.4pt off 1.2pt] (.5,-1.9) -- (.5,1.9);
+  \draw[line width=1.3pt, draw=deep] (-2.1,-1.35) .. controls (-1.2,-1.1) and (-.6,.3) .. (.5,.55);
+  \draw[line width=1.3pt, draw=deep, dash pattern=on 2.4pt off 2pt] (.5,.55) .. controls (1.2,.72) and (1.7,1) .. (2.35,1.3);
+  \foreach \x/\y in {-1.9/-1.05,-1.35/-1.15,-.85/-.25,-.3/-.1,.1/.72}
+    \draw[filled, line width=.4pt] (\x,\y) circle[radius=.2];}
+\newobject{chart}{tint8}{4.8}{4.2}{
+  \foreach \x/\h/\c in {-1.5/1.3/lit,-.4/2.3/face,.7/1.75/dim,1.8/3.1/face}
+    \draw[drawn, fill=\c] (\x-.38,-1.8) rectangle (\x+.38,-1.8+\h);
+  \draw[line width=.9pt, draw=ink] (-2.3,2) -- (-2.3,-1.8) -- (2.35,-1.8);}
+\newobject{gauge}{tint2}{4.8}{3.2}{
+  \draw[filled=white] (-2.3,-1.05) arc[start angle=180, end angle=0, radius=2.3] -- cycle;
+  \fill[lit] (-2,-1.05) arc[start angle=180, end angle=120, radius=2] -- ++(-60:.75) arc[start angle=120, end angle=180, radius=1.25] -- cycle;
+  \fill[face] (0,-1.05) ++(120:2) arc[start angle=120, end angle=60, radius=2] -- ++(240:.75) arc[start angle=60, end angle=120, radius=1.25] -- cycle;
+  \fill[dim] (0,-1.05) ++(60:2) arc[start angle=60, end angle=0, radius=2] -- ++(180:.75) arc[start angle=0, end angle=60, radius=1.25] -- cycle;
+  \draw[line width=1.1pt, draw=ink] (0,-1.05) -- ++(48:1.65);
+  \draw[filled=ink] (0,-1.05) circle[radius=.24];}
+\newobject{funnel}{tint4}{4.2}{4.2}{
+  \draw[filled] (-2,1.6) -- (-.5,-.3) -- (-.5,-2) -- (.5,-1.45) -- (.5,-.3) -- (2,1.6) -- cycle;
+  \draw[filled=lit] (0,1.6) ellipse[x radius=2, y radius=.42];}
+\newobject{magnifier}{tint8}{4.2}{4.2}{
+  \draw[line width=2.6pt, draw=ink] (.72,-.72) -- (1.75,-1.75);
+  \draw[filled=face, line width=1pt] (-.45,.45) circle[radius=1.5];
+  \draw[draw=white, line width=1pt] (-.45,.45) ++(155:1.05) arc[start angle=155, end angle=100, radius=1.05];}
+\newobject{flask}{tint1}{3.6}{4.4}{
+  \draw[filled=white] (-.5,2) -- (-.5,.55) -- (-1.65,-1.55) .. controls (-1.8,-1.95) and (-1.6,-2.1) .. (-1.3,-2.1)
+    -- (1.3,-2.1) .. controls (1.6,-2.1) and (1.8,-1.95) .. (1.65,-1.55) -- (.5,.55) -- (.5,2);
+  \fill[face] (-.98,-.45) -- (-1.55,-1.52) .. controls (-1.68,-1.85) and (-1.5,-2.02) .. (-1.27,-2.02)
+    -- (1.27,-2.02) .. controls (1.5,-2.02) and (1.68,-1.85) .. (1.55,-1.52) -- (.98,-.45) -- cycle;
+  \draw[fine] (-1,-.45) -- (1,-.45);
+  \draw[line width=1pt, draw=ink] (-.75,2.05) -- (.75,2.05);
+  \draw[fine, fill=white] (-.3,-1.2) circle[radius=.22] (.45,-.9) circle[radius=.15] (.3,-1.6) circle[radius=.14];}
+\newobject{bulb}{tint2}{3.4}{4.4}{
+  \draw[filled] (-.62,-.85) .. controls (-.65,-.3) and (-1.5,-.1) .. (-1.5,.7)
+    .. controls (-1.5,2.65) and (1.5,2.65) .. (1.5,.7) .. controls (1.5,-.1) and (.65,-.3) .. (.62,-.85) -- cycle;
+  \draw[fine] (-.3,-.85) -- (-.5,.5) -- (0,.15) -- (.5,.5) -- (.3,-.85);
+  \foreach \y in {-1.05,-1.4,-1.75} \draw[filled=white, rounded corners=.07em] (-.62,\y-.17) rectangle (.62,\y+.17);}
+% ---- data ------------------------------------------------------------------------------
+\newobject{document}{white}{3.4}{4.4}{
+  \draw[filled] (-1.55,-2.05) -- (-1.55,2.05) -- (.6,2.05) -- (1.55,1.1) -- (1.55,-2.05) -- cycle;
+  \draw[filled=dim] (.6,2.05) -- (.6,1.1) -- (1.55,1.1) -- cycle;
+  \foreach \y/\w in {.55/2.1,.05/2.1,-.45/2.1,-.95/2.1,-1.45/1.2} \draw[fine] (-1.05,\y) -- (-1.05+\w,\y);}
+\newobject{documents}{white}{4.4}{4.6}{
+  \foreach \d/\c in {.55/dim,0/face,-.55/face} {
+    \draw[drawn, fill=\c] (\d-1.4,\d-1.65) -- (\d-1.4,\d+1.65) -- (\d+.6,\d+1.65) -- (\d+1.4,\d+.85) -- (\d+1.4,\d-1.65) -- cycle;
+    \draw[drawn, fill=dim] (\d+.6,\d+1.65) -- (\d+.6,\d+.85) -- (\d+1.4,\d+.85) -- cycle;}
+  \foreach \y/\w in {0/1.9,-.45/1.9,-.9/1.9,-1.35/1.1} \draw[fine] (-1.5,\y-.25) -- (-1.5+\w,\y-.25);}
+\newobject{folder}{tint2}{4.8}{3.8}{
+  \draw[filled=dim, rounded corners=.12em] (-2.25,-1.7) -- (-2.25,1.7) -- (-.55,1.7) -- (-.1,1.2) -- (2.1,1.2) -- (2.1,-1.7) -- cycle;
+  \draw[filled, rounded corners=.12em] (-2.3,-1.75) -- (-1.8,.6) -- (2.3,.6) -- (2.1,-1.75) -- cycle;}
+\newobject{table}{tint8}{4.6}{3.8}{
+  \draw[filled=white] (-2.2,-1.8) rectangle (2.2,1.8);
+  \fill[dim] (-2.2,.95) rectangle (2.2,1.8);
+  \fill[lit] (-2.2,-.9) rectangle (2.2,0);
+  \draw[fine] (-2.2,.95) -- (2.2,.95) (-2.2,0) -- (2.2,0) (-2.2,-.9) -- (2.2,-.9) (-.75,-1.8) -- (-.75,1.8) (.75,-1.8) -- (.75,1.8);
+  \draw[drawn] (-2.2,-1.8) rectangle (2.2,1.8);}
+\newobject{code}{tint8}{5.2}{4}{
+  \draw[filled=white, rounded corners=.16em] (-2.5,-1.9) rectangle (2.5,1.9);
+  \draw[filled=dim, rounded corners=.16em] (-2.5,1.1) rectangle (2.5,1.9);
+  \foreach \x in {-2.1,-1.65,-1.2} \draw[fine, fill=white] (\x,1.5) circle[radius=.15];
+  \draw[line width=1pt, draw=deep] (-1.95,.55) -- (-1.5,.2) -- (-1.95,-.15);
+  \draw[line width=1pt, draw=deep] (-1.1,-.15) -- (.2,-.15) (-1.95,-.75) -- (.9,-.75) (-1.95,-1.3) -- (-.2,-1.3);}
+\newobject{container}{tint8}{4.2}{4.4}{
+  \draw[filled=lit] (0,2.05) -- (1.85,1.05) -- (0,.05) -- (-1.85,1.05) -- cycle;
+  \draw[filled] (-1.85,1.05) -- (0,.05) -- (0,-2.05) -- (-1.85,-1.05) -- cycle;
+  \draw[filled=dim] (1.85,1.05) -- (0,.05) -- (0,-2.05) -- (1.85,-1.05) -- cycle;
+  \draw[fine] (-.92,1.55) -- (.93,.55) -- (.93,-.1);}
+\newobject{containers}{tint8}{5.2}{4.8}{
+  \foreach \x/\y in {0/1.05,-1.25/-1.05,1.25/-1.05} {
+    \draw[filled=lit] (\x,\y+1.25) -- (\x+1.15,\y+.63) -- (\x,\y) -- (\x-1.15,\y+.63) -- cycle;
+    \draw[filled] (\x-1.15,\y+.63) -- (\x,\y) -- (\x,\y-1.25) -- (\x-1.15,\y-.62) -- cycle;
+    \draw[filled=dim] (\x+1.15,\y+.63) -- (\x,\y) -- (\x,\y-1.25) -- (\x+1.15,\y-.62) -- cycle;}}
+\newobject{picture}{tint8}{4.8}{3.8}{
+  \draw[filled=lit] (-2.25,-1.75) rectangle (2.25,1.75);
+  \fill[white] (1.15,.85) circle[radius=.45];
+  \fill[face] (-2.25,-1.75) -- (-2.25,-.55) -- (-.9,.85) -- (1.2,-1.75) -- cycle;
+  \fill[dim] (-.35,-1.75) -- (1.05,-.15) -- (2.25,-1.35) -- (2.25,-1.75) -- cycle;
+  \draw[drawn] (-2.25,-1.75) rectangle (2.25,1.75);}
+% ---- energy, sensors, people -------------------------------------------------------------
+\newobject{energy}{tint2}{3.2}{4.4}{
+  \draw[filled] (.55,2.1) -- (-1.45,-.3) -- (-.1,-.3) -- (-.6,-2.1) -- (1.45,.5) -- (.1,.5) -- cycle;}
+\newobject{battery}{tint1}{5}{2.8}{
+  \draw[filled=deep] (2.05,-.5) rectangle (2.4,.5);
+  \draw[filled=white, rounded corners=.16em] (-2.4,-1.25) rectangle (2.05,1.25);
+  \foreach \x/\c in {-1.65/dim,-.65/face,.35/lit} \draw[fine, fill=\c] (\x-.38,-.85) rectangle (\x+.38,.85);}
+\newobject{plug}{tint2}{3}{4.4}{
+  \draw[line width=1.5pt, draw=ink] (-.6,1.15) -- (-.6,2.05) (.6,1.15) -- (.6,2.05);
+  \draw[filled, rounded corners=.1em] (-1.35,1.15) -- (1.35,1.15) -- (1.35,.2) .. controls (1.35,-.75) and (.7,-1) .. (.32,-1.05)
+    -- (-.32,-1.05) .. controls (-.7,-1) and (-1.35,-.75) .. (-1.35,.2) -- cycle;
+  \draw[line width=1.5pt, draw=ink] (0,-1.1) -- (0,-2.1);}
+\newobject{thermometer}{tint3}{2.4}{4.4}{
+  \draw[filled=white] (-.48,-.75) -- (-.48,1.55) arc[start angle=180, end angle=0, radius=.48] -- (.48,-.75)
+    arc[start angle=57, end angle=-237, radius=.88];
+  \fill[deep] (0,-1.48) circle[radius=.58];
+  \draw[line width=1.6pt, draw=deep] (0,-1.4) -- (0,.75);
+  \foreach \y in {1.5,.95,.4,-.15} \draw[fine] (.48,\y) -- (.85,\y);}
+\newobject{fan}{tint8}{4.2}{4.2}{
+  \draw[filled=white, rounded corners=.3em] (-2,-2) rectangle (2,2);
+  \draw[fine, fill=lit] (0,0) circle[radius=1.72];
+  \foreach \a in {0,72,...,288} \draw[fine, fill=dim, rotate=\a] (0,0) .. controls (.2,.9) and (.5,1.5) .. (1.1,1.2)
+    .. controls (1.2,.7) and (.7,.2) .. cycle;
+  \draw[filled=white] (0,0) circle[radius=.4];
+  \foreach \x in {-1.72,1.72} \foreach \y in {-1.72,1.72} \fill[deep] (\x,\y) circle[radius=.1];}
+\newobject{sensor}{tint6}{4.4}{3.8}{
+  \draw[filled, rounded corners=.14em] (-1.3,-1.75) rectangle (1.3,.25);
+  \draw[filled=lit] (0,-.75) circle[radius=.62];
+  \draw[filled=deep] (0,-.75) circle[radius=.24];
+  \foreach \r in {.95,1.55,2.15} \draw[line width=.8pt, draw=ink] (0,-.45) ++(50:\r) arc[start angle=50, end angle=130, radius=\r];}
+\newobject{camera}{tint8}{5}{3.6}{
+  \draw[filled=dim] (1.1,-.35) -- (2.35,-1.2) -- (2.35,1.1) -- (1.1,.3) -- cycle;
+  \draw[filled, rounded corners=.18em] (-2.35,-1.5) rectangle (1.1,1.45);
+  \draw[filled=lit] (-.65,0) circle[radius=.85];
+  \draw[filled=deep] (-.65,0) circle[radius=.38];}
+\newobject{person}{tint8}{3.4}{4.4}{
+  \draw[filled] (-1.6,-2.1) .. controls (-1.6,-.55) and (-.9,-.05) .. (0,-.05) .. controls (.9,-.05) and (1.6,-.55) .. (1.6,-2.1) -- cycle;
+  \draw[filled=lit] (0,1.05) circle[radius=1];}
+\newobject{people}{tint8}{5.8}{4.4}{
+  \foreach \x in {-1.7,1.7} {
+    \draw[filled=dim] (\x-1.1,-1.8) .. controls (\x-1.1,-.5) and (\x-.6,-.2) .. (\x,-.2) .. controls (\x+.6,-.2) and (\x+1.1,-.5) .. (\x+1.1,-1.8) -- cycle;
+    \draw[filled=face] (\x,.6) circle[radius=.72];}
+  \draw[filled] (-1.4,-2.1) .. controls (-1.4,-.55) and (-.8,-.05) .. (0,-.05) .. controls (.8,-.05) and (1.4,-.55) .. (1.4,-2.1) -- cycle;
+  \draw[filled=lit] (0,1.05) circle[radius=.95];}
+\newobject{robot}{tint6}{4.4}{4.4}{
+  \draw[line width=.9pt, draw=ink] (0,1.2) -- (0,1.75);
+  \draw[filled=deep] (0,1.85) circle[radius=.24];
+  \draw[filled=dim, rounded corners=.08em] (-2.1,-.75) rectangle (-1.65,.35) (1.65,-.75) rectangle (2.1,.35);
+  \draw[filled, rounded corners=.3em] (-1.65,-1.95) rectangle (1.65,1.2);
+  \draw[filled=white] (-.72,.1) circle[radius=.4] (.72,.1) circle[radius=.4];
+  \fill[deep] (-.72,.1) circle[radius=.17] (.72,.1) circle[radius=.17];
+  \draw[filled=white, rounded corners=.08em] (-.85,-1.35) rectangle (.85,-.8);
+  \draw[fine] (-.42,-1.35) -- (-.42,-.8) (0,-1.35) -- (0,-.8) (.42,-1.35) -- (.42,-.8);}
+\newobject{lock}{tint2}{3.4}{4.4}{
+  \draw[line width=1.7pt, draw=ink] (-.9,.2) -- (-.9,.95) arc[start angle=180, end angle=0, radius=.9] -- (.9,.2);
+  \draw[filled, rounded corners=.16em] (-1.55,-2.05) rectangle (1.55,.35);
+  \fill[ink] (0,-.65) circle[radius=.3];
+  \draw[line width=1.3pt, draw=ink] (0,-.7) -- (0,-1.3);}
+\newobject{warning}{tint3}{4.6}{4.2}{
+  \draw[filled, rounded corners=.2em] (0,1.95) -- (2.2,-1.85) -- (-2.2,-1.85) -- cycle;
+  \draw[line width=1.6pt, draw=ink] (0,.65) -- (0,-.5);
+  \fill[ink] (0,-1.15) circle[radius=.2];}

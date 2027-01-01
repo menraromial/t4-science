@@ -16,8 +16,26 @@ interface Props {
 
 const nameOf = (path: string) => path.split("/").filter(Boolean).pop() ?? path;
 
+/** Choice of a folder, added to the project at once. */
+export function AddFolderDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+  const { report } = useShared();
+  const paths = project.folders.map((f) => f.path);
+  const last = paths[paths.length - 1] ?? (project.own ? "" : project.root);
+  return (
+    <Modal title={t("Add a folder to {name}", { name: project.name })} className="project-dialog" onClose={onClose}>
+      <FolderPicker
+        start={last.slice(0, last.lastIndexOf("/"))}
+        onCancel={onClose}
+        onPick={(path) => {
+          api.changeProject(project.id, { folders: [...paths, path] }).then(onClose, report);
+        }}
+      />
+    </Modal>
+  );
+}
+
 export function ProjectDialog({ project, onClose }: Props) {
-  const { state } = useShared();
+  const { state, settings } = useShared();
   const [name, setName] = useState(project?.name ?? "");
   const [folders, setFolders] = useState<string[]>(
     project ? [project.root, ...project.folders.map((f) => f.path)] : [],
@@ -78,7 +96,11 @@ export function ProjectDialog({ project, onClose }: Props) {
         <div className="form-row">
           <h3>{t("Folders")}</h3>
           <p className="hint">
-            {t("The agent works with every folder listed here. They are only read, and the figures go into the first one, in t4-figures.")}
+            {root
+              ? t("The agent works with every folder listed here. They are only read, and the figures go into the first one, in t4-figures.")
+              : t("Optional, and you can add some later. Without any, the figures go into a new folder in {place}.", {
+                  place: settings.projects_place.replace(state.home, "~"),
+                })}
           </p>
           <ul className="folders">
             {folders.map((path, i) => (
@@ -110,7 +132,7 @@ export function ProjectDialog({ project, onClose }: Props) {
           <h3>{t("Name")}</h3>
           <input
             maxLength={120}
-            placeholder={root ? nameOf(root) : t("Name of the main folder")}
+            placeholder={root ? nameOf(root) : t("Left empty, the agent finds one")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -179,7 +201,7 @@ export function ProjectDialog({ project, onClose }: Props) {
           <button type="button" className="button" onClick={onClose}>
             {t("Cancel")}
           </button>
-          <button className="button primary" disabled={!root || saving}>
+          <button className="button primary" disabled={saving}>
             {project ? t("Save") : t("Create the project")}
           </button>
         </div>

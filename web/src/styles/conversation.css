@@ -35,8 +35,7 @@
 .decided[data-allowed="true"] svg { color: var(--good); }
 .decided span { min-width: 0; }
 .working { display: flex; gap: 9px; color: var(--muted); font-size: 0.93rem; }
-.working span { background: linear-gradient(90deg, var(--muted) 35%, var(--text) 50%, var(--muted) 65%) 0 / 250% 100%; background-clip: text; color: transparent; animation: shine 1.9s linear infinite; }
-@keyframes shine { from { background-position: 120% 0; } to { background-position: -30% 0; } }
+.working span { animation: breathe 1.9s ease-in-out infinite; }
 .working time { font-variant-numeric: tabular-nums; }
 
 .start { max-width: 620px; min-height: 100%; margin: 0 auto; padding: 24px 22px; display: flex; flex-direction: column; justify-content: center; gap: 8px; animation: appear var(--slow) var(--ease); }
@@ -56,6 +55,9 @@
 .composer-bar .button { padding: 4px 8px; font-weight: 450; }
 .model-button .label { max-width: 190px; }
 .composer-bar .button.small:nth-of-type(2) { min-width: 58px; }
+.composer-bar .destination { flex: 0 1 auto; min-width: 70px; max-width: 210px; }
+.composer-bar .destination .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start > .button { justify-self: start; align-self: flex-start; margin-top: 8px; }
 .send { width: 32px; height: 32px; margin-left: 5px; border-radius: 50%; background: var(--accent-fill); color: #fff; }
 .send:hover:not(:disabled) { background: var(--accent-fill-hover); color: #fff; }
 .send:disabled { background: var(--line-strong); color: var(--surface); opacity: 1; }

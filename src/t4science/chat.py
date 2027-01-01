@@ -39,11 +39,12 @@ COALESCE_SECONDS: Final = 0.05
 KEEPALIVE_SECONDS: Final = 15
 HISTORY_CHARS: Final = 20_000
 TITLE_CHARS: Final = 60
-TARGETS: Final = ("file", "name", "query", "address", "folder")
-PERFORMED: Final = {"folder", "style", "document-style"}
+TARGETS: Final = ("file", "name", "query", "address", "folder", "title")
+PERFORMED: Final = {"folder", "style", "document-style", "model"}
 UNASKED: Final = {
     "library",
     "latex",
+    "title",
 }  # told to a tool without asking the user
 IDENTIFIER: Final = re.compile(r"[0-9a-f]{12}")
 
@@ -60,6 +61,14 @@ class Choice:
 Connect = Callable[[Choice], AgentConnector]
 # what the application does for a tool once the user agrees: its kind, its target and the question
 Perform = Callable[[str, str, gate.Question], str]
+
+
+def first_words(text: str) -> str:
+    """Beginning of a text, as a title."""
+    text = " ".join(text.split())
+    if len(text) <= TITLE_CHARS:
+        return text
+    return text[:TITLE_CHARS].rsplit(" ", 1)[0] + "…"
 
 
 @dataclass
@@ -155,10 +164,7 @@ class Conversation:
 
     def _first_words(self) -> str:
         """Title made from the first message."""
-        text = " ".join(next((i.text for i in self._items if i.role == "user"), "").split())
-        if len(text) <= TITLE_CHARS:
-            return text
-        return text[:TITLE_CHARS].rsplit(" ", 1)[0] + "…"
+        return first_words(next((i.text for i in self._items if i.role == "user"), ""))
 
     def summary(self) -> dict[str, Any]:
         """What the sidebar shows."""
@@ -295,7 +301,8 @@ class Conversation:
                 last.text += text
                 self._touch(last)
             case ToolStarted(call_id, tool, arguments):
-                figure = str(arguments.get("name", "")) if "figure" in tool else ""
+                shown = "figure" in tool or "diagram" in tool
+                figure = str(arguments.get("name", "")) if shown else ""
                 document = str(arguments.get("document") or "")
                 target = next((str(arguments[k]) for k in TARGETS if arguments.get(k)), "")
                 if document and target and target != document:

@@ -1,0 +1,10 @@
+% Two drawn objects and an arrow, to start from.
+\documentclass{standalone}
+\usepackage{t4diagram}
+\begin{document}
+\begin{diagram}
+  \node[laptop=tint8] (first) {Client};
+  \node[server=tint4, right=9em of first] (second) {Server};
+  \draw[flow] (first) -- node[above, note] {what goes through} (second);
+\end{diagram}
+\end{document}

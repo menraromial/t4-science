@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import shutil
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
@@ -19,17 +20,20 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from t4science.agents.base import AgentConnector, Catalog
 from t4science.agents.providers import connector
 from t4science.catalogs import Catalogs
-from t4science.chat import Choice, Conversations
+from t4science.chat import Choice, Conversations, first_words
 from t4science.errors import InvalidInputError, NotFoundError, T4Error
 from t4science.figures.live import LiveFigures
+from t4science.figures.models import ModelLibrary
 from t4science.figures.store import FigureStore
 from t4science.figures.templates import Template
 from t4science.files import write_atomic
+from t4science.i18n import translate
 from t4science.latex.store import DocumentStore
 from t4science.latex.styles import DocumentStyle, DocumentStyles
 from t4science.latex.tectonic import Tectonic
 from t4science.latex.toolchain import Setup
-from t4science.project import Project, checked_folder, named_folders
+from t4science.places import projects_folder
+from t4science.project import Project, checked_folder, named_folders, slug
 from t4science.settings import Provider, Secrets, SettingsStore
 from t4science.signin import SignIns
 from t4science.styles import StyleLibrary
@@ -39,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 COALESCE_SECONDS: Final = 0.1
 KEEPALIVE_SECONDS: Final = 15
+FOLDER_WORDS: Final = 5
 Connect = Callable[[Provider, Secrets, Path], AgentConnector]
 
 
@@ -52,6 +57,8 @@ class Entry(BaseModel):
     root: Path
     folders: dict[str, Path] = Field(default_factory=dict)
     opened: float = 0
+    own: bool = False  # the application made its folder, the user gave none
+    untitled: bool = False  # the name is provisional: the agent may choose a better one
 
 
 class _Registry(BaseModel):
@@ -80,6 +87,7 @@ class Workspace:
         self.settings = SettingsStore(config_dir)
         self.styles = StyleLibrary(config_dir)
         self.document_styles = DocumentStyles(config_dir)
+        self.models = ModelLibrary(config_dir)
         self._config_dir = config_dir
         self.live = LiveFigures()
         self.voice = Transcriber(data_dir / "voice")
@@ -136,7 +144,7 @@ class Workspace:
         if identifier not in self._sessions:
             entry = self.entry(identifier)
             project = Project.open(entry.root, entry.folders, self.styles.own())
-            figures = FigureStore(project, self.live)
+            figures = FigureStore(project, self.live, self.latex)
             self._sessions[identifier] = Session(
                 project,
                 figures,
@@ -152,9 +160,12 @@ class Workspace:
         return self._sessions[identifier]
 
     def add(self, folders: list[Path], name: str = "") -> Entry:
-        """Create a project. The first folder receives the figures, the others are only read."""
+        """Create a project. The first folder receives the figures, the others are only read.
+
+        Without any folder, the project gets one of its own.
+        """
         if not folders:
-            raise InvalidInputError("Choose at least one folder.")
+            return self.begin(name)
         root = checked_folder(folders[0])
         known = self._entries.get(project_id(root))
         if known is not None and not name and len(folders) == 1:
@@ -168,6 +179,10 @@ class Workspace:
             folders=named_folders(root, folders[1:]),
             opened=time.time(),
         )
+        self._register(entry)
+        return entry
+
+    def _register(self, entry: Entry) -> None:
         self._entries[entry.id] = entry
         try:
             self.session(entry.id)
@@ -175,7 +190,59 @@ class Workspace:
             del self._entries[entry.id]
             raise
         self._save()
+
+    def begin(self, name: str = "", request: str = "") -> Entry:
+        """Create a project in a folder of its own. Others can be added later.
+
+        Without a name, it takes the first words of the request until the agent names it.
+        """
+        settings = self.settings.load()
+        name = " ".join(name.split())
+        shown = name or first_words(request) or translate("New project", settings.language)
+        place = projects_folder(settings.projects_folder)
+        try:
+            place.mkdir(parents=True, exist_ok=True)
+            taken = {p.name for p in place.iterdir()}
+            short = name or " ".join(shown.split()[:FOLDER_WORDS])
+            folder = place / slug(short, taken, "project")
+            folder.mkdir()
+        except OSError as error:
+            raise InvalidInputError(
+                "The folder of the new projects cannot be used: {path}. Choose another one in the "
+                "settings.",
+                path=place,
+            ) from error
+        root = checked_folder(folder)
+        entry = Entry(
+            id=project_id(root),
+            name=shown,
+            root=root,
+            opened=time.time(),
+            own=True,
+            untitled=not name,
+        )
+        try:
+            self._register(entry)
+        except (T4Error, OSError):
+            shutil.rmtree(root, ignore_errors=True)
+            raise
         return entry
+
+    async def give_up(self, identifier: str) -> None:
+        """Undo `begin`, when the first message could not be sent."""
+        entry = self.entry(identifier)
+        await self.remove(identifier)
+        if entry.own:
+            shutil.rmtree(entry.root, ignore_errors=True)
+
+    def give_title(self, identifier: str, title: str) -> str:
+        """Name chosen by the agent, unless the user has given one."""
+        if not self.entry(identifier).untitled:
+            raise InvalidInputError("This project already has its name. Keep it.")
+        if not title.strip():
+            raise InvalidInputError("The title is empty.")
+        self.change(identifier, name=title[:120])
+        return self.entry(identifier).name
 
     def touch(self, identifier: str) -> None:
         """The user has opened this project."""
@@ -189,7 +256,9 @@ class Workspace:
         """Rename a project or replace its other folders."""
         entry = self.entry(identifier)
         if name is not None:
-            entry = entry.model_copy(update={"name": " ".join(name.split()) or entry.root.name})
+            given = " ".join(name.split()) or entry.root.name
+            if given != entry.name:
+                entry = entry.model_copy(update={"name": given, "untitled": False})
         if folders is not None:
             kept = {path: alias for alias, path in entry.folders.items()}
             found = named_folders(entry.root, folders)
@@ -211,8 +280,13 @@ class Workspace:
             return str(self._config_dir)
         if kind == "latex":
             return json.dumps(asdict(self.latex()))
+        if kind == "title":
+            return self.give_title(identifier, target)
         if kind == "folder":
             return self.add_folder(identifier, Path(target))
+        if kind == "model":
+            about = str(question.get("description") or "")
+            return self.keep_model(identifier, str(question.get("figure") or ""), target, about)
         if kind == "document-style":
             return self._keep_look(identifier, target, question)
         try:
@@ -241,6 +315,17 @@ class Workspace:
             "",
         )
         return self.document_styles.save(style, documents.look(document.name), known)
+
+    def keep_model(self, identifier: str, figure: str, name: str, description: str) -> str:
+        """Keep a diagram of a project as a model, for all of them."""
+        figures = self.session(identifier).figures
+        found = figures.get(figure)
+        if found.kind != "diagram":
+            raise InvalidInputError("Only a diagram can be kept as a model.")
+        if found.stale or found.rendered_at is None:
+            raise InvalidInputError("The current source of this diagram has not been drawn.")
+        picture = figures.export(figure, "figure.png")
+        return self.models.save(name, description, found.script, picture)
 
     def add_folder(self, identifier: str, path: Path) -> str:
         """Add a folder to a project and give the alias of its files."""
@@ -294,6 +379,7 @@ class Workspace:
             "root": str(entry.root),
             "folders": [{"alias": a, "path": str(p)} for a, p in entry.folders.items()],
             "opened": entry.opened,
+            "own": entry.own,
             "styles": self.styles.revision,  # the interface asks for them again when it changes
             "available": entry.root.is_dir(),
             "conversations": [],

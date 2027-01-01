@@ -1,0 +1,31 @@
+% Two schedules compared on the same time axis: tasks of each worker, waiting, and time gained.
+\documentclass{standalone}
+\usepackage{t4diagram}
+\begin{document}
+\begin{diagram}[x=.95cm]
+  % \slot{row}{from}{to}{colour}{text}
+  \foreach \worker/\row in {1/0, 2/-.85}{
+    \node[note, anchor=east] at (-.15,\row) {Worker \worker};
+    \node[note, anchor=east] at (-.15,\row-2.9) {Worker \worker};}
+  \slot{0}{0}{3}{tint8}{read}       \slot{0}{3}{7.5}{tint4}{compute}
+  \slot{0}{7.5}{9}{tint1}{write}    \slot{0}{9}{12}{white}{}
+  \slot{-.85}{0}{4.5}{tint8}{read}  \slot{-.85}{4.5}{10.5}{tint4}{compute}
+  \slot{-.85}{10.5}{12}{tint1}{write}
+  \node[slot=white, hatched=grey, anchor=west, minimum width=2.85cm] at (9,0) {};
+
+  \slot{-2.9}{0}{3.75}{tint8}{read}   \slot{-2.9}{3.75}{8.9}{tint4}{compute}
+  \slot{-2.9}{8.9}{10.1}{tint1}{write}
+  \slot{-3.75}{0}{3.75}{tint8}{read}  \slot{-3.75}{3.75}{8.9}{tint4}{compute}
+  \slot{-3.75}{8.9}{10.1}{tint1}{write}
+
+  \node[heading, anchor=south west] at (0,.55) {Static split};
+  \node[heading, anchor=south west] at (0,-2.35) {Balanced split};
+  \draw[link=deep3, dashed] (12,.6) -- (12,-4.25) (10.1,-2.4) -- (10.1,-4.25);
+  \draw[two-way flow=deep3] (10.1,-2.75) -- node[below, strong note=deep3] {time gained}
+    (12,-2.75);
+  \draw[flow] (0,-4.6) -- (12.7,-4.6) node[right, note] {time};
+
+  \legend{(0,-5.35)}{{sample=tint8}/read, {sample=tint4}/compute, {sample=tint1}/write,
+    {sample=white, hatched=grey}/waiting}
+\end{diagram}
+\end{document}

@@ -59,17 +59,19 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
     api.files().then(setFiles, () => setFiles([]));
   }, [api, folders]);
 
+  const hasData = !project.own || folders !== "";
   // also when an answer ends, in this conversation or in another one of the project
   const working = project.conversations.filter((c) => c.running).length;
   useEffect(() => {
     refresh().then(
       (names) => {
         setFigure((now) => (names.includes(now) ? now : (names[0] ?? "")));
-        if (names.length === 0) setTab((now) => (now === "figures" ? "data" : now));
+        // without data either, the place of the figures says more
+        if (names.length === 0 && hasData) setTab((now) => (now === "figures" ? "data" : now));
       },
       () => setFigures([]),
     );
-  }, [refresh, working, settings.language]);
+  }, [refresh, working, settings.language, hasData]);
 
   const onFigure = useCallback(
     (name: string) => {
@@ -114,7 +116,7 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
 
   const editor = useStyle(api, figure, revision, onExported);
   useEffect(() => setElement(""), [figure]);
-  const styled = styling && open && tab === "figures" && figure !== "";
+  const styled = styling && open && tab === "figures" && figure !== "" && editor.editable;
 
   const { undo, redo } = editor;
   useEffect(() => {
@@ -188,6 +190,7 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
           tab={tab}
           onTab={setTab}
           figures={figures}
+          onDrawn={onFigure}
           figure={figure}
           onFigure={setFigure}
           documents={documents}
@@ -196,7 +199,7 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
           files={files}
           file={file}
           onFile={setFile}
-          folders={project.folders}
+          project={project}
           revision={revision}
           onChanged={refresh}
           onAsk={onAsk}

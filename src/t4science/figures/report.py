@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from t4science.figures.explanation import Result, describe_results
 from t4science.i18n import Language, translate
+from t4science.latex.log import Problem
 from t4science.project import Mode
 
 MESSAGES: Final = {
@@ -21,6 +22,10 @@ MESSAGES: Final = {
     "overlap": "two texts overlap",
     "font": "a font is not on this machine, another one replaces it",
     "point_on_text": "points cover a text",
+    "reduced": "the diagram was wider or higher than its style and has been reduced",
+    "line_on_text": "a line goes through a text",
+    "covered": "a shape hides a text",
+    "glyph": "the font has no such character, it is missing in the figure",
 }
 ROLES: Final = {
     "title",
@@ -65,6 +70,18 @@ class RunResult:
     data: list[str] = field(default_factory=list)
     results: list[Result] = field(default_factory=list)
     script: str = ""
+    problems: list[Problem] = field(default_factory=list)  # of the source of a diagram
+
+    def told(self, language: Language) -> str:
+        """Why it failed. The messages of Python are those of the script."""
+        if not self.problems:
+            return self.output
+        return "\n".join(
+            translate("Line {line}: {text}", language, line=p.line, text=p.told(language))
+            if p.line
+            else p.told(language)
+            for p in self.problems
+        )
 
 
 def describe_defect(defect: Defect, *, with_detail: bool, language: Language = "en") -> str:
@@ -109,6 +126,8 @@ def summarize_error(output: str) -> str:
 def for_agent(result: RunResult, mode: Mode) -> dict[str, Any]:
     """Version passed on to the agent, stripped in protected mode."""
     is_open = mode == "open"
+    if result.problems:
+        return {"ok": False, "errors": result.told("en").split("\n")[:MAX_REPORTED]}
     if not result.ok:
         if is_open:
             return {"ok": False, "output": result.output[-OUTPUT_TAIL:]}

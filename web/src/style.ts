@@ -156,6 +156,8 @@ export interface StyleEditor {
   preview: Preview | null;
   busy: boolean;
   error: string;
+  /** False for a diagram, whose look is in its source. */
+  editable: boolean;
   canUndo: boolean;
   canRedo: boolean;
   /** `merge` groups the steps of one slider into a single step of the history. */
@@ -175,6 +177,7 @@ export function useStyle(
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editable, setEditable] = useState(true);
   const [past, setPast] = useState<Style[]>([]);
   const [future, setFuture] = useState<Style[]>([]);
   const session = useRef(newSession(api, name));
@@ -241,6 +244,8 @@ export function useStyle(
       (found) => {
         if (session.current !== s || s.sending || s.queued) return;
         s.saved = found.style;
+        setEditable(found.editable);
+        if (!found.editable) return;
         setStyle(found.style);
         setError("");
         if (found.preview) setPreview(found.preview);
@@ -303,6 +308,7 @@ export function useStyle(
     preview,
     busy,
     error,
+    editable,
     canUndo: past.length > 0,
     canRedo: future.length > 0,
     change,

@@ -39,6 +39,10 @@ WITH_BIBTEX: Final = (
     r"\AddToHook{package/biblatex/before}{\expandafter\xdef\csname opt@biblatex.sty\endcsname"
     r"{\csname opt@biblatex.sty\endcsname,backend=bibtex}}"
 )
+VECTOR: Final = {  # programs that turn a PDF into an SVG, with their options
+    "pdftocairo": ("-svg", "{0}.pdf", "{0}.svg"),
+    "dvisvgm": ("--pdf", "--no-fonts", "--output={0}.svg", "{0}.pdf"),
+}
 GS_ROOT: Final = "/tmp"  # noqa: S108  # the one of the sandbox, where Ubuntu lets Ghostscript work
 # LaTeX cannot show EPS in a PDF: each one is converted, here, beside the other files it makes
 EPS: Final = f"{BUILD}/eps"
@@ -104,7 +108,7 @@ class _Sandbox:
         self._document, self._build, self._main = document, build, main
         self._engine, self._tools = engine, tools
         self.stem = Path(main).stem
-        names = (engine, "latexmk", "biber", "bibtex", "makeindex", "gs")
+        names = (engine, "latexmk", "biber", "bibtex", "makeindex", "gs", *VECTOR)
         self.programs = {name: path for name in names if (path := tools.find(name))}
 
     def _command(self, program: list[str], folder: str) -> list[str]:
@@ -159,9 +163,9 @@ class _Sandbox:
         code, output = CHILDREN.run(self._command(program, folder), seconds)
         return (TOO_LONG, "") if code is None else (code, output)
 
-    def prepare(self, *, replacing: bool) -> None:
+    def prepare(self, start: str, *, replacing: bool) -> None:
         """Write the main file as it is compiled, with the same lines as the source."""
-        start = MEASURE + (WITH_BIBTEX if self._engine == "tectonic" else "")
+        start += MEASURE + (WITH_BIBTEX if self._engine == "tectonic" else "")
         if self._drawings():
             shutil.copyfile(EPS_RULE, self._build / "t4-eps.tex")
             start += rf"\AddToHook{{begindocument}}{{\input{{{BUILD}/t4-eps.tex}}}}"
@@ -206,19 +210,22 @@ class _Sandbox:
         except OSError:
             return ""
 
-    def compile(self) -> Outcome:
+    def compile(self, *, once: bool = False) -> Outcome:
         if self._engine == "tectonic":
             return self._tectonic()
         options = ["-interaction=nonstopmode", "-file-line-error", "-synctex=1"]
         options += ["-no-shell-escape"]
-        if "latexmk" in self.programs:
+        direct = [str(self.programs[self._engine]), *options, f"-output-directory={BUILD}"]
+        if once:
+            code, _ = self.run([*direct, self._main], TIMEOUT_SECONDS)
+            stopped = code == TOO_LONG
+        elif "latexmk" in self.programs:
             folders = [f"-outdir={BUILD}", f"-auxdir={BUILD}"]
             program = [str(self.programs["latexmk"]), FLAGS[self._engine], *options, *folders]
             code, _ = self.run([*program, self._main], TIMEOUT_SECONDS)
             stopped = code == TOO_LONG
         else:
-            program = [str(self.programs[self._engine]), *options, f"-output-directory={BUILD}"]
-            stopped = self._passes([*program, self._main])
+            stopped = self._passes([*direct, self._main])
         return Outcome(TIMEOUT_SECONDS if stopped else 0, unsorted=self._unsorted())
 
     def _tectonic(self) -> Outcome:
@@ -286,18 +293,42 @@ def _others(names: Iterable[str]) -> str:
 
 
 def compile_document(
-    document: Path, build: Path, main: str, engine: Engine, setup: Setup
+    document: Path,
+    build: Path,
+    main: str,
+    engine: Engine,
+    setup: Setup,
+    start: str = "",
+    *,
+    once: bool = False,
 ) -> Outcome:
-    """Compile as many times as needed. The fonts that the machine lacks are replaced."""
+    """Compile as many times as needed. The fonts that the machine lacks are replaced.
+
+    `start` is read before the main file, on its first line. `once` is for a source that refers to
+    nothing in itself.
+    """
     sandbox = _Sandbox(document, build, main, engine, Toolchain(setup))
     replacing = REPLACED in sandbox.log()  # as the last time
-    sandbox.prepare(replacing=replacing)
+    sandbox.prepare(start, replacing=replacing)
     sandbox.convert()
-    outcome = sandbox.compile()
+    outcome = sandbox.compile(once=once)
     if replacing or LOST_FONT.search(sandbox.log()) is None:
         return outcome
-    sandbox.prepare(replacing=True)
-    return sandbox.compile()
+    sandbox.prepare(start, replacing=True)
+    return sandbox.compile(once=once)
+
+
+def vectorize(document: Path, build: Path, main: str, engine: Engine, setup: Setup) -> bool:
+    """Make an SVG of the PDF, with the first program of this machine that can."""
+    sandbox = _Sandbox(document, build, main, engine, Toolchain(setup))
+    made = build / f"{sandbox.stem}.svg"
+    for name, options in VECTOR.items():
+        if name in sandbox.programs:
+            program = [str(sandbox.programs[name]), *(o.format(sandbox.stem) for o in options)]
+            code, _ = sandbox.run(program, CONVERSION_SECONDS, BUILD)
+            if code == 0 and made.is_file():
+                return True
+    return False
 
 
 def widths(log: str) -> dict[str, Any]:

@@ -1,0 +1,206 @@
+% Diagrams of a research article in TikZ: systems, pipelines, protocols, hardware, schedules.
+%
+%   \documentclass{standalone}
+%   \usepackage{t4diagram}
+%   \begin{document}
+%   \begin{diagram}
+%     \node[laptop=tint8] (a) {Client};
+%     \node[server=tint2, right=6em of a] (b) {Server};
+%     \node[block=tint1, right=of b] (c) {Checks};
+%     \draw[flow] (a) -- node[above, note] {request} (b);
+%   \end{diagram}
+%   \end{document}
+%
+% Thin dark edges, one pale colour per function, small arrows, no shadow. The font, the size of the
+% text, the colours and the width come from the style of the figure, in t4diagram-style.tex.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{t4diagram}[2027/01/01 Diagrams of a research article]
+
+\RequirePackage{xcolor,iftex,amsmath,amssymb}
+
+% ---- style of the figure -----------------------------------------------------
+\newcommand{\TFsize}{7.5}       % text, in points
+\newcommand{\TFsmallest}{6}     % what the style allows
+\newcommand{\TFlargest}{60}
+\newcommand{\TFfont}{}
+\newlength{\diagramwidth}\setlength{\diagramwidth}{170mm}   % width to fill, and not to exceed
+\newlength{\diagramheight}\setlength{\diagramheight}{230mm} % height not to exceed
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{grey}{HTML}{6B6B6B}
+\definecolor{container}{HTML}{F1F1F1}
+\newcount\TF@count
+% \diagramcolors{4DAF4A,E9B824,...}: series1, series2... and tint1, tint2..., their pale versions
+\newcommand{\diagramcolors}[1]{\TF@count=0
+  \@for\TF@one:=#1\do{\advance\TF@count1
+    \definecolor{series\the\TF@count}{HTML}{\TF@one}%
+    \colorlet{tint\the\TF@count}{series\the\TF@count!24!white}%
+    \colorlet{deep\the\TF@count}{series\the\TF@count!75!black}}}
+\diagramcolors{4DAF4A,E9B824,E4544B,F08A3E,8C4A2B,7A5BA8,B3326B,2F6DB5}
+\InputIfFileExists{t4diagram-style.tex}{}{}
+
+% ---- text ----------------------------------------------------------------------
+\ifPDFTeX
+  \RequirePackage[T1]{fontenc}
+  % helvet has the same letters, and Debian installs it without TeX Gyre
+  \IfFileExists{tgheros.sty}{\RequirePackage{tgheros}}{\RequirePackage{helvet}}
+\else
+  \RequirePackage{fontspec}
+  \defaultfontfeatures{Ligatures=TeX}
+  \ifx\TFfont\@empty\else\setmainfont{\TFfont}\setsansfont{\TFfont}\fi
+\fi
+\renewcommand{\familydefault}{\sfdefault}
+% letters and digits of the formulas in the font of the text
+\IfFileExists{mathastext.sty}{\RequirePackage[italic]{mathastext}}{}
+\newcommand{\TF@scaled}[1]{% size of a text, between those that the style allows
+  \dimen@=\TFsize pt\dimen@=#1\dimen@
+  \ifdim\dimen@<\TFsmallest pt\dimen@=\TFsmallest pt\fi
+  \ifdim\dimen@>\TFlargest pt\dimen@=\TFlargest pt\fi
+  \dimen@ii=1.2\dimen@\fontsize{\dimen@}{\dimen@ii}\selectfont}
+\renewcommand{\normalsize}{\TF@scaled{1}}
+\renewcommand{\small}{\TF@scaled{.9}}
+\renewcommand{\footnotesize}{\TF@scaled{.85}}
+\renewcommand{\scriptsize}{\TF@scaled{.8}}
+\renewcommand{\tiny}{\TF@scaled{.7}}
+\renewcommand{\large}{\TF@scaled{1.15}}
+\renewcommand{\Large}{\TF@scaled{1.35}}
+
+% ---- drawing -------------------------------------------------------------------
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,shapes.arrows,
+  shadows,decorations.pathreplacing,patterns.meta,matrix}
+\pgfdeclarelayer{front}
+\pgfsetlayers{background,main,front}
+
+\tikzset{
+  diagram/.style={line cap=round, line join=round, line width=.6pt, draw=ink, text=ink,
+    x=1cm, y=1cm, node distance=2.2em and 3.4em, >={Latex[length=.66em, width=.5em]}},
+  % -- blocks: the argument is the colour inside
+  block/.style={draw=ink, fill=#1, rounded corners=.25em, align=center, inner sep=.5em,
+    minimum height=2em, minimum width=6em},
+  block/.default=white,
+  box/.style={block=#1, rounded corners=0pt},              % sharp corners: hardware
+  box/.default=white,
+  flat/.style={block=#1, draw=none},                       % no edge
+  flat/.default=container,
+  strong block/.style={block=#1, draw=none, text=white, font=\bfseries},
+  strong block/.default=deep1,
+  decision/.style={draw=ink, fill=#1, diamond, aspect=1.9, align=center, inner sep=.15em},
+  decision/.default=white,
+  database/.style={draw=ink, fill=#1, cylinder, shape border rotate=90, aspect=.22, align=center,
+    inner sep=.5em, minimum width=5em, minimum height=3em},
+  database/.default=white,
+  chip/.style={draw=grey, fill=#1, line width=.45pt, rounded corners=.2em, inner sep=.3em,
+    font=\small},                                          % small element in a block
+  chip/.default=white,
+  state/.style={draw=ink, fill=#1, circle, align=center, inner sep=.3em, minimum size=2.6em},
+  state/.default=white,
+  dot/.style={draw=ink, fill=#1, circle, inner sep=0pt, minimum size=.9em},
+  dot/.default=white,
+  % copies behind a block: put it after the style of the block
+  stack/.style={general shadow={shadow xshift=.5em, shadow yshift=.5em, fill=#1, draw=ink!55},
+    general shadow={shadow xshift=.25em, shadow yshift=.25em, fill=#1, draw=ink!55}},
+  stack/.default=white,
+  spacer/.style={draw=none, fill=none, inner sep=0pt},     % nothing: keeps a place for the others
+  % -- containers: \node[group, fit=(a)(b)] in a scope [on background layer]
+  group/.style={draw=ink, fill=container, rounded corners=.5em, inner sep=.8em},
+  dashed group/.style={draw=ink!85, rounded corners=.5em, dashed, inner sep=.8em},
+  region/.style={draw=#1!70, fill=#1!9, rounded corners=.4em, inner sep=.8em},
+  region/.default=series8,
+  zone/.style={fill=#1!12, draw=none, rounded corners=.7em, inner sep=1em},
+  zone/.default=series8,
+  heading/.style={font=\bfseries, inner sep=.15em, align=left},
+  % -- arrows: the argument is their colour
+  flow/.style={draw=#1, line width=.65pt, ->},
+  flow/.default=ink,
+  dashed flow/.style={flow=#1, dash pattern=on 2.6pt off 1.8pt},
+  dashed flow/.default=ink,
+  two-way flow/.style={draw=#1, line width=.65pt, <->},
+  two-way flow/.default=ink,
+  thick flow/.style={draw=#1, line width=1.4pt, -{Latex[length=.9em, width=.8em]}},
+  thick flow/.default=ink,
+  link/.style={draw=#1, line width=.6pt},
+  link/.default=ink,
+  turning/.style={rounded corners=.4em},                   % for the arrows with corners
+  big arrow/.style={single arrow, fill=#1, draw=none, minimum height=2.4em, minimum width=1.6em,
+    single arrow head extend=.35em, inner xsep=0pt, inner ysep=.3em},
+  big arrow/.default=ink,
+  % -- texts
+  note/.style={font=\small, text=#1, inner sep=.25em, align=center},
+  note/.default=ink,
+  strong note/.style={note=#1, font=\small\bfseries},
+  strong note/.default=ink,
+  over line/.style={fill=white},                           % a text that an arrow goes through
+  one line/.style={text height=1.5ex, text depth=.35ex},   % same baseline from block to block
+  aside/.style={font=\small\itshape, text=grey, inner sep=.25em, align=center},
+  panel letter/.style={font=\bfseries\large, inner sep=0pt},
+  % -- numbered steps
+  step/.style={circle, fill=#1, text=white, font=\bfseries\small, inner sep=0pt,
+    minimum size=1.5em},
+  step/.default=ink,
+  % -- symbols
+  plus/.style={circle, draw=ink, fill=white, minimum size=1.1em, inner sep=0pt, path picture={
+    \draw[line width=.55pt] (path picture bounding box.north) -- (path picture bounding box.south)
+      (path picture bounding box.west) -- (path picture bounding box.east);}},
+  hatched/.style={pattern={Lines[angle=45, distance=.35em, line width=.45pt]}, pattern color=#1},
+  hatched/.default=ink,
+  brace/.style={decorate, decoration={brace, amplitude=.4em, raise=.15em}, draw=ink},
+  brace below/.style={decorate, decoration={brace, mirror, amplitude=.4em, raise=.15em}, draw=ink},
+  % -- schedules and matrices
+  slot/.style={draw=ink!80, line width=.45pt, fill=#1, outer sep=0pt, inner sep=.1em,
+    minimum height=1.9em, font=\small, one line},
+  slot/.default=container,
+  cell/.style={draw=ink!65, line width=.35pt, fill=#1, inner sep=0pt, outer sep=0pt,
+    minimum size=1.1em, font=\small},
+  cell/.default=white,
+  sample/.style={draw=ink!80, line width=.4pt, fill=#1, minimum width=1.3em, minimum height=.85em,
+    inner sep=0pt},
+  sample/.default=white,
+}
+
+\input{t4objects}
+
+\newenvironment{diagram}[1][]{\normalfont\sffamily\normalsize\begin{tikzpicture}[diagram,#1]}
+  {\end{tikzpicture}}
+
+% ---- commands --------------------------------------------------------------------
+% \panel{name}{(a)(b)...}{number}{title}: a dark title bar above these nodes, and a dashed frame.
+% The node `name` covers all of it.
+\newcommand{\panel}[4]{%
+  \node[fit={#2}, inner sep=.9em, every node/.style={}] (#1-body) {};
+  \coordinate (#1-nw) at ([yshift=2.1em]#1-body.north west);
+  \coordinate (#1-ne) at ([yshift=2.1em]#1-body.north east);
+  \fill[ink!82] (#1-body.north west) rectangle (#1-ne);
+  \draw[dashed] (#1-nw) rectangle (#1-body.south east);
+  \node[text=white, inner sep=0pt] at ([yshift=-1.05em]$(#1-nw)!.5!(#1-ne)$) {#4};
+  \node[step=white, text=ink] at ([xshift=1.3em, yshift=-1.05em]#1-nw) {#3};
+  \node[fit=(#1-nw)(#1-body.south east), inner sep=0pt] (#1) {};}
+
+% \slot[options]{row}{from}{to}{colour}{text}: a task of a schedule, in the units of the picture
+\NewDocumentCommand{\slot}{O{} m m m m m}{%
+  \path let \p1=($(#4,0)-(#3,0)$) in
+    node[slot=#5, minimum width=\x1, anchor=west, #1] at (#3,#2) {#6};}
+
+% \cells{name}{(x,y) of the top left corner}{rows}{columns}: a matrix of nodes name-row-column
+\newcommand{\cells}[4]{%
+  \foreach \TF@r in {1,...,#3}{\foreach \TF@c in {1,...,#4}{%
+    \node[cell, anchor=north west] (#1-\TF@r-\TF@c)
+      at ($#2+({(\TF@c-1)*1.1em},{-(\TF@r-1)*1.1em})$) {};}}
+  \node[fit=(#1-1-1)(#1-#3-#4), inner sep=0pt, draw=ink] (#1) {};}
+
+% \legend{(x,y) of its left end}{entry, entry...}, an entry being {sample=tint1}/{text} for a
+% colour, {flow=deep3}/{text} for an arrow or {step=ink}/{text}/{2} for a numbered step
+\newcommand{\legend}[2]{%
+  \coordinate (TF@at) at #1;
+  \foreach \TF@look/\TF@text/\TF@number in {#2}{%
+    \expandafter\TF@entry\expandafter{\TF@look}%
+    \node[note, anchor=west, one line] (TF@said) at ([xshift=2.4em]TF@at) {\TF@text};
+    \coordinate (TF@at) at ([xshift=1.2em]TF@said.east);}}
+\newcommand{\TF@entry}[1]{%
+  \in@{flow}{#1}\ifin@
+    \draw[#1] ([xshift=.2em]TF@at) -- ++(1.9em,0);
+  \else\in@{step}{#1}\ifin@
+    \node[#1, anchor=east] at ([xshift=2.1em]TF@at) {\TF@number};
+  \else
+    \node[#1, anchor=east] at ([xshift=2.1em]TF@at) {};
+  \fi\fi}
+\endinput

@@ -19,6 +19,10 @@ interface Props {
 
 export function Explanation({ figure, onAsk }: Props) {
   const { explanation, results, name } = figure;
+  const request: TextKey =
+    figure.kind === "diagram"
+      ? "Explain the diagram {name}: its parts in the order of the arrows, and what the colours and the lines mean."
+      : "Explain the figure {name}: axes, data, transformations and what it shows. Add to the script the numerical results you need, without changing the drawing.";
   if (!figure.rendered_at) return null;
   if (!explanation) {
     return (
@@ -27,14 +31,7 @@ export function Explanation({ figure, onAsk }: Props) {
         <button
           type="button"
           className="button small"
-          onClick={() =>
-            onAsk(
-              t(
-                "Explain the figure {name}: axes, data, transformations and what it shows. Add to the script the numerical results you need, without changing the drawing.",
-                { name },
-              ),
-            )
-          }
+          onClick={() => onAsk(t(request, { name }))}
         >
           {t("Ask for the explanation")}
         </button>

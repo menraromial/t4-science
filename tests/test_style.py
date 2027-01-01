@@ -11,9 +11,9 @@ import pytest
 from conftest import SCRIPT
 from pydantic import ValidationError
 
-from t4science.agents.prompt import gallery, gallery_source
 from t4science.figures.explanation import Explanation
 from t4science.figures.live import LiveFigures
+from t4science.figures.models import diagrams, gallery, source_of
 from t4science.figures.store import FigureStore
 from t4science.figures.style import Style
 from t4science.project import Project
@@ -215,9 +215,9 @@ def test_explanation_knows_that_colors_changed(store: FigureStore) -> None:
     assert store.get("f").explanation_restyled
 
 
-@pytest.mark.parametrize("name", sorted(gallery()))
+@pytest.mark.parametrize("name", sorted(set(gallery()) - set(diagrams())))
 def test_every_setting_applies_to_every_gallery_figure(project: Project, name: str) -> None:
-    source = gallery_source(name)
+    source = source_of(name)
     assert source is not None
     store = FigureStore(project)
     store.write_script(

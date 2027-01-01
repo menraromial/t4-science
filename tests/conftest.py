@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -22,6 +23,14 @@ ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
 {extra}
 t4.export(fig)
 """
+
+
+@pytest.fixture(autouse=True)
+def documents_folder(tmp_path_factory: pytest.TempPathFactory, monkeypatch: Any) -> Path:
+    """Documents of the user, far from the real ones."""
+    place = tmp_path_factory.mktemp("documents")
+    monkeypatch.setenv("XDG_DOCUMENTS_DIR", str(place))
+    return place
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-import { BookText, Check, ChevronRight, CircleAlert, Copy, FileText, FolderOpen, FolderPlus, Globe, Palette, X } from "lucide-react";
+import { BookText, Check, ChevronRight, CircleAlert, Copy, FileText, FolderOpen, FolderPlus, Globe, Palette, Shapes, X } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 import { message, type ChatItem, type ProjectApi } from "./api";
 import { SentFiles } from "./Attachments";
@@ -16,11 +16,15 @@ const TOOLS: Record<string, TextKey> = {
   read_figure: "Reads again",
   write_figure: "Produces",
   explain_figure: "Explains",
+  diagram_help: "Opens the library of diagrams",
+  name_project: "Names the project:",
+  write_diagram: "Draws",
   view_figure: "Looks at",
   list_styles: "Looks at the figure styles",
   list_fonts: "Looks at the fonts",
   use_style: "Changes the style:",
   save_style: "Writes the style",
+  save_model: "Keeps the model",
   read_document: "Reads",
   view_page: "Looks at",
   add_folder: "Adds the folder",
@@ -152,6 +156,12 @@ const REQUESTS: Record<string, { icon: typeof Globe; title: TextKey; hint: TextK
     hint: "You will find it in the settings, where you can change or delete it. Valid for this style, in this conversation.",
     done: "Saving a figure style",
   },
+  model: {
+    icon: Shapes,
+    title: "The agent asks to keep this diagram as a model",
+    hint: "The next diagrams of all your projects can start from it. You can delete it in the window of a new diagram.",
+    done: "Keeping a model of diagram",
+  },
   "document-style": {
     icon: BookText,
     title: "The agent asks to save this document style",
@@ -237,6 +247,7 @@ interface StepsProps {
   onDocument: (name: string) => void;
 }
 
+const DRAWN = new Set(["write_figure", "write_diagram"]);
 const WRITTEN = new Set(["create_document", "write_source", "edit_source", "compile_document"]);
 
 /** Actions of the agent: the last one while it works, the whole list on request. */
@@ -244,7 +255,7 @@ function Steps({ steps, current, api, onFigure, onDocument }: StepsProps) {
   const [open, setOpen] = useState(false);
   const last = steps[steps.length - 1]!;
   const made = new Map(
-    steps.filter((s) => s.tool === "write_figure" && s.status === "ok").map((s) => [s.figure, s.at]),
+    steps.filter((s) => DRAWN.has(s.tool) && s.status === "ok").map((s) => [s.figure, s.at]),
   );
   const written = new Map(
     steps.filter((s) => WRITTEN.has(s.tool) && s.status === "ok").map((s) => [s.document, s.at]),

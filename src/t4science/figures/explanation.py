@@ -25,6 +25,7 @@ from t4science.i18n import Language
 from t4science.project import Mode
 
 SECTIONS: Final = ("summary", "reading", "data", "transformations", "findings", "limits")
+OF_DATA: Final = ("data", "transformations", "findings")
 FOLDER: Final = "explanations"
 MAX_RESULTS: Final = 40
 GROUP: Final = "group"
@@ -64,9 +65,10 @@ class Explanation(BaseModel):
     title: str = Field(default="", max_length=200)  # used in a report
     summary: str = Field(min_length=1, max_length=2000)
     reading: str = Field(min_length=1, max_length=8000)
-    data: str = Field(min_length=1, max_length=8000)
-    transformations: str = Field(min_length=1, max_length=8000)
-    findings: str = Field(min_length=1, max_length=8000)
+    # a diagram shows no data: these three are only for the other figures
+    data: str = Field(default="", max_length=8000)
+    transformations: str = Field(default="", max_length=8000)
+    findings: str = Field(default="", max_length=8000)
     limits: str = Field(default="", max_length=8000)
 
 

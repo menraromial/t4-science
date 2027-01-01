@@ -26,10 +26,11 @@ from pydantic import Field, ValidationError
 from t4science import fonts, web
 from t4science.agents.confine import PRIVATE
 from t4science.agents.gate import USER_SECONDS, Gate
-from t4science.agents.prompt import gallery, gallery_source, kit_help
+from t4science.agents.prompt import diagram_help, kit_help
 from t4science.data import documents, office, reader
 from t4science.errors import InvalidInputError, NotFoundError, T4Error
 from t4science.figures.explanation import Explanation, describe_results
+from t4science.figures.models import ModelLibrary, diagrams, gallery, source_of
 from t4science.figures.report import for_agent
 from t4science.figures.store import FigureStore
 from t4science.figures.templates import Look, Template
@@ -37,7 +38,7 @@ from t4science.latex.log import Problem
 from t4science.latex.store import PLACE, Compiled, DocumentStore
 from t4science.latex.styles import MAX_BYTES, DocumentStyles
 from t4science.latex.toolchain import Setup, Toolchain
-from t4science.project import APP_DIR, Project, walk
+from t4science.project import APP_DIR, Mode, Project, walk
 
 MAX_BATCH = 60
 SAMPLE_ROWS = 8
@@ -170,8 +171,8 @@ def _latex(gate: Gate) -> Setup:
 def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
     """Build the tool server of a project."""
     server = FastMCP("t4")
-    store = FigureStore(project)
     gate = gate or Gate()
+    store = FigureStore(project, latex=partial(_latex, gate))
     texts = DocumentStore(project, store, partial(_latex, gate))
     last_page: dict[str, web.Page] = {}
 
@@ -181,6 +182,10 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
                 "Protected project: this content cannot be passed on to you. "
                 "The user can switch the project to open mode."
             )
+
+    def mode_of(figure: str) -> Mode:
+        """A diagram holds no data: nothing of it is hidden, even in a protected project."""
+        return "open" if store.kind(figure) == "diagram" else project.mode()
 
     def is_outside(name: str) -> bool:
         return name.startswith(("/", "~"))
@@ -326,6 +331,14 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         return [_json({"measured": shown.look}), Image(data=shown.png, format="png")]
 
     @server.tool()
+    def name_project(title: str) -> str:
+        """Give a title to a new project that has none yet, from what the user asks for.
+
+        Two to five words, in the language of the user, which say the subject and not the task.
+        """
+        return _json({"ok": True, "title": gate.ask("title", title)})
+
+    @server.tool()
     def add_folder(folder: str) -> str:
         """Add a folder to the project, so that scripts can read its files. Give its full path.
 
@@ -359,18 +372,30 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
             answer["pictures"] = [f"{text}: {url}" for text, url in found.images]
         return _json(answer)
 
+    def kept() -> ModelLibrary:
+        """Models of diagrams, with those of the user when the application is there."""
+        try:
+            return ModelLibrary(Path(gate.ask("library", "")))
+        except T4Error:
+            return ModelLibrary(project.app_dir / ".no-settings")
+
     @server.tool(name="kit_help")
     def kit_reference() -> str:
         """Functions available to scripts (t4fig and paperfig) and list of the gallery models."""
-        models = "\n".join(f"- {name}: {doc}" for name, doc in gallery().items())
-        return f"{kit_help()}\n\n# Gallery models\n{models}"
+        models = {name: doc for name, doc in gallery().items() if name not in diagrams()}
+        return f"{kit_help()}\n\n# Gallery models\n{_listed(models)}"
+
+    @server.tool(name="diagram_help")
+    def diagram_reference() -> str:
+        """Styles and commands of the library of diagrams (t4diagram), and list of its models."""
+        return f"{diagram_help()}\n\n# Models, to open with read_model\n{_listed(kept().listed())}"
 
     @server.tool()
     def read_model(name: str) -> str:
-        """Give the code of a gallery model, to adapt to the data of the project."""
-        source = gallery_source(name)
-        if source is None:
-            raise NotFoundError("Unknown model. Models: {names}", names=", ".join(gallery()))
+        """Give the code of a gallery model, to adapt to the data or the system of the project."""
+        source = source_of(name)
+        if source is None or name in diagrams():
+            return kept().source_of(name)
         return f"# Replace the synthetic data of this model with those of the project.\n{source}"
 
     @server.tool()
@@ -384,6 +409,7 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         figure = store.get(name)
         return _json(
             {
+                "kind": figure.kind,
                 "style": {"id": figure.template, "name": figure.template_name},
                 "width": figure.width,
                 "style_changed_since_the_drawing": figure.template_changed,
@@ -405,13 +431,44 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         `name`: lowercase letters without accents, digits and hyphens, e.g. "power-performance".
         Use the same name to change a figure; the former version is kept.
         """
-        store.write_script(name, script)
+        store.write_script(name, script, "plot")
         result = store.run(name)
         answer = for_agent(result, project.mode())
         figure = store.get(name)
         if result.ok and (figure.explanation is None or figure.explanation_stale):
             answer["next"] = "Once the figure is final, call explain_figure."
         return _json(answer)
+
+    @server.tool()
+    def write_diagram(name: str, source: str) -> str:
+        """Save the TikZ source of a diagram, compile it and return the inspection report.
+
+        A diagram shows how something works: a system, a pipeline, a protocol, a network, hardware.
+        It is a figure like the others, with a name of the same form, a style and versions.
+        `source` is a whole LaTeX document, as in the models of diagram_help. It reads no file.
+        """
+        store.write_script(name, source, "diagram")
+        answer = for_agent(store.run(name), "open")
+        figure = store.get(name)
+        if answer["ok"]:
+            answer.pop("results")
+            answer["next"] = "Look at it with view_figure."
+            if figure.explanation is None or figure.explanation_stale:
+                answer["next"] += " Once it is final, call explain_figure."
+        return _json(answer)
+
+    @server.tool()
+    def save_model(figure: str, name: str, description: str) -> str:
+        """Keep a diagram as a model of the user, to draw the next ones from it in any project.
+
+        The user is asked. `name` is short, and the name of an existing model replaces it.
+        `description` says in one sentence what the form is good for, not what this diagram shows.
+        """
+        if store.kind(figure) != "diagram":
+            raise InvalidInputError("Only a diagram can be kept as a model.")
+        target = " ".join(name.split())[:80]
+        identifier = gate.ask("model", target, figure=figure, description=description)
+        return _json({"ok": True, "id": identifier})
 
     @server.tool()
     def list_styles() -> str:
@@ -428,7 +485,7 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         """Draw a figure again with another style, given by its identifier in list_styles."""
         decimal_comma = store.get(figure).decimal_comma
         store.set_format(figure, style, width, decimal_comma=decimal_comma)
-        return _json(for_agent(store.run(figure), project.mode()))
+        return _json(for_agent(store.run(figure), mode_of(figure)))
 
     @server.tool()
     def save_style(
@@ -477,9 +534,9 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         name: str,
         summary: str,
         reading: str,
-        data: str,
-        transformations: str,
-        findings: str,
+        data: str = "",
+        transformations: str = "",
+        findings: str = "",
         limits: str = "",
         title: str = "",
     ) -> str:
@@ -493,6 +550,8 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         and the meaning of each symbol.
         `findings`: what the figure shows, with numbers.
         `limits`: what the figure does not allow to conclude, if useful.
+        For a diagram, `reading` describes its parts in the order of the arrows and says what each
+        colour and line means. Leave out `data`, `transformations` and `findings`.
         `title`: a few words without a final dot, used as a heading in a report or on a slide.
         A computed number is quoted by its marker, e.g. "[[median#1]]", also valid inside a formula.
         It is replaced by the value and its unit. "[[group#1]]" gives the name of the group.
@@ -516,8 +575,12 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
 
     @server.tool()
     def view_figure(name: str) -> Image:
-        """Show the image of a figure, to judge the result. Refused if the project is protected."""
-        require_open()
+        """Show the image of a figure, to judge the result.
+
+        If the project is protected, only diagrams can be shown: they hold no data.
+        """
+        if store.kind(name) != "diagram":
+            require_open()
         return Image(data=shrink_png(store.export(name, "figure.png")), format="png")
 
     # --- documents ------------------------------------------------------------
@@ -682,6 +745,10 @@ def build_server(project: Project, gate: Gate | None = None) -> FastMCP:
         return _json({"ok": True, "id": identifier})
 
     return server
+
+
+def _listed(models: dict[str, str]) -> str:
+    return "\n".join(f"- {name}: {doc}" for name, doc in models.items())
 
 
 def _names(texts: DocumentStore, document: str) -> list[str]:

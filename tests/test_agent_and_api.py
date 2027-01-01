@@ -13,6 +13,7 @@ from conftest import SCRIPT
 from fastapi.testclient import TestClient
 from mcp.server.fastmcp.exceptions import ToolError
 
+from t4science.agents.acp import TOOLS
 from t4science.agents.base import (
     AgentEvent,
     AgentRequest,
@@ -22,10 +23,11 @@ from t4science.agents.base import (
     ToolStarted,
 )
 from t4science.agents.claude import parse_line
-from t4science.agents.prompt import gallery, kit_help
+from t4science.agents.prompt import diagram_help, kit_help
 from t4science.api.app import create_app
 from t4science.chat import Choice, Conversation
 from t4science.errors import BusyError
+from t4science.figures.models import gallery
 from t4science.mcp_server import build_server
 from t4science.project import Project
 from t4science.workspace import Workspace, project_id
@@ -92,6 +94,14 @@ def test_kit_help_lists_functions_and_gallery() -> None:
     assert "export(fig)" in kit_help()
     assert "error_curve(" in kit_help()
     assert "tradeoff" in gallery()
+    assert "\\newcommand{\\panel}" in diagram_help()
+    assert "TF@entry}[1]" not in diagram_help()
+
+
+def test_every_tool_of_the_application_is_recognised(project: Project) -> None:
+    offered = asyncio.run(build_server(project).list_tools())
+
+    assert {tool.name for tool in offered} == set(TOOLS)
 
 
 def test_claude_stream_is_translated() -> None:

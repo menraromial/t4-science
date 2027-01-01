@@ -1,4 +1,5 @@
-import type { DocumentChanges, DocumentDraft, DocumentList, DocumentStyle, DocumentStyleDraft, Place, TextDocument } from "./documents";
+import type { DiagramEdit, DiagramElement, Sketch } from "./diagram";
+import type { DocumentChanges, DocumentDraft, DocumentList, DocumentStyle, DocumentStyleDraft, Place, Problem, TextDocument } from "./documents";
 import type { FigureStyle, FigureStyleDraft } from "./figureStyle";
 import { t, type Language } from "./i18n";
 import type { Preview as FigurePreview, Style } from "./style";
@@ -35,6 +36,8 @@ export interface Project {
   root: string;
   folders: { alias: string; path: string }[];
   opened: number;
+  /** Its folder was made by the application: the user gave none. */
+  own: boolean;
   available: boolean;
   conversations: ConversationSummary[];
   figures: string[];
@@ -71,6 +74,8 @@ export interface Folder {
 
 export interface Figure {
   name: string;
+  /** A plot is a Python script that reads data, a diagram is a drawing in TikZ. */
+  kind: "plot" | "diagram";
   script: string;
   template: string;
   template_name: string;
@@ -89,6 +94,20 @@ export interface Figure {
     restyled: boolean;
     sections: { id: SectionId; text: string }[];
   } | null;
+  /** Names of the files that can be downloaded. */
+  exports: string[];
+  /** Where the blocks and the lines of a diagram are on its image. */
+  sketch?: Sketch | null;
+  /** The same blocks and lines, as the source has them. */
+  elements?: DiagramElement[];
+}
+
+/** Model of a diagram, to start from. Those of the user have a name. */
+export interface DiagramModel {
+  id: string;
+  name: string;
+  description: string;
+  own: boolean;
 }
 
 export interface Column {
@@ -127,9 +146,13 @@ export interface DataFile {
 export interface RunResult {
   ok: boolean;
   output: string;
+  /** What is wrong in the source of a diagram. */
+  problems: Problem[];
 }
 
 export interface StyleState {
+  /** False for a diagram, whose look is in its source. */
+  editable: boolean;
   style: Style;
   preview: FigurePreview | null;
 }
@@ -266,6 +289,8 @@ export interface Preferences {
   instructions: string;
   voice: Voice;
   latex: Latex;
+  /** Where the projects without a folder are made. Empty for the usual place. */
+  projects_folder: string;
 }
 
 export interface Settings extends Preferences {
@@ -275,6 +300,8 @@ export interface Settings extends Preferences {
   answer_languages: string[];
   /** Font of the figures whose style names none. */
   kit_font: string;
+  /** Full path of the folder of the new projects. */
+  projects_place: string;
   version: string;
 }
 
@@ -363,6 +390,8 @@ export const api = {
 
   createProject: (folders: string[], name: string) =>
     request<Project>("POST", "/api/projects", { folders, name }),
+  /** Create a project from a first message, without choosing a folder. */
+  begin: (body: Message) => request<{ project: string; conversation: string }>("POST", "/api/projects/start", body),
   openProject: (id: string) => request<Project>("POST", `/api/projects/${id}/open`),
   changeProject: (id: string, changes: ProjectChanges) =>
     request<Project>("PUT", `/api/projects/${id}`, changes),
@@ -373,6 +402,13 @@ export const api = {
     request<{ id: string }>("PUT", `/api/styles/${id}`, draft),
   removeStyle: (id: string) => request<void>("DELETE", `/api/styles/${id}`),
   fonts: () => request<FontList>("GET", "/api/styles/fonts"),
+
+  diagrams: () => request<DiagramModel[]>("GET", "/api/diagrams"),
+  diagramPicture: (id: string) => `/api/diagrams/${id}/picture`,
+  removeDiagramModel: (id: string) => request<void>("DELETE", `/api/diagrams/${id}`),
+  /** Source after changes made on the image. Nothing is saved. */
+  editDiagram: (source: string, edits: DiagramEdit[]) =>
+    request<{ source: string; elements: DiagramElement[] }>("POST", "/api/diagrams/edit", { source, edits }),
 
   documentStyles: () => request<DocumentStyle[]>("GET", "/api/document-styles"),
   addDocumentStyle: (draft: DocumentStyleDraft) =>
@@ -426,11 +462,17 @@ export function projectApi(id: string) {
 
     figures: () => request<string[]>("GET", `${base}/figures`),
     figure: (name: string) => request<Figure>("GET", `${base}/figures/${name}`),
-    saveScript: (name: string, script: string) =>
-      request<RunResult>("PUT", `${base}/figures/${name}/script`, { script }),
+    /** `by_hand`: changed on the image. Such changes are kept as one version. */
+    saveScript: (name: string, script: string, by_hand = false) =>
+      request<RunResult>("PUT", `${base}/figures/${name}/script`, { script, by_hand }),
+    /** Keep a diagram as a model for every project. */
+    keepModel: (name: string, model: string, description: string) =>
+      request<{ id: string }>("POST", `${base}/figures/${name}/model`, { name: model, description }),
     setFormat: (name: string, template: string, width: string, decimal_comma: boolean) =>
       request<RunResult>("PUT", `${base}/figures/${name}/format`, { template, width, decimal_comma }),
     restore: (name: string) => request<RunResult>("POST", `${base}/figures/${name}/restore`),
+    createDiagram: (name: string, model: string) =>
+      request<RunResult & { name: string }>("POST", `${base}/figures`, { name, model }),
     style: (name: string) => request<StyleState>("GET", `${base}/figures/${name}/style`),
     setStyle: (name: string, style: Style) =>
       request<RunResult & StyleState>("PUT", `${base}/figures/${name}/style`, style),

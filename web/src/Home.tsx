@@ -1,10 +1,15 @@
-import { FolderPlus, FolderX, PanelLeft, Plus } from "lucide-react";
-import { projectApi, type Project } from "./api";
+import { ChevronDown, Folder, FolderX, PanelLeft, PenLine, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { api, projectApi, type Choice, type Project } from "./api";
 import type { SidebarState } from "./App";
+import { givenFiles, type Attachment } from "./Attachments";
+import { Composer } from "./Composer";
+import { usable, usual, withChoice } from "./Conversation";
 import { ago, count, t } from "./i18n";
 import { ProjectMenu } from "./ProjectMenu";
+import { go } from "./router";
 import { useShared } from "./shared";
-import { IconButton } from "./ui";
+import { IconButton, Menu, MenuChoice, MenuTitle } from "./ui";
 
 interface Props {
   projects: Project[];
@@ -13,7 +18,7 @@ interface Props {
   onEdit: (project: Project) => void;
 }
 
-/** First screen: nothing is opened until a project is chosen. */
+/** First screen: the projects, and a message box that starts a new one. */
 export function Home({ projects, sidebar, onCreate, onEdit }: Props) {
   const recent = [...projects].sort((a, b) => lastUse(b) - lastUse(a));
   return (
@@ -21,40 +26,125 @@ export function Home({ projects, sidebar, onCreate, onEdit }: Props) {
       {!sidebar.open && (
         <IconButton className="home-toggle" icon={PanelLeft} label={t("Show the sidebar (Ctrl+B)")} onClick={sidebar.toggle} />
       )}
-      <div className="home-inner">
-        {projects.length === 0 ? (
-          <div className="home-empty">
-            <span className="badge-icon">
-              <FolderPlus size={24} aria-hidden="true" />
-            </span>
-            <h1>{t("Create your first project")}</h1>
-            <p>
-              {t(
-                "A project groups the folders that hold your data. The figures go into a subfolder named t4-figures, and your files are not modified.",
-              )}
-            </p>
-            <button type="button" className="button primary big" onClick={onCreate}>
-              <Plus size={16} aria-hidden="true" />
-              {t("New project")}
-            </button>
-          </div>
-        ) : (
-          <>
-            <header className="home-head">
-              <h1>{t("Your projects")}</h1>
-              <button type="button" className="button primary" onClick={onCreate}>
+      <div className="home-scroll">
+        <div className="home-inner">
+          {projects.length === 0 ? (
+            <div className="home-empty">
+              <span className="badge-icon">
+                <PenLine size={24} aria-hidden="true" />
+              </span>
+              <h1>{t("What do you want to make?")}</h1>
+              <p>
+                {t(
+                  "Describe a diagram, a figure or a document below. The project is created by itself, the agent gives it a title, and you can add folders later.",
+                )}
+              </p>
+              <button type="button" className="button" onClick={onCreate}>
                 <Plus size={16} aria-hidden="true" />
-                {t("New project")}
+                {t("Start from a folder of data")}
               </button>
-            </header>
-            <ul className="cards">
-              {recent.map((project) => (
-                <Card key={project.id} project={project} onEdit={onEdit} />
-              ))}
-            </ul>
-          </>
-        )}
+            </div>
+          ) : (
+            <>
+              <header className="home-head">
+                <h1>{t("Your projects")}</h1>
+                <button type="button" className="button primary" onClick={onCreate}>
+                  <Plus size={16} aria-hidden="true" />
+                  {t("New project")}
+                </button>
+              </header>
+              <ul className="cards">
+                {recent.map((project) => (
+                  <Card key={project.id} project={project} onEdit={onEdit} />
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
+      <Beginning projects={recent.filter((p) => p.available)} />
+    </div>
+  );
+}
+
+interface Draft {
+  text: string;
+  files: Attachment[];
+  choice: Choice | null;
+}
+const EMPTY: Draft = { text: "", files: [], choice: null };
+/** What was being written here, until the page is closed. */
+let kept = EMPTY;
+
+/** First message of a project that does not exist yet, or of a conversation in another one. */
+function Beginning({ projects }: { projects: Project[] }) {
+  const { settings, setSettings, report } = useShared();
+  const [draft, setDraft] = useState(kept);
+  const [target, setTarget] = useState("");
+  useEffect(() => void (kept = draft), [draft]);
+  const change = (part: (now: Draft) => Partial<Draft>) => setDraft((now) => ({ ...now, ...part(now) }));
+  const choice = usable(draft.choice, settings.providers) ?? usual(settings);
+  const chosen = projects.find((p) => p.id === target);
+
+  const send = async () => {
+    const files = givenFiles(draft.files);
+    const figure = chosen?.figures[0] ?? ""; // the latest, which its screen also opens on
+    const body = { text: draft.text, ...choice, figure, document: "", attach_image: false, files };
+    try {
+      const begun = chosen
+        ? { project: chosen.id, conversation: (await projectApi(chosen.id).start(body)).id }
+        : await api.begin(body);
+      // the server starts the next conversations with this choice
+      setSettings((now) => now && withChoice(now, choice));
+      kept = EMPTY;
+      setDraft(EMPTY);
+      go(begun.project, begun.conversation);
+    } catch (e) {
+      report(e);
+    }
+  };
+
+  const destination = (
+    <Menu
+      align="start"
+      side="top"
+      trigger={
+        <button type="button" className="button quiet small destination" title={t("Where this message goes")}>
+          {chosen ? <Folder size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+          <span className="label">{chosen?.name ?? t("New project")}</span>
+          <ChevronDown size={13} aria-hidden="true" />
+        </button>
+      }
+    >
+      <MenuTitle>{t("Where this message goes")}</MenuTitle>
+      <MenuChoice
+        value={chosen?.id ?? ""}
+        options={[
+          { value: "", label: t("New project"), hint: t("The agent gives it a title") },
+          ...projects.map((p) => ({ value: p.id, label: p.name })),
+        ]}
+        onChange={setTarget}
+      />
+    </Menu>
+  );
+  return (
+    <div className="write">
+      <Composer
+        text={draft.text}
+        onText={(next) => change((now) => ({ text: next(now.text) }))}
+        files={draft.files}
+        onFiles={(next) => change((now) => ({ files: next(now.files) }))}
+        focus={0}
+        choice={choice}
+        onChoice={(picked) => change(() => ({ choice: picked }))}
+        running={false}
+        shown=""
+        attachable={false}
+        before={projects.length > 0 && destination}
+        placeholder={t("Describe a diagram, a figure or a document")}
+        onSend={send}
+        onStop={() => undefined}
+      />
     </div>
   );
 }
@@ -93,7 +183,7 @@ function Card({ project, onEdit }: { project: Project; onEdit: (project: Project
         <small>
           {[
             conversations.length > 0 && count(conversations.length, "{n} conversation", "{n} conversations"),
-            folders.length > 0 && count(folders.length + 1, "{n} folder", "{n} folders"),
+            folders.length > 0 && count(folders.length + (project.own ? 0 : 1), "{n} folder", "{n} folders"),
             ago(lastUse(project), "long"),
           ]
             .filter(Boolean)

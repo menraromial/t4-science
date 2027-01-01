@@ -5,7 +5,7 @@ import { usual } from "./Conversation";
 import { useUpdates } from "./desktop";
 import { Home } from "./Home";
 import { setLanguage, t } from "./i18n";
-import { ProjectDialog } from "./ProjectDialog";
+import { AddFolderDialog, ProjectDialog } from "./ProjectDialog";
 import { ProjectScreen } from "./ProjectScreen";
 import { remember, remembered } from "./remember";
 import { go, useRoute } from "./router";
@@ -30,6 +30,7 @@ export function App() {
   const [connected, setConnected] = useState(true);
   const [section, setSection] = useState<Section | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
+  const [growing, setGrowing] = useState<Project | null>(null);
   const [question, setQuestion] = useState<(Question & { answer: (yes: boolean) => void }) | null>(null);
   const [notice, setNotice] = useState("");
   const catalogs = useCatalogs();
@@ -81,6 +82,7 @@ export function App() {
         configure: (wanted = "general") => setSection(wanted),
         projects,
         current: opened,
+        addFolder: setGrowing,
         start: async (id, text, files, document = "") => {
           const body = { text, ...usual(settings), figure: "", document, attach_image: false, files };
           const created = await projectApi(id).start(body);
@@ -178,6 +180,7 @@ export function App() {
             onClose={() => setEditing(null)}
           />
         )}
+        {growing && <AddFolderDialog project={growing} onClose={() => setGrowing(null)} />}
         {question && (
           <Confirm
             question={question}

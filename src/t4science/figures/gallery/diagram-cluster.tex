@@ -1,0 +1,39 @@
+% System whose parts are drawn as what they are: users, scheduler, cache, machines, predictor.
+\documentclass{standalone}
+\usepackage{t4diagram}
+% an object of our own: a machine with the containers that it holds
+\newobject{worker}{tint8}{7}{5.2}{
+  \draw[filled, rounded corners=.2em] (-3.4,-2.5) rectangle (3.4,2.5);
+  \draw[filled=dim, rounded corners=.2em] (-3.4,1.65) rectangle (3.4,2.5);
+  \fill[deep] (-2.9,2.07) circle[radius=.17] (-2.35,2.07) circle[radius=.17];
+  \foreach \x in {-2.05,0,2.05} {
+    \draw[filled=white] (\x,1.15) -- (\x+.85,.7) -- (\x,.25) -- (\x-.85,.7) -- cycle;
+    \draw[filled=lit] (\x-.85,.7) -- (\x,.25) -- (\x,-.7) -- (\x-.85,-.25) -- cycle;
+    \draw[filled=dim] (\x+.85,.7) -- (\x,.25) -- (\x,-.7) -- (\x+.85,-.25) -- cycle;}
+  \draw[filled=white] (-2.9,-1.95) rectangle (2.9,-1.3);
+  \fill[dim] (-2.9,-1.95) rectangle (.9,-1.3);
+  \draw[fine] (-2.9,-1.95) rectangle (2.9,-1.3);}
+\begin{document}
+\begin{diagram}
+  \node[people=tint8] (users) {Users};
+  \node[queue=tint4, right=4.2em of users] (queue) {Pending jobs};
+  \node[scheduler=tint1, right=4.2em of queue] (scheduler) {Scheduler};
+  \node[cache=tint2, right=7.5em of scheduler] (cache) {Cache};
+  \node[forecast=tint3, right=6em of cache] (predictor) {Predictor};
+  \node[worker=tint8, below=3.6em of scheduler, xshift=-9em] (one) {Node 1};
+  \node[worker=tint8, below=3.6em of scheduler] (two) {Node 2};
+  \node[worker=tint8, below=3.6em of scheduler, xshift=9em] (three) {Node 3};
+  \node[storage=tint6] (history) at (predictor |- three) {Measures};
+  \begin{scope}[on background layer]
+    \node[region=series8, fit=(one)(two)(three)] (cluster) {};
+  \end{scope}
+  \draw[flow] (users) -- (queue);
+  \draw[flow] (queue) -- (scheduler);
+  \draw[flow] ([yshift=.6em]scheduler.east) -- node[above, note] {query} ([yshift=.6em]cache.west);
+  \draw[flow] ([yshift=-.6em]cache.west) -- node[below, note] {hit} ([yshift=-.6em]scheduler.east);
+  \draw[flow] (cache) -- node[above, note] {miss} (predictor);
+  \draw[flow] (scheduler) -- node[right, note] {place} (cluster);
+  \draw[flow] (cluster.east |- history) -- node[above, note] {energy, time} (history);
+  \draw[flow] (history) -- node[right, note] {train} (predictor);
+\end{diagram}
+\end{document}

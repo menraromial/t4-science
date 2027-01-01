@@ -1,0 +1,45 @@
+% Hardware of a machine: host, memory, accelerators in several copies, and one of them enlarged.
+\documentclass{standalone}
+\usepackage{t4diagram}
+\begin{document}
+\begin{diagram}
+  % host
+  \foreach \i in {0,1,2,3}{
+    \node[chip=tint8, minimum width=3em] (core\i) at (0,-.62*\i) {Core};
+    \node[chip=tint8, minimum width=2.2em, right=.35em of core\i] (own\i) {L2};}
+  \node[chip=container, fit=(own0)(own3), inner sep=0pt, minimum width=1.6em, right=.5em of own1.south east,
+    anchor=west, label={[note, rotate=90]center:Shared cache}] (shared) {};
+  \node[heading, above=.5em of core0.north west, anchor=south west] (title) {Host};
+  % memory and device
+  \node[box=white, stack, minimum width=8em, minimum height=2.6em] (memory) at (5,.15)
+    {Main memory\\$\times\,m$};
+  \node[box=tint7, stack=tint7, minimum width=8em, minimum height=2.6em] (device) at (5,-2)
+    {Accelerator\\$\times\,n$};
+  % detail of the device
+  \foreach \i in {0,...,3}{
+    \node[box=tint8, minimum width=4em] (bank\i) at (9.3+1.5*\i,0) {Bank};
+    \foreach \j in {0,1}
+      \node[box=white, minimum width=4em, minimum height=1.6em] (unit\i\j)
+        at (9.3+1.5*\i,-.85-.62*\j) {Unit};}
+  \node[block=tint4, minimum width=9.4em] (control) at ($(bank0)!.5!(bank1)+(0,-2.45)$) {Controller};
+  \node[block=white, minimum width=9.4em] (sensor) at ($(bank2)!.5!(bank3)+(0,-2.45)$) {Sensor};
+  \node[heading, above=.5em of bank0.north west, anchor=south west] (detail) {Accelerator, in detail};
+
+  \begin{scope}[on background layer]
+    \node[group, fit=(title)(core0)(core3)(shared)] (host) {};
+    \node[group, fill=tint7!60, fit=(detail)(bank0)(bank3)(control)(sensor)] (zoom) {};
+    \draw[link=grey, dashed] ([shift={(.5em,.5em)}]device.north east) -- (zoom.north west)
+      (device.south east) -- (zoom.south west);
+  \end{scope}
+  \draw[two-way flow] (host.east |- memory) -- node[above, note] {bus} (memory);
+  \draw[two-way flow] (host.east |- device) -- node[above, note] {link} (device);
+
+  % measure and control loop
+  \node[block=tint1, minimum width=10em] (agent) at (5,-4.1) {Measurement agent};
+  \draw[flow, turning] (sensor.south) |- node[pos=.3, step] {1} ([yshift=-.5em]agent.east);
+  \draw[dashed flow=deep3, turning] ([yshift=.5em]agent.east) -| node[pos=.75, step=series3] {2}
+    (control.south);
+  \legend{([yshift=-3.2em]host.south west |- agent)}{{step=ink}/power read every second/1,
+    {step=series3}/limit sent to the device/2}
+\end{diagram}
+\end{document}

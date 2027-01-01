@@ -30,6 +30,8 @@ KIT_FILES = (
     "t4style.py",
     "t4worker.py",
     "paperfig.py",
+    "t4diagram.sty",
+    "t4objects.tex",
     "figpapier.py",
 )
 GENERAL: Final = "article"  # style of a figure for which nothing was chosen

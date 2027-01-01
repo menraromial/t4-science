@@ -10,6 +10,7 @@ from fastapi import APIRouter
 from t4science import __version__, fonts
 from t4science.agents.providers import PRESETS
 from t4science.api.schemas import CheckProvider, ProviderDraft, SetChoice, SetPreferences
+from t4science.places import projects_folder
 from t4science.settings import ANSWER_LANGUAGES, Provider, merged_secrets, validated
 from t4science.workspace import Workspace
 
@@ -37,6 +38,7 @@ def router(workspace: Workspace) -> APIRouter:
             "presets": PRESETS,
             "answer_languages": list(ANSWER_LANGUAGES),
             "kit_font": fonts.kit(),
+            "projects_place": str(projects_folder(current.projects_folder)),
             "version": __version__,
         }
 
