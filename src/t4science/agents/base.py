@@ -23,6 +23,7 @@ class AgentRequest:
     image_png: bytes | None = None
     history: str = ""
     other_folders: tuple[str, ...] = ()
+    gate: str = ""  # socket of `agents.gate`, where the tools ask for what the user must allow
 
     def opening_prompt(self, instructions: str = "") -> str:
         """Text that opens a new session: instructions, former exchanges, request."""
@@ -104,6 +105,7 @@ class AgentConnector(Protocol):
 
     name: str
     key: str  # a session can only be resumed by an agent with the same key
+    searches: bool  # whether `search` may work
 
     def available(self) -> bool:
         """True if the agent is installed, or reached over the network."""
@@ -119,4 +121,8 @@ class AgentConnector(Protocol):
 
     def run(self, request: AgentRequest) -> AsyncIterator[AgentEvent]:
         """Handle a request. Closing the iterator stops the agent."""
+        ...
+
+    async def search(self, query: str) -> str:
+        """Results of a web search made by the provider, which only receives the query."""
         ...

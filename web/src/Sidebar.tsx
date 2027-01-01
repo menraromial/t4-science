@@ -157,7 +157,7 @@ interface ThreadProps {
 function Thread({ project, conversation, current, unread }: ThreadProps) {
   const { confirm, report } = useShared();
   const [naming, setNaming] = useState(false);
-  const { id, title, running, updated } = conversation;
+  const { id, title, running, waiting, updated } = conversation;
   const requests = projectApi(project.id);
 
   const rename = (wanted: string) => {
@@ -205,7 +205,9 @@ function Thread({ project, conversation, current, unread }: ThreadProps) {
         onDoubleClick={() => setNaming(true)}
       >
         <span className="label">{title || t("Untitled")}</span>
-        {running ? (
+        {waiting ? (
+          <span className="needs-you">{t("Your answer")}</span>
+        ) : running ? (
           <Spinner size={13} />
         ) : unread ? (
           <i className="dot" title={t("New answer")} />

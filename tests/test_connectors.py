@@ -15,7 +15,7 @@ import httpx
 import pytest
 
 from t4science.agents import claude, codex
-from t4science.agents.acp import AcpConnector, permission, tool_name
+from t4science.agents.acp import AcpConnector, AcpError, parse_update, permission, tool_name
 from t4science.agents.base import (
     AgentConnector,
     AgentEvent,
@@ -176,7 +176,63 @@ for _ in range(2):
         asyncio.run(_acp(tmp_path, "print('usage: ...')").catalog())
 
 
+def test_acp_key_is_used_when_the_agent_wants_a_choice(tmp_path: Path) -> None:
+    asking = """
+import json, sys
+signed = False
+for line in sys.stdin:
+    m = json.loads(line)
+    answer = {"result": {"authMethods": [{"id": "web"}, {"id": "gemini-api-key"}]}}
+    if m["method"] == "authenticate":
+        signed = m["params"]["methodId"] == "gemini-api-key"
+    elif m["method"] == "session/new":
+        models = {"availableModels": [{"modelId": "g"}]}
+        refusal = {"error": {"code": -32000, "message": "sign in"}}
+        answer = {"result": {"sessionId": "s", "models": models}} if signed else refusal
+    print(json.dumps({"id": m["id"], **answer}), flush=True)
+"""
+    keyed = _acp(tmp_path, asking, environment={"GEMINI_API_KEY": "k"})
+    assert [m.id for m in asyncio.run(keyed.catalog()).models] == ["", "g"]
+    with pytest.raises(T4Error, match="requires a sign-in"):
+        asyncio.run(_acp(tmp_path, asking, environment={"GEMINI_API_KEY": ""}).catalog())
+
+
+def test_closed_gemini_sign_in_names_its_successor() -> None:
+    said = "This client is no longer supported for Gemini Code Assist for individuals. To ..."
+    error = AcpError("Gemini CLI", -32000, said)
+    assert str(error).startswith("Google has closed Gemini CLI to personal accounts.")
+    assert "Antigravity" in error.localized("fr")
+
+
+def test_antigravity_relays_the_tools_of_the_application() -> None:
+    def call(server: str = "t4", tool: str = "write_figure", **fields: Any) -> dict[str, Any]:
+        given = {"ServerName": server, "ToolName": tool, "Arguments": {"name": "a"}}
+        return {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "c",
+            "name": "call_mcp_tool",
+            "title": f"MCP Tool {tool}",
+            "kind": "execute",
+            "rawInput": given,
+        } | fields
+
+    started = parse_update(call(), new_block=True)
+    assert started == [ToolStarted("c", "write_figure", {"name": "a"})]
+
+    def allowed(asked: dict[str, Any]) -> bool:
+        options = [{"optionId": "yes", "kind": "allow_once"}]
+        answer = permission({"toolCall": asked, "options": options})
+        return bool(answer["outcome"]["outcome"] == "selected")
+
+    assert allowed(call())
+    assert not allowed(call(server="other"))
+    assert not allowed(call(tool="run_command"))
+    assert not allowed(call(name="run_command"))
+    assert not allowed(call(rawInput={"CommandLine": "list_files"}))
+
+
 def test_acp_tool_names_and_permissions() -> None:
+    assert tool_name({"title": "File t4/list_files.json"}) == "File t4/list_files.json"
     assert tool_name({"title": "mcp__t4__write_figure"}) == "write_figure"
     assert tool_name({"title": "t4_view_figure"}) == "view_figure"
     assert tool_name({"title": "Read /etc/hosts"}) == "Read /etc/hosts"

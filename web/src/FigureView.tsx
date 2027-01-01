@@ -6,19 +6,24 @@ import {
   FileText,
   History,
   Palette,
+  PencilLine,
   Play,
+  Plus,
   RulerDimensionLine,
+  Settings2,
   Sparkles,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { message, type Figure, type ProjectApi, type RunResult } from "./api";
 import { Explanation } from "./Explanation";
 import { FigureCanvas } from "./FigureCanvas";
+import { copyOf, grouped, styleName, widthsOf, withEdits, withoutEdits } from "./figureStyle";
+import { FigureStyleDialog } from "./FigureStyleForm";
 import { count, formatNumber, t } from "./i18n";
 import { useShared } from "./shared";
 import type { StyleEditor } from "./style";
-import { Menu, MenuChoice, MenuLine, MenuTitle, Segmented, Spinner, Tip } from "./ui";
+import { Menu, MenuChoice, MenuItem, MenuLine, MenuTitle, Segmented, Spinner, Tip } from "./ui";
 
 const CodeEditor = lazy(() => import("./CodeEditor"));
 const mm = (value: number) => formatNumber(Number(value.toFixed(1)));
@@ -43,6 +48,8 @@ export function FigureView(props: Props) {
   const [below, setBelow] = useState<"explanation" | "code">("explanation");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const [shaping, setShaping] = useState<"change" | "new" | null>(null);
+  const { templates } = useShared().state;
 
   useEffect(() => {
     let current = true;
@@ -53,7 +60,8 @@ export function FigureView(props: Props) {
     return () => {
       current = false;
     };
-  }, [api, name, revision]);
+    // a style that changes can leave the drawing behind
+  }, [api, name, revision, templates]);
 
   const perform = useCallback(
     async (action: () => Promise<RunResult>) => {
@@ -81,14 +89,39 @@ export function FigureView(props: Props) {
     if (await perform(() => api.saveScript(name, script))) setEdited(null);
   };
 
+  const current = templates[figure.template];
+  const redraw = (template: string) => {
+    const offered: string[] = widthsOf(templates[template] ?? current);
+    const width = offered.includes(figure.width) ? figure.width : "full";
+    return api.setFormat(name, template, width, figure.decimal_comma);
+  };
+  const shaped = async (id: string) => {
+    const made = shaping === "new";
+    setShaping(null);
+    await perform(async () => {
+      // the new style holds these edits: kept here too, they would be applied twice
+      if (made) await api.setStyle(name, withoutEdits(editor.style));
+      return redraw(id);
+    });
+  };
   return (
     <article className="figure-view">
+      {shaping && current && (
+        <FigureStyleDialog
+          title={shaping === "new" ? t("New style from this figure") : t("Change this style")}
+          id={shaping === "change" ? figure.template : undefined}
+          initial={shaping === "new" ? withEdits(copyOf(current), editor.style, editor.preview) : undefined}
+          onDone={(id) => void shaped(id)}
+          onCancel={() => setShaping(null)}
+        />
+      )}
       <div className="toolbar">
         <h2>{name}</h2>
         <FormatMenu
           figure={figure}
           busy={busy}
           onChange={(template, width, comma) => void perform(() => api.setFormat(name, template, width, comma))}
+          onEdit={setShaping}
         />
         <button
           type="button"
@@ -98,7 +131,7 @@ export function FigureView(props: Props) {
           onClick={() => onStyling(!styling)}
         >
           <Palette size={15} aria-hidden="true" />
-          {t("Style")}
+          {t("Adjust")}
         </button>
         <ExportMenu api={api} figure={figure} />
       </div>
@@ -144,6 +177,14 @@ export function FigureView(props: Props) {
       </div>
 
       <Report figure={figure} onAsk={onAsk} />
+      {figure.template_changed && !busy && (
+        <p className="notice">
+          {t("The style {name} has changed since this drawing.", { name: figure.template_name })}
+          <button type="button" className="button small" onClick={() => void perform(() => redraw(figure.template))}>
+            {t("Draw it again")}
+          </button>
+        </p>
+      )}
       {figure.stale && !failure && (
         <p className="error-text">{t("The current code did not produce this image: its last run failed.")}</p>
       )}
@@ -215,33 +256,49 @@ interface FormatMenuProps {
   figure: Figure;
   busy: boolean;
   onChange: (template: string, width: string, decimalComma: boolean) => void;
+  onEdit: (what: "change" | "new") => void;
 }
 
-/** Publication the figure is made for: its width and fonts follow. */
-function FormatMenu({ figure, busy, onChange }: FormatMenuProps) {
-  const { state } = useShared();
+/** Style the figure is drawn with: its width, its font and its colours follow. */
+function FormatMenu({ figure, busy, onChange, onEdit }: FormatMenuProps) {
+  const { state, configure } = useShared();
   const { templates } = state;
-  const widthsOf = (id: string) => Object.keys(templates[id]?.widths_in ?? {});
-  const widths = widthsOf(figure.template);
+  const widths = widthsOf(templates[figure.template]);
   const pick = (id: string) => {
-    const offered = widthsOf(id);
+    const offered: string[] = widthsOf(templates[id]);
     onChange(id, offered.includes(figure.width) ? figure.width : (offered[0] ?? "full"), figure.decimal_comma);
   };
   return (
     <Menu
       trigger={
-        <button type="button" className="button small" disabled={busy} aria-label={t("Publication template")}>
-          <span className="label">{templates[figure.template]?.name ?? figure.template}</span>
+        <button type="button" className="button small" disabled={busy} aria-label={t("Style of the figure")}>
+          <span className="label">{styleName(figure.template, figure.template_name)}</span>
           <ChevronDown size={13} aria-hidden="true" />
         </button>
       }
     >
-      <MenuTitle>{t("Publication template")}</MenuTitle>
-      <MenuChoice
-        value={figure.template}
-        options={Object.entries(templates).map(([value, { name }]) => ({ value, label: name }))}
-        onChange={pick}
-      />
+      {grouped(templates).map(({ title, styles }) => (
+        <Fragment key={title}>
+          <MenuTitle>{t(title)}</MenuTitle>
+          <MenuChoice
+            value={figure.template}
+            options={styles.map(([id, { name }]) => ({ value: id, label: styleName(id, name) }))}
+            onChange={pick}
+          />
+        </Fragment>
+      ))}
+      <MenuLine />
+      {templates[figure.template]?.kind === "own" && (
+        <MenuItem icon={PencilLine} onSelect={() => onEdit("change")}>
+          {t("Change this style")}
+        </MenuItem>
+      )}
+      <MenuItem icon={Plus} onSelect={() => onEdit("new")}>
+        {t("Make a style from this figure")}
+      </MenuItem>
+      <MenuItem icon={Settings2} onSelect={() => configure("styles")}>
+        {t("All the styles")}
+      </MenuItem>
       {widths.length > 1 && (
         <>
           <MenuLine />

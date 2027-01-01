@@ -16,7 +16,7 @@ The quality of the figures comes before the number of features. Existing tools, 
 
 - Training or fine-tuning neural networks, GPU computing, clusters.
 - User accounts, hosting, collaborative editing.
-- Literature search and article writing by the AI.
+- Systematic literature reviews and article writing by the AI.
 
 ## 3. Interface
 
@@ -59,7 +59,19 @@ For a TikZ figure, a click in the PDF opens the matching line of the source. How
 
 Under each figure, an explanation describes the axes, the data, the transformations and what the figure shows, with formulas in LaTeX. The agent writes it. The numbers it quotes are computed and recorded by the script, then inserted by the application. It belongs to one version of the script and is marked as out of date when the code changes.
 
-### 4.3 Publication templates
+### 4.3 Figure styles
+
+A style (called `template` in the files and the API) sets the widths, the height and text limits if any, the text size, the font, the colours, the lines, the axes and the grid. There are three kinds: publication, general (article, thesis or report, slides 16:9) and own, made by the user. The sizes of the general styles are choices of this project and have no text limit.
+
+The styles of the user are in `styles.json`, in the configuration folder, and are copied into `t4-figures/kit/templates.json` of each open project. A deleted style stays in the projects where a figure uses it, without its notes: a folder received from someone else could otherwise give instructions to the agent. The notes of a style are sent to the provider with each request about a figure of this style. The agent reads the styles with `list_styles`, applies one with `use_style` and writes one with `save_style`, after the user agrees. Each drawing records a mark of the style it was made with, which tells the interface when the style has changed since.
+
+Fonts: `look.font` holds the font of the whole figure and `look.fonts` those of the title, the axis names, the axis numbers, the legend and the annotations when they differ. The choices are the families that `fc-list` reports with digits and Latin letters, without the fonts of signs. The edits of a figure come after its style, first the whole figure, then each kind of text, then each text. The sandbox sees the personal font folders read-only, and an index `fonts.json` tells the kit which files to load. A missing font is drawn in Liberation Sans and reported as a defect. The agent searches the names with `list_fonts`.
+
+Styles from web pages: an address written by the user is permission to read that page and the links and pictures on it. The agent reads the text with `read_web_page`, looks at online PDF pages and pictures with `view_page`, and saves with `save_style`, which records up to ten sources, addresses or file names (`sources`), and the date (`read_on`). They are removed, like the notes, from the styles of a folder received from someone else.
+
+Files given with a message: up to ten pictures (PNG, JPEG, WebP, GIF, TIFF, BMP), PDF, Word, PowerPoint or UTF-8 text files, 40 MB in all. They are chosen, dropped or pasted, in the message box or in the form of a new style, and kept in `t4-figures/conversations/<conversation>/`; they are deleted with the conversation. Giving a file is permission for the agent to read it, even in a protected project. Data files are refused, because a figure reads them from a folder of the project. `view_page` shows a picture or a page, whole or in part (`area`), with what is measured on it: the main colours and the surface they cover, and for a PDF the size, the fonts in points, and the width and colour of the lines. The agent takes these values for the style and states what it judged by eye.
+
+The publication styles:
 
 | Target | One column | Full width | Source |
 |---|---|---|---|
@@ -69,13 +81,13 @@ Under each figure, an explanation describes the axes, the data, the transformati
 | Nature | 89 mm | 183 mm | journal guide |
 | ASPLOS, SOSP | to be read | to be read | call of the target year |
 
-Nature also asks for a height of 170 mm at most and a text of 5 to 7 pt. Each template records the address of its source and the date it was read, because the instructions change from year to year.
+Nature also asks for a height of 170 mm at most and a text of 5 to 7 pt. Each of these styles records the address of its source and the date it was read, because the instructions change from year to year.
 
 ### 4.4 Checks before export
 
 The application measures the file it produced and reports:
 
-- a width or height outside the template;
+- a width or height outside the style;
 - a text too small or too large at the final size;
 - two overlapping texts, or a text covered by a point;
 - a font that is not embedded;
@@ -124,8 +136,11 @@ Symbolic regression, which looks for a formula without a catalogue, may be added
 - The scripts run in a sandbox, without network and without access to the home folder. They read the project and write only to the output folder of the figure.
 - Each project starts “Protected”. The agent then receives the names of files and fields, the types, statistics, the check report and the numbers that the scripts record with `t4.result`, rounded to four digits. It receives no text value, no error message and no image. The user can show it a figure, case by case.
 - In “Open” mode, the agent also reads extracts, error messages and images.
+- The agent reads PDF files and texts page by page, or sees a page as an image. In a protected project, the user is asked first.
+- Outside the project, the user decides, never the agent. A path or an address written by the user is an agreement. Otherwise the tool puts a question in the conversation and waits. The agreements are kept in memory, for one conversation. The places that hold passwords and keys are always refused.
+- A web search is made by the provider in a separate session, without the tools of the project, which only receives the query. Pages are read by the application, from public addresses only. An address that the agent composes itself is submitted to the user, because it could carry data away.
 
-These choices protect the content of the files. They do not protect information placed in a file or field name, nor what the user writes in the conversation.
+These choices protect the content of the files. They do not protect a document the user lets the agent read, information placed in a file or field name, nor what the user writes in the conversation.
 
 ### 4.8 Dictation
 
@@ -156,7 +171,7 @@ The server only listens on the machine and requires a token, since another progr
 
 **Step 2, editing (in progress).** Mouse editing is done. The visible gallery, the checks of colours and embedded fonts, and the ASPLOS and SOSP templates remain. The step succeeds if all the defects listed in 4.4 are detected.
 
-**Languages, providers and desktop (done).** The interface is in English or French. Providers are set up in the application. The AppImage and deb packages contain Python and its libraries; agents are installed separately. The application reports a new version, and the user decides to install it or to skip it. Claude Code and Codex have produced real figures. ACP agents and APIs have only been tried against simulations. The sign-in of Claude Code, Codex, Gemini CLI, Auggie and OpenRouter has been tried up to the page of the provider, without an account.
+**Languages, providers and desktop (done).** The interface is in English or French. Providers are set up in the application. The AppImage and deb packages contain Python and its libraries; agents are installed separately. The application reports a new version, and the user decides to install it or to skip it. Claude Code and Codex have produced real figures. The other ACP agents and the APIs have only been tried against simulations. Antigravity has produced a figure with a simulated Gemini server. The sign-in of Claude Code, Codex, Antigravity, Auggie and OpenRouter has been tried up to the page of the provider, without an account.
 
 **Projects and conversations (done).** List of projects, projects with several folders, simultaneous conversations, choice of the model and effort, dictation, themes.
 

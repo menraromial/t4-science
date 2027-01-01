@@ -16,6 +16,7 @@ t4style.py, paperfig.py, templates.json) and the figure.json and style.json file
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import math
@@ -34,6 +35,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import t4style
+from cycler import cycler
 from matplotlib.collections import PathCollection
 from matplotlib.transforms import Bbox
 
@@ -48,6 +50,7 @@ MAX_RESULTS = 40
 
 _read_files: set[str] = set()
 _results: dict[tuple[str, str], dict] = {}
+_fonts: dict[str, str] = {}  # fonts of some texts, by role
 _captured: list | None = None  # figures kept by the worker instead of being written
 
 
@@ -58,7 +61,19 @@ def _settings() -> dict:
 
 
 def _template() -> dict:
-    return TEMPLATES[_settings()["template"]]
+    """Style of the figure, or the general one if it is no longer there."""
+    return TEMPLATES.get(_settings()["template"]) or TEMPLATES["article"]
+
+
+def _look() -> dict:
+    return _template().get("look") or {}
+
+
+def _drawing_mark() -> str:
+    """Tells the application whether the style has changed since the drawing."""
+    told = ("name", "kind", "notes", "source", "sources", "read_on")
+    drawn = {k: v for k, v in _template().items() if k not in told}
+    return hashlib.sha256(json.dumps(drawn, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def width() -> float:
@@ -76,6 +91,13 @@ def __getattr__(name: str):
     if name not in figpapier.T4_FUNCTIONS:
         raise AttributeError(f"t4fig has no function {name}")
     return globals()[name]
+
+
+# before the script reads fp.SERIES, which can come before the call to `style`
+if _look().get("colors"):
+    fp.use_colors(_look()["colors"])
+if _look().get("ink"):
+    fp.INK = _look()["ink"]
 
 
 # --- data ---------------------------------------------------------------------
@@ -155,17 +177,69 @@ def result(key: str, value: float, unit: str = "", group: str = "") -> None:
 # --- layout -------------------------------------------------------------------
 
 
-def style(**kw) -> None:
-    """Apply the style of the chosen template (font, sizes, lines)."""
+def style(fonts: dict | None = None, **kw) -> None:
+    """Apply the style of the chosen template (font, sizes, lines). `font="Name"` changes the font
+    of this figure only, and `fonts={"title": ..., "labels": ..., "ticks": ..., "legend": ...,
+    "annotations": ...}` that of some of its texts."""
+    global _fonts
     g = _template()
+    look = _look()
     options = {
         "size": g["size"],
         "template": g["style"],
         "decimal_comma": _settings()["decimal_comma"],
     }
-    fp.style(**(options | kw))
+    if look.get("font"):
+        options["font"] = look["font"]
+    options |= kw
+    if options.get("font"):
+        t4style.find_font(options["font"])
+    # a font given for the whole figure also replaces those of the style
+    _fonts = ({} if kw.get("font") else look.get("fonts") or {}) | (fonts or {})
+    fp.style(**options)
+    _apply_look(look)
     plt.rcParams["savefig.bbox"] = None  # the final size is set by export()
     plt.rcParams["svg.hashsalt"] = "t4"  # same SVG from one run to the next
+
+
+def _apply_look(look: dict) -> None:
+    """Settings of a style that go further than those of `paperfig.style`."""
+    rc = plt.rcParams
+    if look.get("colors"):
+        rc["axes.prop_cycle"] = cycler(color=look["colors"])
+    if look.get("ink"):
+        for key in ("text.color", "axes.labelcolor", "axes.edgecolor", "xtick.color"):
+            rc[key] = look["ink"]
+        rc["ytick.color"] = look["ink"]
+    if look.get("background"):
+        rc["axes.facecolor"] = look["background"]
+    if look.get("line_width"):
+        rc["lines.linewidth"] = look["line_width"]
+    if look.get("marker_size"):
+        rc["lines.markersize"] = look["marker_size"]
+    if look.get("axis_width"):
+        for key in ("axes.linewidth", "xtick.major.width", "ytick.major.width"):
+            rc[key] = look["axis_width"]
+    if look.get("frame"):
+        for side in ("left", "bottom", "right", "top"):
+            shown = {"closed": True, "none": False, "open": side in ("left", "bottom")}
+            rc[f"axes.spines.{side}"] = shown[look["frame"]]
+    for axis in ("xtick", "ytick"):
+        if look.get("ticks") == "none":
+            rc[f"{axis}.major.size"] = rc[f"{axis}.minor.size"] = 0
+        elif look.get("ticks"):
+            rc[f"{axis}.direction"] = look["ticks"]
+    if look.get("grid"):
+        rc["axes.grid"] = look["grid"] != "none"
+        if look["grid"] != "none":
+            rc["axes.grid.axis"] = {"xy": "both"}.get(look["grid"], look["grid"])
+        rc["axes.axisbelow"] = True
+    if look.get("grid_line"):
+        rc["grid.linestyle"] = look["grid_line"]
+    if look.get("grid_color"):
+        rc["grid.color"] = look["grid_color"]
+    if look.get("legend_frame") is not None:
+        rc["legend.frameon"] = look["legend_frame"]
 
 
 def figure(rows: int = 1, cols: int = 1, height: float | None = None, **kw):
@@ -232,10 +306,10 @@ def write(fig, edits: dict, *, full: bool = True) -> None:
     """Apply the style edits, then write the preview and, if `full`, the exports."""
     out = FOLDER / "out"
     out.mkdir(exist_ok=True)
-    elements = t4style.apply(fig, edits)
+    elements = t4style.apply(fig, edits, _fonts)
     frame = _fit(fig)
     report = _check(fig, frame)
-    description = t4style.describe(fig, elements, frame)
+    description = t4style.describe(fig, elements, frame) | {"fonts": _fonts}
     (out / "elements.json").write_text(
         json.dumps(description, ensure_ascii=False), encoding="utf-8"
     )
@@ -322,11 +396,12 @@ def _check(fig, frame: Bbox) -> dict:
         if t.get_visible() and t.get_text().strip()
     ]
     defects: list[dict] = []
-    if g["max_height_in"] and frame.height > g["max_height_in"] + 0.005:
+    if g.get("max_height_in") and frame.height > g["max_height_in"] + 0.005:
         defects.append({"code": "height"})
     if frame.width > width() + 0.005:
         defects.append({"code": "width"})
-    smallest, largest = g["text_pt"]
+    defects += [{"code": "font", "detail": name} for name in sorted(t4style.missing_fonts)]
+    smallest, largest = g.get("text_pt") or (0, math.inf)
     for role, panel, t, _ in texts:
         size = t.get_fontsize()
         if size < smallest - 0.01 or size > largest + 0.01:
@@ -344,6 +419,7 @@ def _check(fig, frame: Bbox) -> dict:
     return {
         "width_mm": round(frame.width * 25.4, 1),
         "height_mm": round(frame.height * 25.4, 1),
+        "drawn_with": _drawing_mark(),
         "defects": defects,
     }
 

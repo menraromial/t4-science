@@ -39,7 +39,7 @@ def _agent(name: str, command: str, writable: list[str], variable: str = "") -> 
 PRESETS: Final[list[dict[str, Any]]] = [
     {"name": "Claude Code", "kind": "claude"},
     {"name": "Codex", "kind": "codex"},
-    _agent("Gemini CLI", "gemini --acp", ["~/.gemini"], "GEMINI_API_KEY"),
+    _agent("Antigravity", "agy acp", ["~/.gemini"], "GEMINI_API_KEY"),
     _agent(
         "OpenCode",
         "opencode acp",

@@ -1,7 +1,7 @@
 """Runs a figure script in a bubblewrap sandbox.
 
-The script sees Python and a read-only view of the project. It sees neither the home folder nor the
-network, and only writes to the output folder it is given.
+The script sees Python, the fonts and a read-only view of the project. It sees neither the home
+folder nor the network, and only writes to the output folder it is given.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from t4science import fonts
 from t4science.errors import T4Error
 from t4science.project import Project
 
@@ -43,6 +44,7 @@ def _command(project: Project, figure_dir: Path, staging: Path, *program: Path) 
     """Command that starts a Python program in the sandbox."""
     cache = project.app_dir / ".cache"
     cache.mkdir(exist_ok=True)
+    fonts.write_index(cache)
     (figure_dir / "out").mkdir(exist_ok=True)
     bwrap = shutil.which("bwrap")
     if bwrap is None:
@@ -57,6 +59,8 @@ def _command(project: Project, figure_dir: Path, staging: Path, *program: Path) 
         command += ["--ro-bind-try", path, path]
     for prefix in python_prefixes():
         command += ["--ro-bind", prefix, prefix]
+    for place in fonts.folders():
+        command += ["--ro-bind-try", place, place]
     for folder in (project.root, *project.folders().values()):
         command += ["--ro-bind-try", str(folder), str(folder)]
     command += ["--bind", str(staging), str(figure_dir / "out")]

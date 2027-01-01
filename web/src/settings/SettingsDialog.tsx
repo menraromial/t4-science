@@ -1,4 +1,4 @@
-import { Info, Mic, Palette, Plug, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { ChartSpline, Info, Mic, Palette, Plug, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { api, message, type Preferences } from "../api";
 import { t, type TextKey } from "../i18n";
@@ -6,6 +6,7 @@ import { useShared, type Section } from "../shared";
 import { Modal } from "../ui";
 import { About } from "./About";
 import { Appearance } from "./Appearance";
+import { FigureStyles } from "./FigureStyles";
 import { General } from "./General";
 import { Providers } from "./Providers";
 import { VoiceSettings } from "./VoiceSettings";
@@ -13,6 +14,7 @@ import { VoiceSettings } from "./VoiceSettings";
 const SECTIONS: { id: Section; icon: LucideIcon; name: TextKey }[] = [
   { id: "general", icon: SlidersHorizontal, name: "General" },
   { id: "appearance", icon: Palette, name: "Appearance" },
+  { id: "styles", icon: ChartSpline, name: "Figure styles" },
   { id: "providers", icon: Plug, name: "Providers" },
   { id: "voice", icon: Mic, name: "Voice" },
   { id: "about", icon: Info, name: "About" },
@@ -66,6 +68,7 @@ export function SettingsDialog({ section, onSection, onClose }: Props) {
         )}
         {section === "general" && <General save={save} />}
         {section === "appearance" && <Appearance save={save} />}
+        {section === "styles" && <FigureStyles />}
         {section === "providers" && <Providers />}
         {section === "voice" && <VoiceSettings save={save} />}
         {section === "about" && <About />}

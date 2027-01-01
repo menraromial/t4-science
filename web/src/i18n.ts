@@ -33,6 +33,10 @@ export function formatNumber(value: number, options: Intl.NumberFormatOptions = 
   return new Intl.NumberFormat(locale, { maximumSignificantDigits: 6, ...options }).format(value);
 }
 
+/** Day written as 2027-01-31, in words. */
+export const formatDay = (day: string) =>
+  new Intl.DateTimeFormat(locale(), { dateStyle: "long", timeZone: "UTC" }).format(new Date(day));
+
 /** Unit written after a number. English does not put a space before the percent sign. */
 export const withUnit = (unit: string) =>
   unit === "%" && current === "en" ? unit : `\u00a0${unit}`;

@@ -72,7 +72,7 @@ def router(workspace: Workspace) -> APIRouter:
 
     @routes.get("")
     def figures(pid: str) -> list[str]:
-        return store(pid).names()
+        return store(pid).drawn()
 
     @routes.get("/{name}")
     def figure(pid: str, name: str) -> dict[str, Any]:

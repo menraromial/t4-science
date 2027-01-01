@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-T4 Science est une application locale qui analyse des données de recherche et produit des figures au format exact d'une conférence ou d'une revue (SIGMETRICS, ACM, OSDI, Nature). On décrit la figure voulue, un agent IA écrit le script Python, puis l'application l'exécute dans un bac à sable et contrôle le résultat.
+T4 Science est une application locale qui analyse des données de recherche et produit des figures au format exact d'une conférence ou d'une revue (SIGMETRICS, ACM, OSDI, Nature), ou dans un style personnel. On décrit la figure voulue, un agent IA écrit le script Python, puis l'application l'exécute dans un bac à sable et contrôle le résultat.
 
 Elle fonctionne sous Linux. L'interface est en anglais ou en français ; le choix se fait dans les réglages, comme celui du thème (système, clair ou sombre).
 
@@ -13,14 +13,14 @@ Télécharge un paquet depuis la [page des versions](https://github.com/menrarom
 Sous Ubuntu et Debian :
 
 ```bash
-sudo apt install ./t4-science-0.4.1-amd64.deb
+sudo apt install ./t4-science-0.4.2-amd64.deb
 ```
 
-Ailleurs, installe `bubblewrap` et les polices Liberation avec ton gestionnaire de paquets, puis lance l'AppImage :
+Ailleurs, installe `bubblewrap`, `fontconfig` et les polices Liberation avec ton gestionnaire de paquets, puis lance l'AppImage :
 
 ```bash
-chmod +x t4-science-0.4.1-x86_64.AppImage
-./t4-science-0.4.1-x86_64.AppImage
+chmod +x t4-science-0.4.2-x86_64.AppImage
+./t4-science-0.4.2-x86_64.AppImage
 ```
 
 Ubuntu 24.04 bloque `bubblewrap` par défaut. Si une figure échoue avec `setting up uid map: Permission denied`, charge le profil fourni par Ubuntu :
@@ -55,7 +55,7 @@ L'application s'ouvre sur la liste de tes projets. Un projet a un ou plusieurs d
 
 La barre latérale montre tous les projets avec leurs conversations. Plusieurs agents peuvent travailler en même temps, dans un projet ou dans plusieurs. Retirer un projet de la liste n'efface rien sur le disque.
 
-Les réglages d'un projet contiennent ses dossiers, ce que l'agent peut voir, le gabarit des nouvelles figures et des consignes jointes à chaque message.
+Les réglages d'un projet contiennent ses dossiers, ce que l'agent peut voir, le style des nouvelles figures et des consignes jointes à chaque message.
 
 ## Choisir le fournisseur d'IA, le modèle et l'effort
 
@@ -65,12 +65,14 @@ Il y a quatre sortes de fournisseurs :
 
 - Claude Code, avec le compte de cette machine ou un autre ;
 - Codex, avec le compte de cette machine ou un autre ;
-- tout agent qui parle l'[Agent Client Protocol](https://agentclientprotocol.com) (Gemini CLI, OpenCode, GitHub Copilot CLI et d'autres sont préremplis), ou ta propre commande ;
+- tout agent qui parle l'[Agent Client Protocol](https://agentclientprotocol.com) (Antigravity, OpenCode, GitHub Copilot CLI et d'autres sont préremplis), ou ta propre commande ;
 - tout serveur qui propose `/chat/completions` au format d'OpenAI, en ligne (OpenAI, Mistral, DeepSeek, OpenRouter) ou sur ta machine (Ollama, LM Studio, vLLM), ou ta propre adresse.
 
-**Se connecter** ouvre la page du fournisseur dans ton navigateur, et l'application suit quand tu as terminé. Cela marche avec Claude Code, Codex, OpenRouter et les agents ACP qui le proposent, comme Gemini CLI et Auggie. La commande installée fait la connexion et la garde dans un dossier à part, sous `~/.local/share/t4-science/accounts` ; OpenRouter, lui, donne une clé à l'application. La connexion de ton terminal peut aussi servir, et T4 Science ne la modifie jamais. Supprimer un fournisseur efface la connexion faite pour lui. La même commande peut être ajoutée plusieurs fois, chacune avec son compte. Tu peux aussi saisir toi-même une clé, une commande ou des variables d'environnement. C'est la seule façon pour les autres API, dont le formulaire contient un lien vers la page de création des clés, et pour GitHub Copilot CLI, qui demande un jeton dans `COPILOT_GITHUB_TOKEN`, car sa propre connexion va dans le trousseau du système, masqué par le bac à sable.
+**Se connecter** ouvre la page du fournisseur dans ton navigateur, et l'application suit quand tu as terminé. Cela marche avec Claude Code, Codex, OpenRouter et les agents ACP qui le proposent, comme Antigravity et Auggie. La commande installée fait la connexion et la garde dans un dossier à part, sous `~/.local/share/t4-science/accounts` ; OpenRouter, lui, donne une clé à l'application. La connexion de ton terminal peut aussi servir, et T4 Science ne la modifie jamais. Supprimer un fournisseur efface la connexion faite pour lui. La même commande peut être ajoutée plusieurs fois, chacune avec son compte. Tu peux aussi saisir toi-même une clé, une commande ou des variables d'environnement. C'est la seule façon pour les autres API, dont le formulaire contient un lien vers la page de création des clés, et pour GitHub Copilot CLI, qui demande un jeton dans `COPILOT_GITHUB_TOKEN`, car sa propre connexion va dans le trousseau du système, masqué par le bac à sable.
 
 Anthropic [n'autorise pas une autre application à proposer la connexion claude.ai](https://code.claude.com/docs/en/legal-and-compliance) comme la sienne. T4 Science lance la commande `claude auth login` telle quelle et n'en reçoit jamais le résultat. Si ton usage dépasse l'usage personnel, passe par la Console Anthropic ou par une clé d'API.
+
+Antigravity demande sa commande `agy`, puis une connexion faite dans T4 Science ou une clé dans `GEMINI_API_KEY`, car la connexion du terminal est dans le trousseau du système, masqué par le bac à sable. Il remplace Gemini CLI, que Google [a fermé aux comptes personnels](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals) en juin 2026. Gemini CLI marche encore avec une clé d'API payante ou un compte d'entreprise, par la commande `gemini --acp`.
 
 Un modèle appelé par API doit savoir appeler des outils. Les clés sont enregistrées dans `~/.config/t4-science/secrets.json`, lisible par ton seul compte et non chiffré. L'interface ne les réaffiche jamais.
 
@@ -84,15 +86,46 @@ L'agent répond dans la langue que tu demandes. Si tu n'en demandes aucune, il s
 
 Le bouton du micro écrit ce que tu dis dans la zone de message, où tu peux le corriger. Au départ, un modèle Whisper transcrit sur ta machine et ta voix n'en sort pas ; les réglages proposent trois tailles à télécharger, de 60 à 574 Mo. Tu peux aussi choisir un fournisseur d'API qui propose `/audio/transcriptions`.
 
+## Les documents, les autres fichiers et le web
+
+L'agent lit les PDF et les textes page par page, et peut regarder une page comme une image, pour un scan ou une équation. Il suffit de le demander dans la conversation, par exemple « Quelle énergie donne `papers/article.pdf` ? ». Dans un projet protégé, il te demande d'abord l'accord, car le texte part chez le fournisseur.
+
+Tu peux aussi l'envoyer hors du projet :
+
+- Pour lui faire lire un fichier ou un dossier ailleurs sur ta machine, écris son chemin complet, comme `~/papers`. Si ton message n'en contient pas, l'agent te demande l'accord et attend ta réponse.
+- Pour chercher une information sur internet, dis-le-lui. L'agent demande l'accord avant sa première recherche, et avant de lire un site qui ne vient ni de toi, ni de la recherche, ni d'une page déjà lue. Il cite les pages utilisées.
+- Pour utiliser dans une figure les données d'un autre dossier, l'agent demande à ajouter ce dossier au projet.
+
+Ces accords valent pour une conversation et sont oubliés à la fermeture de l'application, sauf l'ajout d'un dossier, qui reste jusqu'à ce que tu le retires dans les réglages du projet. Les dossiers qui peuvent contenir des mots de passe ou des clés, comme `~/.ssh`, ne sont jamais lus.
+
+La recherche est faite par Claude Code, Codex ou Antigravity, dans une session à part qui reçoit la requête et rien du projet. Le format d'OpenAI n'a pas de moyen commun de chercher ; un fournisseur de ce type peut seulement lire les pages dont tu donnes l'adresse.
+
 ## Ce que l'agent peut voir
 
-Un projet est **protégé** au départ. L'agent reçoit alors les noms de fichiers et de champs, les types, des statistiques et les nombres enregistrés par les scripts. Il ne reçoit ni valeur textuelle, ni message d'erreur, ni image, sauf si tu choisis de lui montrer une figure.
+Un projet est **protégé** au départ. L'agent reçoit alors les noms de fichiers et de champs, les types, des statistiques et les nombres enregistrés par les scripts. Il ne reçoit ni valeur textuelle, ni message d'erreur, ni image, sauf si tu choisis de lui montrer une figure ou de lui laisser lire un document.
 
 En mode **ouvert**, il lit aussi des extraits des données, les messages d'erreur et les images.
 
-Les noms de fichiers et de champs ainsi que ce que tu écris dans la conversation sont envoyés dans les deux modes.
+Les noms de fichiers et de champs, les documents que tu lui laisses lire et ce que tu écris dans la conversation sont envoyés dans les deux modes.
 
-## L'explication et le style
+## Les styles de figure
+
+Un style fixe les largeurs, les polices, les couleurs, les traits, les axes et la grille d'une figure. Trois styles sont généraux (article, thèse ou rapport, présentation) et quatre suivent les consignes d'une publication (SIGMETRICS, ACM, OSDI, Nature). Les dimensions des styles généraux ne sont qu'un point de départ, et un nouveau projet utilise le style article.
+
+Il y a trois façons de créer le tien :
+
+- dans les réglages, à la rubrique **Styles de figure**, à partir d'un style général ou d'une copie de n'importe quel autre ;
+- au-dessus d'une figure, avec **Faire un style de cette figure**, qui reprend tes retouches à la souris ;
+- dans les réglages, avec **À partir d'images, de documents ou de pages web** : tu donnes des figures que tu aimes, un article, un modèle ou les consignes d'une conférence, et tu dis ce que tu veux d'autre ;
+- dans une conversation, en décrivant ce que tu veux, en ajoutant des fichiers ou en collant des adresses.
+
+Dans les deux derniers cas, l'agent étudie ce que tu donnes, te dit ce qu'il y a trouvé et ce qu'il a choisi lui-même, puis attend ton accord pour enregistrer le style. L'application mesure les couleurs principales d'une image, ainsi que les polices, les tailles de texte et les épaisseurs de trait d'un PDF, si bien qu'une figure en PDF donne le résultat le plus proche. Tu peux ensuite demander des changements dans la même conversation, ou reprendre le style plus tard avec **L'améliorer avec l'agent**. Le style garde les noms de ses fichiers, les adresses de ses pages et la date de lecture.
+
+Une figure peut utiliser n'importe quelle police installée sur ta machine, la même partout ou une autre pour le titre, les noms des axes, les nombres des axes, la légende et les annotations. La liste montre d'abord les polices que les publications demandent le plus souvent, et les styles de publication partent de celle qui est recommandée. Si une police manque sur la machine qui dessine la figure, une autre la remplace et un défaut le signale. Matplotlib ne sait pas dessiner le gras d'une police fournie en un seul fichier variable.
+
+Un style a aussi un champ pour ce qu'aucun réglage ne permet de dire, par exemple « un seul message par figure, les noms à côté des courbes, notre méthode en bleu ». Ce texte est envoyé à ton fournisseur d'IA avec chaque demande sur une figure de ce style. Tes styles sont disponibles dans tous les projets, et chaque projet en garde une copie dans `t4-figures/kit/`, si bien que ses scripts tournent encore sans l'application. Quand tu modifies un style, ses figures gardent leur dessin jusqu'à ce que tu choisisses **Redessiner**.
+
+## L'explication et les retouches
 
 Sous chaque figure, un texte décrit les axes, les données, les transformations avec leurs formules, et ce que la figure montre. Ses nombres viennent du script, qui les enregistre avec `t4.result("median", valeur, "ms", group="A")`. L'application signale quand le code a changé depuis la rédaction de l'explication.
 

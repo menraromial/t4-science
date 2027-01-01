@@ -22,7 +22,7 @@ from t4science.figures.live import Key, LiveError, LiveFigures, Request
 from t4science.figures.report import Report, RunResult
 from t4science.figures.sandbox import run_script
 from t4science.figures.style import Style
-from t4science.figures.templates import is_valid_format
+from t4science.figures.templates import GENERAL, Template
 from t4science.files import write_atomic
 from t4science.project import Project
 
@@ -40,6 +40,8 @@ class Figure:
     name: str
     script: str
     template: str
+    template_name: str
+    template_changed: bool  # since the drawing
     width: str
     decimal_comma: bool
     versions: int
@@ -92,6 +94,11 @@ class FigureStore:
         scripts.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         return [p.parent.name for p in scripts]
 
+    def drawn(self) -> list[str]:
+        """Names of the figures that have an image. An agent also writes scripts without one."""
+        directory = self._project.app_dir
+        return [n for n in self.names() if (directory / n / "out" / "figure.pdf").is_file()]
+
     def get(self, name: str) -> Figure:
         directory = self._existing(name)
         settings = _read_json(directory / "figure.json", {})
@@ -100,17 +107,24 @@ class FigureStore:
         script = (directory / "figure.py").read_text(encoding="utf-8")
         explanation, explanation_stale = explanations.load(directory, script)
         style = _read_style(directory)
+        report = _read_report(directory / "out")
+        template_id = str(settings.get("template", "sigmetrics"))
+        template = self._project.templates().get(template_id)
         return Figure(
             name=name,
             script=script,
-            template=settings.get("template", "sigmetrics"),
+            template=template_id,
+            template_name=template.name if template else template_id,
+            template_changed=template is not None
+            and report is not None
+            and report.drawn_with not in {"", template.drawing()},
             width=settings.get("width", "full"),
             decimal_comma=bool(settings.get("decimal_comma", False)),
             versions=len(_versions(directory)),
             rendered_at=rendered_at,
             stale=rendered_at is not None
             and (directory / "figure.py").stat().st_mtime > rendered_at,
-            report=_read_report(directory / "out"),
+            report=report,
             data=_read_data(directory / "out"),
             results=_read_results(directory / "out"),
             explanation=explanation,
@@ -165,17 +179,32 @@ class FigureStore:
         write_atomic(script, source)
 
     def _create(self, directory: Path) -> None:
-        """Prepare a figure, with the template of the project or of the latest modified figure."""
+        """Prepare a figure, with the style of the project or of the latest modified figure."""
         latest = next(iter(self.names()), None)
         directory.mkdir(exist_ok=True)
         wanted = self._project.preferences()
-        if is_valid_format(wanted.template, wanted.width):
+        settings = {"template": GENERAL, "width": "full"}
+        if self._project.has_format(wanted.template, wanted.width):
             settings = {"template": wanted.template, "width": wanted.width}
-            write_atomic(directory / "figure.json", json.dumps(settings))
         elif latest is not None:
             source = self._project.app_dir / latest / "figure.json"
             if source.is_file():
                 shutil.copyfile(source, directory / "figure.json")
+            return
+        write_atomic(directory / "figure.json", json.dumps(settings))
+
+    def current_template(self, name: str = "") -> Template | None:
+        """Style of this figure, or the one that a new figure would take."""
+        templates = self._project.templates()
+        if not name:
+            wanted = self._project.preferences()
+            if self._project.has_format(wanted.template, wanted.width):
+                return templates[wanted.template]
+            name = next(iter(self.names()), "")
+        if not name:
+            return templates.get(GENERAL)
+        settings = _read_json(self._existing(name) / "figure.json", {})
+        return templates.get(str(settings.get("template", "sigmetrics")))
 
     def restore_previous(self, name: str) -> None:
         """Go back to the previous version of the script."""
@@ -186,9 +215,9 @@ class FigureStore:
         versions[-1].replace(directory / "figure.py")
 
     def set_format(self, name: str, template: str, width: str, *, decimal_comma: bool) -> None:
-        """Choose the publication template and the width."""
-        if not is_valid_format(template, width):
-            raise InvalidInputError("This template does not exist in this width.")
+        """Choose the figure style and the width."""
+        if not self._project.has_format(template, width):
+            raise InvalidInputError("This style does not exist in this width.")
         settings = {"template": template, "width": width, "decimal_comma": decimal_comma}
         write_atomic(self._dir(name) / "figure.json", json.dumps(settings))
 
@@ -227,7 +256,9 @@ class FigureStore:
         script = (directory / "figure.py").read_text(encoding="utf-8")
         settings = directory / "figure.json"
         context = settings.read_text("utf-8") if settings.exists() else ""
-        key: Key = (directory, script, f"{context}{self._project.folders()}")
+        template = self.current_template(directory.name)
+        drawing = template.drawing() if template else ""
+        key: Key = (directory, script, f"{context}{self._project.folders()}{drawing}")
 
         def collect(produced: Path) -> None:
             with _lock(directory):

@@ -1,21 +1,34 @@
 {
+  "article": {
+    "name": "Article", "kind": "general", "widths_in": {"column": 3.3465, "full": 6.6929},
+    "size": 8, "style": "paper"
+  },
+  "thesis": {
+    "name": "Thesis or report", "kind": "general", "widths_in": {"full": 5.9055},
+    "size": 9, "style": "paper"
+  },
+  "slides": {
+    "name": "Slides (16:9)", "kind": "general", "widths_in": {"column": 2.6772, "full": 5.5118},
+    "max_height_in": 2.7559, "size": 9, "style": "paper",
+    "look": {"line_width": 1.8, "marker_size": 5, "axis_width": 0.8}
+  },
   "sigmetrics": {
-    "name": "SIGMETRICS (acmsmall)", "widths_in": {"full": 5.477},
-    "max_height_in": null, "text_pt": [6, 10], "size": 7.5, "style": "paper",
+    "name": "SIGMETRICS (acmsmall)", "kind": "publication", "widths_in": {"full": 5.477},
+    "text_pt": [6, 10], "size": 7.5, "style": "paper",
     "source": "https://sigmetrics.org/sigmetrics2027/pages/cfp.html", "read_on": "2027-01-01"
   },
   "acm": {
-    "name": "ACM (sigconf)", "widths_in": {"column": 3.337, "full": 7.005},
-    "max_height_in": null, "text_pt": [6, 10], "size": 7.5, "style": "paper",
+    "name": "ACM (sigconf)", "kind": "publication", "widths_in": {"column": 3.337, "full": 7.005},
+    "text_pt": [6, 10], "size": 7.5, "style": "paper",
     "source": "installed acmart class, measured", "read_on": "2027-01-01"
   },
   "osdi": {
-    "name": "OSDI (USENIX)", "widths_in": {"column": 3.335, "full": 7.0},
+    "name": "OSDI (USENIX)", "kind": "publication", "widths_in": {"column": 3.335, "full": 7.0},
     "max_height_in": 9.0, "text_pt": [6, 10], "size": 7.5, "style": "paper",
     "source": "https://www.usenix.org/conference/osdi27/call-for-papers", "read_on": "2027-01-01"
   },
   "nature": {
-    "name": "Nature", "widths_in": {"column": 3.504, "full": 7.205},
+    "name": "Nature", "kind": "publication", "widths_in": {"column": 3.504, "full": 7.205},
     "max_height_in": 6.693, "text_pt": [5, 7], "size": 6.5, "style": "nature",
     "source": "https://research-figure-guide.nature.com/figures/preparing-figures-our-specifications",
     "read_on": "2027-01-01"

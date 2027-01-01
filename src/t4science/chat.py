@@ -6,14 +6,17 @@ import asyncio
 import json
 import logging
 import re
+import shutil
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import aclosing, suppress
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from t4science.access import KINDS, Access
+from t4science.agents import gate
 from t4science.agents.base import (
     AgentConnector,
     AgentEvent,
@@ -27,15 +30,17 @@ from t4science.agents.base import (
 from t4science.errors import BusyError, InvalidInputError, NotFoundError, T4Error
 from t4science.files import write_atomic
 from t4science.i18n import DEFAULT_LANGUAGE, Language, translate
-from t4science.project import Project
+from t4science.project import APP_DIR, Project
 
 logger = logging.getLogger(__name__)
 
-Role = Literal["user", "assistant", "tool", "error"]
+Role = Literal["user", "assistant", "tool", "error", "request"]
 COALESCE_SECONDS: Final = 0.05
 KEEPALIVE_SECONDS: Final = 15
 HISTORY_CHARS: Final = 20_000
 TITLE_CHARS: Final = 60
+TARGETS: Final = ("file", "name", "query", "address", "folder")
+PERFORMED: Final = {"folder", "style"}
 IDENTIFIER: Final = re.compile(r"[0-9a-f]{12}")
 
 
@@ -49,16 +54,23 @@ class Choice:
 
 
 Connect = Callable[[Choice], AgentConnector]
+# what the application does for a tool once the user agrees: its kind, its target and the question
+Perform = Callable[[str, str, gate.Question], str]
 
 
 @dataclass
 class Item:
-    """An entry of the conversation. `revision` grows at each change."""
+    """An entry of the conversation. `revision` grows at each change.
+
+    A "request" waits for the user: `tool` is its kind, `text` its target, and its status becomes
+    "ok" if it is allowed.
+    """
 
     role: Role
     text: str = ""
     tool: str = ""
     figure: str = ""
+    files: list[str] = field(default_factory=list)  # given by the user with the message
     status: Literal["running", "ok", "failed"] = "ok"
     revision: int = 0
     at: float = 0
@@ -74,12 +86,14 @@ class Conversation:
         connect: Connect,
         language: Callable[[], Language] = lambda: DEFAULT_LANGUAGE,
         on_change: Callable[[], None] = lambda: None,
+        perform: Perform | None = None,
     ) -> None:
         self.id = file.stem
         self.title = ""
         self.updated = 0.0
         self.choice: Choice | None = None
         self._file = file
+        self._folder = file.with_suffix("")  # of the given files
         self._on_change = on_change
         self._project = project
         self._connect = connect
@@ -91,6 +105,11 @@ class Conversation:
         self._task: asyncio.Task[None] | None = None
         self._changed = asyncio.Event()
         self._calls: dict[str, Item] = {}
+        self._perform = perform
+        self._access = Access()
+        self._asking = asyncio.Lock()
+        self._pending: tuple[Item, asyncio.Future[bool]] | None = None
+        self._refused: set[tuple[str, str]] = set()
         self._load()
 
     @property
@@ -105,6 +124,9 @@ class Conversation:
             self._session = raw["session"]
             self._agent_key = raw.get("agent", "claude:claude")
             self._items = [Item(**item) for item in raw["items"]]
+            for item in self._items:
+                if item.status == "running":  # the application was closed during an answer
+                    item.status = "failed"
             self.title = str(raw.get("title") or self._first_words())
             self.updated = float(raw.get("updated") or self._file.stat().st_mtime)
             self.choice = Choice(**raw["choice"]) if raw.get("choice") else None
@@ -140,6 +162,7 @@ class Conversation:
             "title": self.title,
             "updated": self.updated,
             "running": self.running,
+            "waiting": self._pending is not None,
             "choice": asdict(self.choice) if self.choice else None,
         }
 
@@ -150,7 +173,29 @@ class Conversation:
         self._save()
         self._on_change()
 
-    def send(self, text: str, prompt: str, choice: Choice, image_png: bytes | None = None) -> None:
+    def files(self) -> list[str]:
+        """Names of the files that the user gave in this conversation."""
+        return [name for item in self._items if item.role == "user" for name in item.files]
+
+    def place(self, name: str) -> str:
+        """Where the agent finds a given file, as a name of the project."""
+        return f"{APP_DIR}/{self._folder.parent.name}/{self.id}/{name}"
+
+    def file(self, name: str) -> Path:
+        """Path of a given file."""
+        path = self._folder / name
+        if name not in self.files() or path.resolve().parent != self._folder.resolve():
+            raise NotFoundError("File not found: {path}", path=name)
+        return path
+
+    def send(
+        self,
+        text: str,
+        prompt: str,
+        choice: Choice,
+        image_png: bytes | None = None,
+        files: Mapping[str, bytes] | None = None,
+    ) -> None:
         """Display `text` and send `prompt`, which adds the context of the screen, to the agent."""
         if self.running:
             raise BusyError("The agent is still answering the previous message.")
@@ -164,7 +209,11 @@ class Conversation:
             self._agent_key, self._session = agent.key, None
         self.choice = choice
         history = self._history()
-        self._append(Item("user", text))
+        self._refused.clear()
+        for name, content in (files or {}).items():
+            self._folder.mkdir(parents=True, exist_ok=True)
+            (self._folder / name).write_bytes(content)
+        self._append(Item("user", text, files=list(files or ())))
         self.title = self.title or self._first_words()
         request = AgentRequest(
             prompt,
@@ -193,16 +242,24 @@ class Conversation:
     def _history(self) -> str:
         """Former exchanges as text, the latest ones if they are long."""
         names = {"user": "User", "assistant": "Assistant"}
-        parts = [f"{names[i.role]}: {i.text}" for i in self._items if i.role in names and i.text]
+        parts = [
+            "\n".join(
+                [f"{names[i.role]}: {i.text}", *(f"[File: {self.place(f)}]" for f in i.files)]
+            )
+            for i in self._items
+            if i.role in names and i.text
+        ]
         return "\n\n".join(parts)[-HISTORY_CHARS:]
 
     # --- course -------------------------------------------------------------
 
     async def _run(self, agent: AgentConnector, request: AgentRequest) -> None:
         try:
-            async with aclosing(agent.run(request)) as events:  # type: ignore[type-var]
-                async for event in events:
-                    self._apply(event)
+            async with gate.served(lambda question: self._answer(agent, question)) as path:
+                course = agent.run(replace(request, gate=path))
+                async with aclosing(course) as events:  # type: ignore[type-var]
+                    async for event in events:
+                        self._apply(event)
         except asyncio.CancelledError:
             self._append(self._error("Answer interrupted."))
             raise
@@ -234,7 +291,7 @@ class Conversation:
                 self._touch(last)
             case ToolStarted(call_id, tool, arguments):
                 figure = str(arguments.get("name", "")) if "figure" in tool else ""
-                target = str(arguments.get("file") or arguments.get("name") or "")
+                target = next((str(arguments[k]) for k in TARGETS if arguments.get(k)), "")
                 item = Item("tool", target, tool=tool, figure=figure, status="running")
                 self._calls[call_id] = item
                 self._append(item)
@@ -244,6 +301,76 @@ class Conversation:
                     self._touch(self._calls[call_id])
             case AgentFailed():
                 self._fail(event)
+
+    # --- what the user must allow ---------------------------------------------
+
+    async def _answer(self, agent: AgentConnector, question: gate.Question) -> str:
+        """Answer a tool that needs something outside the project."""
+        kind, target = str(question.get("kind")), str(question.get("target") or "")[:4000]
+        if kind == "seen":
+            self._access.see(str(question.get("text") or ""))
+            return ""
+        if kind not in KINDS:
+            raise InvalidInputError("Unknown question.")
+        if kind == "search" and not agent.searches:
+            raise InvalidInputError(
+                "{name} cannot search the web. Ask the user for the address of a page, or to "
+                "choose another provider such as Claude Code or Codex.",
+                name=agent.name,
+            )
+        await self._allowed(kind, target, float(question.get("patience") or gate.USER_SECONDS))
+        if kind in PERFORMED and self._perform is not None:
+            return self._perform(kind, target, question)
+        if kind == "search":
+            try:
+                async with asyncio.timeout(gate.SEARCH_SECONDS):
+                    found = await agent.search(target)
+            except TimeoutError as error:
+                raise InvalidInputError("The search took too long.") from error
+            self._access.see(found)
+            return found
+        return ""
+
+    async def _allowed(self, kind: str, target: str, patience: float) -> None:
+        """Return once the user agrees. Raises if they refuse or do not answer."""
+        async with self._asking:
+            written = [i.text for i in self._items if i.role == "user"]
+            if self._access.allows(kind, target, written):
+                return
+            if kind == "document" and target in map(self.place, self.files()):
+                return  # given by the user for the agent to see
+            if (kind, target) in self._refused:
+                raise InvalidInputError("The user has refused. Do not ask again.")
+            item = Item("request", target, tool=kind, status="running")
+            decision = asyncio.get_running_loop().create_future()
+            self._pending = item, decision
+            self._append(item)
+            self._on_change()
+            try:
+                async with asyncio.timeout(patience):
+                    agreed = await decision
+            except TimeoutError as error:
+                raise InvalidInputError(
+                    "The user has not answered yet. Tell them what you need and stop here."
+                ) from error
+            finally:
+                agreed_now = decision.done() and not decision.cancelled() and decision.result()
+                item.status = "ok" if agreed_now else "failed"
+                self._pending = None
+                self._touch(item)
+                self._on_change()
+            if not agreed:
+                self._refused.add((kind, target))
+                raise InvalidInputError("The user has refused. Do not ask again.")
+            self._access.grant(kind, target)
+
+    def decide(self, index: int, *, allow: bool) -> None:
+        """Answer of the user to the request displayed at this position."""
+        item, decision = self._pending or (None, None)
+        if item is None or decision is None or self._items[index : index + 1] != [item]:
+            raise InvalidInputError("This request is no longer waiting.")
+        if not decision.done():
+            decision.set_result(allow)
 
     def _fail(self, failure: AgentFailed) -> None:
         """Show an error. If nothing was answered, the next message opens a new session."""
@@ -298,10 +425,11 @@ class Conversations:
         connect: Connect,
         language: Callable[[], Language],
         on_change: Callable[[], None],
+        perform: Perform | None = None,
     ) -> None:
         self._folder = project.conversations_dir
         self._make: Callable[[Path], Conversation] = lambda file: Conversation(
-            project, file, connect, language, on_change
+            project, file, connect, language, on_change, perform
         )
         self._on_change = on_change
         files = self._folder.glob("*.json") if self._folder.is_dir() else []
@@ -328,11 +456,12 @@ class Conversations:
         self._on_change()
 
     async def delete(self, identifier: str) -> None:
-        """Delete a conversation. The figures stay."""
+        """Delete a conversation and the files given in it. The figures stay."""
         conversation = self.get(identifier)
         await conversation.stop()
         del self._all[identifier]
         (self._folder / f"{identifier}.json").unlink(missing_ok=True)
+        shutil.rmtree(self._folder / identifier, ignore_errors=True)
         self._on_change()
 
     async def stop(self) -> None:

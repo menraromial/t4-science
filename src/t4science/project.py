@@ -15,7 +15,16 @@ from typing import Any, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from t4science.errors import InvalidInputError, NotFoundError
-from t4science.figures.templates import KIT_DIR, KIT_FILES
+from t4science.figures.templates import (
+    KIT_DIR,
+    KIT_FILES,
+    OWN_PREFIX,
+    TEMPLATES_FILE,
+    Template,
+    dump_templates,
+    read_templates,
+    shipped,
+)
 from t4science.files import write_atomic
 from t4science.migration import migrate
 
@@ -62,7 +71,12 @@ class Project:
         return self.app_dir / "conversations"
 
     @classmethod
-    def open(cls, root: Path, folders: Mapping[str, Path] | None = None) -> Project:
+    def open(
+        cls,
+        root: Path,
+        folders: Mapping[str, Path] | None = None,
+        styles: Mapping[str, Template] | None = None,
+    ) -> Project:
         """Open a folder and prepare `t4-figures` in it the first time.
 
         The other folders are given by the application: a list found in the folder is never
@@ -75,6 +89,7 @@ class Project:
             shutil.copyfile(KIT_DIR / name, kit / name)
         migrate(project.app_dir)
         project.set_folders(folders or {})
+        project.set_templates(styles or {})
         return project
 
     # --- settings -----------------------------------------------------------
@@ -95,6 +110,40 @@ class Project:
     def mode(self) -> Mode:
         """Privacy mode: protected until the user chooses otherwise."""
         return self.preferences().mode
+
+    # --- figure styles ------------------------------------------------------
+
+    def templates(self) -> dict[str, Template]:
+        """Styles that the figures of the project can use."""
+        return read_templates(self.app_dir / "kit" / TEMPLATES_FILE) or shipped()
+
+    def set_templates(self, own: Mapping[str, Template]) -> None:
+        """Write the shipped styles and those of the user where the kit finds them.
+
+        A style that is not theirs, or no longer, stays if a figure uses it. Its notes and its
+        pages do not: in a folder received from someone else, they would be instructions given to
+        the agent.
+        """
+        used = {self.preferences().template}
+        for file in self.app_dir.glob("*/figure.json"):
+            try:
+                used.add(str(json.loads(file.read_text(encoding="utf-8")).get("template")))
+            except (OSError, json.JSONDecodeError, AttributeError):
+                continue
+        found = {
+            identifier: template.model_copy(update={"notes": "", "sources": [], "kind": "own"})
+            for identifier, template in self.templates().items()
+            if identifier.startswith(OWN_PREFIX) and identifier in used
+        }
+        file = self.app_dir / "kit" / TEMPLATES_FILE
+        text = dump_templates({**shipped(), **found, **own})
+        if not file.is_file() or file.read_text(encoding="utf-8") != text:
+            write_atomic(file, text)
+
+    def has_format(self, template: str, width: str) -> bool:
+        """True if the style exists and has this width."""
+        found = self.templates().get(template)
+        return found is not None and getattr(found.widths_in, width, None) is not None
 
     # --- folders ------------------------------------------------------------
 
@@ -134,6 +183,16 @@ class Project:
             raise NotFoundError("File not found: {path}", path=name)
         return candidate
 
+    def name_of(self, path: Path) -> str:
+        """Name of a file of the project from its real path, or "" if it is outside."""
+        for prefix, folder in [
+            ("", self.root),
+            *((f"@{a}/", f) for a, f in self.folders().items()),
+        ]:
+            if path.is_relative_to(folder.resolve()):
+                return f"{prefix}{path.relative_to(folder.resolve())}"
+        return ""
+
     def glob(self, pattern: str) -> list[str]:
         """Names of the files that match a pattern, without those of the application."""
         prefix, folder, rest = self._locate(pattern)
@@ -149,13 +208,14 @@ class Project:
 
     def files(self) -> list[DataFile]:
         """Project files, without hidden folders or those of the application."""
-        found = _walk(self.root, "")
+        found = walk(self.root, "")
         for alias, folder in self.folders().items():
-            found += _walk(folder, f"@{alias}/")
+            found += walk(folder, f"@{alias}/")
         return found[:MAX_FILES]
 
 
-def _walk(root: Path, prefix: str) -> list[DataFile]:
+def walk(root: Path, prefix: str) -> list[DataFile]:
+    """Visible files of a folder, each name starting with `prefix`."""
     found: list[DataFile] = []
     for directory, subdirs, names in os.walk(root):
         subdirs[:] = sorted(d for d in subdirs if d not in IGNORED_DIRS and d[0] != ".")

@@ -292,10 +292,13 @@ class SignIns:
         opening.add_done_callback(lambda done: done.cancelled() or done.exception())
 
     async def _watch(self, attempt: Attempt, opener: browser.Opener) -> None:
-        """Wait for the command to open its page."""
-        while not (url := opener.opened()):
+        """Open the pages of the command as they come: a first one can lead to another."""
+        shown = 0
+        while True:
+            for url in opener.opened()[shown:]:
+                self._show(attempt, url)
+                shown += 1
             await asyncio.sleep(WATCH_SECONDS)
-        self._show(attempt, url)
 
     async def _run_command(
         self,

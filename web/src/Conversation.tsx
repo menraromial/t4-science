@@ -2,6 +2,7 @@ import { ArrowDown, Eye, PanelLeft, PanelRight, ShieldCheck } from "lucide-react
 import { useEffect, useRef, useState } from "react";
 import { follow, type ChatItem, type ChatUpdate, type Choice, type Project, type ProjectApi, type Settings } from "./api";
 import type { SidebarState } from "./App";
+import { givenFiles, type Attachment } from "./Attachments";
 import { Composer } from "./Composer";
 import { count, t, type TextKey } from "./i18n";
 import { Messages } from "./Messages";
@@ -22,6 +23,7 @@ export interface Ask {
 interface Draft {
   text: string;
   choice: Choice | null;
+  files: Attachment[];
 }
 /** What was being written in each conversation, until the page is closed. */
 const drafts = new Map<string, Draft>();
@@ -42,7 +44,7 @@ interface Props {
 }
 
 export function Conversation(props: Props) {
-  const { project, id, api, files, figure, ask, sidebar, bench, onBench, onFigure, onEdit } = props;
+  const { project, id, api, files: dataFiles, figure, ask, sidebar, bench, onBench, onFigure, onEdit } = props;
   const { settings, setSettings, report } = useShared();
   const summary = project.conversations.find((c) => c.id === id);
   const { items, running, connected } = useMessages(api, id, onFigure);
@@ -50,8 +52,9 @@ export function Conversation(props: Props) {
   const key = `${project.id}/${id}`;
   const [text, setText] = useState(drafts.get(key)?.text ?? "");
   const [picked, setPicked] = useState<Choice | null>(drafts.get(key)?.choice ?? null);
+  const [files, setFiles] = useState<Attachment[]>(drafts.get(key)?.files ?? []);
   const choice = usable(picked ?? summary?.choice ?? null, settings.providers) ?? usual(settings);
-  useEffect(() => void drafts.set(key, { text, choice: picked }), [key, text, picked]);
+  useEffect(() => void drafts.set(key, { text, choice: picked, files }), [key, text, picked, files]);
 
   const asked = useRef(ask.id);
   useEffect(() => {
@@ -62,12 +65,13 @@ export function Conversation(props: Props) {
 
   const log = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
-  useEffect(() => {
+  const toEnd = () => {
     if (pinned) log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [items, running, pinned]);
+  };
+  useEffect(toEnd, [items, running, pinned]);
 
   const send = async (attach: boolean) => {
-    const body = { text, ...choice, figure, attach_image: attach };
+    const body = { text, ...choice, figure, attach_image: attach, files: givenFiles(files) };
     setPinned(true);
     try {
       const created = id ? await api.send(id, body) : await api.start(body);
@@ -79,6 +83,7 @@ export function Conversation(props: Props) {
       }
       setText("");
       setPicked(null);
+      setFiles([]);
     } catch (e) {
       report(e);
     }
@@ -115,15 +120,23 @@ export function Conversation(props: Props) {
       <div
         className="log"
         ref={log}
+        onLoadCapture={toEnd} // a picture takes its height once it is loaded
         onScroll={(e) => {
           const box = e.currentTarget;
           setPinned(box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_END);
         }}
       >
         {id ? (
-          <Messages items={items} running={running} api={api} onFigure={onFigure} />
+          <Messages
+            items={items}
+            running={running}
+            api={api}
+            onFigure={onFigure}
+            fileUrl={(name) => api.fileUrl(id, name)}
+            onDecide={(index, allow) => api.decide(id, index, allow)}
+          />
         ) : (
-          <Start files={files} folders={project.folders.length + 1} onPick={setText} />
+          <Start files={dataFiles} folders={project.folders.length + 1} onPick={setText} />
         )}
       </div>
       <div className="write">
@@ -141,6 +154,8 @@ export function Conversation(props: Props) {
         <Composer
           text={text}
           onText={setText}
+          files={files}
+          onFiles={setFiles}
           focus={ask.id}
           choice={choice}
           onChoice={setPicked}
@@ -161,7 +176,8 @@ type Providers = ReturnType<typeof useShared>["settings"]["providers"];
 const usable = (choice: Choice | null, providers: Providers) =>
   choice && providers.some((p) => p.id === choice.provider && p.enabled) ? choice : null;
 
-function usual({ provider, providers }: { provider: string; providers: Providers }): Choice {
+/** Choice of the last message. */
+export function usual({ provider, providers }: { provider: string; providers: Providers }): Choice {
   const found = providers.find((p) => p.id === provider);
   return { provider, model: found?.model ?? "", effort: found?.effort ?? "" };
 }

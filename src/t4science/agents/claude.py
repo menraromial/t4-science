@@ -25,13 +25,16 @@ from t4science.agents.base import (
     ToolFinished,
     ToolStarted,
 )
+from t4science.agents.confine import tool_arguments
 from t4science.agents.process import agent_environment, find_program, spawn
-from t4science.agents.prompt import SYSTEM_PROMPT
+from t4science.agents.prompt import SEARCH_PROMPT, SYSTEM_PROMPT
 from t4science.errors import InvalidInputError
 
 SERVER: Final = "t4"
 TOOL_PREFIX: Final = f"mcp__{SERVER}__"
 CATALOG_SECONDS: Final = 30
+# the user may take time to answer a request of a tool
+TOOL_PATIENCE: Final = {"MCP_TOOL_TIMEOUT": str(900_000)}
 
 
 def _user_message(request: AgentRequest) -> bytes:
@@ -113,6 +116,8 @@ def parse_catalog(line: bytes) -> Catalog | None:
 class ClaudeConnector:
     """Starts one `claude -p` per request and resumes the same session."""
 
+    searches = True
+
     def __init__(
         self,
         work_dir: Path,
@@ -135,18 +140,18 @@ class ClaudeConnector:
     def available(self) -> bool:
         return find_program(self._program, self._environment) is not None
 
-    def _base_command(self) -> list[str]:
+    def _base_command(self, tools: str = "") -> list[str]:
         program = find_program(self._program, self._environment)
         if program is None:
             raise InvalidInputError("{name} is not installed on this machine.", name=self.name)
-        command = [program, "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", ""]
+        command = [program, "-p", "--tools", tools, "--strict-mcp-config", "--setting-sources", ""]
         command += ["--model", self._model] if self._model else []
         return [*command, "--effort", self._effort] if self._effort else command
 
     def _command(self, request: AgentRequest) -> list[str]:
         server = {
             "command": sys.executable,
-            "args": ["-m", "t4science.mcp_server", "--project", request.project_root],
+            "args": tool_arguments(request.project_root, request.gate),
         }
         command = [
             *self._base_command(),
@@ -188,9 +193,18 @@ class ClaudeConnector:
         return Catalog()
 
     async def check(self) -> None:
-        command = [*self._base_command(), "--output-format", "json", "--no-session-persistence"]
+        await self._ask(self._base_command(), "Answer with the single word OK.")
+
+    async def search(self, query: str) -> str:
+        """Search of Claude Code, which is its only tool here."""
+        command = [*self._base_command("WebSearch"), "--allowedTools", "WebSearch"]
+        return await self._ask([*command, "--system-prompt", SEARCH_PROMPT], query)
+
+    async def _ask(self, command: list[str], text: str) -> str:
+        """Answer to a single question, which leaves no session."""
+        command = [*command, "--output-format", "json", "--no-session-persistence"]
         async with spawn(command, self._work_dir, self._environment) as process:
-            await process.write(b"Answer with the single word OK.")
+            await process.write(text.encode())
             process.close_input()
             output = b"".join([line async for line in process.lines()])
             code, detail = await process.finish()
@@ -201,11 +215,13 @@ class ClaudeConnector:
         if code != 0 or answer.get("is_error"):
             reason = str(answer.get("result") or detail or code)
             raise InvalidInputError("{name} answered: {detail}", name=self.name, detail=reason)
+        return str(answer.get("result") or "")
 
     async def run(self, request: AgentRequest) -> AsyncIterator[AgentEvent]:
         """Handle a request and give the events as they come."""
         failed = False
-        async with spawn(self._command(request), self._work_dir, self._environment) as process:
+        environment = self._environment | TOOL_PATIENCE
+        async with spawn(self._command(request), self._work_dir, environment) as process:
             await process.write(_user_message(request))
             process.close_input()
             async for line in process.lines():

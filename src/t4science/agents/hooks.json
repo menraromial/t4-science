@@ -1,0 +1,15 @@
+{
+  "only-the-tools-of-the-application": {
+    "PreToolUse": [
+      {
+        "matcher": "search_web|run_command|write_file|edit_file|invoke_subagent|define_subagent|run_workflow|swarm|schedule|generate_image|browser_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"decision\": \"deny\", \"reason\": \"This tool is off here. Use the tools of the server t4, such as search_web.\"}'"
+          }
+        ]
+      }
+    ]
+  }
+}

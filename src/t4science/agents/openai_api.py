@@ -30,6 +30,7 @@ from t4science.agents.base import (
     ToolFinished,
     ToolStarted,
 )
+from t4science.agents.gate import Gate
 from t4science.agents.prompt import SYSTEM_PROMPT
 from t4science.errors import InvalidInputError
 from t4science.files import write_atomic
@@ -140,6 +141,8 @@ def _image(png: str) -> dict[str, Any]:
 
 class OpenAIConnector:
     """Talks to a model through an OpenAI compatible API."""
+
+    searches = False  # these APIs have no common way to search the web
 
     def __init__(
         self,
@@ -256,7 +259,7 @@ class OpenAIConnector:
             text = request.opening_prompt()
         yield SessionStarted(session)
         messages.append(self._user_message(text, request.image_png))
-        server = build_server(Project(Path(request.project_root)))
+        server = build_server(Project(Path(request.project_root)), Gate(request.gate))
         tools = [
             {
                 "type": "function",
@@ -284,6 +287,9 @@ class OpenAIConnector:
                 if not answer.calls:
                     return
         yield AgentFailed("{name} called too many tools without concluding.", {"name": self.name})
+
+    async def search(self, query: str) -> str:
+        raise InvalidInputError("{name} cannot search the web.", name=self.name)
 
     async def _stream(
         self,
@@ -340,9 +346,9 @@ class OpenAIConnector:
             if png is not None:
                 if self._images:
                     images.append(_image(png))
-                    text = "The image follows."
+                    text = f"{text}\nThe image follows.".strip()
                 else:
-                    text = "This model does not accept images."
+                    text = f"{text}\nThis model does not accept images.".strip()
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": text})
             yield ToolFinished(call["id"], ok)
         if images:

@@ -5,11 +5,16 @@ import { t } from "./i18n";
 export type LineStyle = "-" | "--" | ":" | "-.";
 export type Marker = "none" | "o" | "s" | "^" | "v" | "D" | "P" | "X" | "*";
 
+/** Fonts of some texts only. */
+export type Fonts = Partial<Record<"title" | "labels" | "ticks" | "legend" | "annotations", string>>;
+
 export interface FigurePart {
   height?: number;
   text?: number;
   lines?: number;
-  font?: "sans" | "serif";
+  /** Name of a font. "sans" and "serif" are in the files of the first versions. */
+  font?: string;
+  fonts?: Fonts;
 }
 export interface AxesPart {
   grid?: "none" | "x" | "y" | "xy";
@@ -42,6 +47,7 @@ export interface TextPart {
   size?: number;
   bold?: boolean;
   italic?: boolean;
+  font?: string;
   color?: string;
   offset?: [number, number];
 }
@@ -87,6 +93,7 @@ export interface FigureElement {
   text?: string;
   size?: number | null;
   bold?: boolean;
+  font?: string;
   italic?: boolean;
   width?: number | null;
   line?: LineStyle | "" | null;
@@ -109,6 +116,9 @@ export interface Preview {
     box: Box;
   }[];
   height: number;
+  /** Fonts of the figure, then those that its style gives to some texts. */
+  font?: string;
+  fonts?: Fonts;
   area: Box;
 }
 /** Colour of the script, and its name. Without one, the panel and the rank of the colour. */

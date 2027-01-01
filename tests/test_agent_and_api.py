@@ -71,7 +71,7 @@ def test_agent_tools_respect_protected_mode(project: Project) -> None:
     described = _call(project, "describe_data", file="measures.csv")
     listed = _call(project, "list_files")
 
-    assert "139.1" in written
+    assert "170.0" in written
     assert "power" in described
     assert "dupont" not in written + described + listed
     for tool, arguments in (

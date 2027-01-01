@@ -19,7 +19,7 @@ Les champs des fichiers sont en anglais. Les demandes peuvent être écrites en 
 
 ## Retouches à essayer
 
-Sur la figure des latences décrite plus bas, clique sur une courbe et change sa couleur, fais glisser la légende, puis ouvre **Style** au-dessus de la figure et choisis un autre habillage. Tous les panneaux et la légende doivent suivre.
+Sur la figure des latences décrite plus bas, clique sur une courbe et change sa couleur, fais glisser la légende, puis ouvre **Retoucher** au-dessus de la figure et choisis un autre habillage. Tous les panneaux et la légende doivent suivre.
 
 ## Fichiers, demandes et résultats attendus
 

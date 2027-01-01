@@ -63,11 +63,10 @@ class Opener:
             "NO_COLOR": "1",
         }
 
-    def opened(self) -> str:
-        """First address that the command wanted to open, or nothing yet."""
-        text = self._seen.read_text(encoding="utf-8", errors="replace")
-        first, end, _ = text.partition("\n")
-        return first if end and ADDRESS.fullmatch(first) else ""
+    def opened(self) -> list[str]:
+        """Addresses that the command wanted to open so far, in order."""
+        *lines, _unfinished = self._seen.read_text(encoding="utf-8", errors="replace").split("\n")
+        return [line for line in lines if ADDRESS.fullmatch(line)]
 
 
 @contextmanager

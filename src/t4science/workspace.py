@@ -10,6 +10,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Final
 
@@ -22,10 +23,12 @@ from t4science.chat import Choice, Conversations
 from t4science.errors import InvalidInputError, NotFoundError, T4Error
 from t4science.figures.live import LiveFigures
 from t4science.figures.store import FigureStore
+from t4science.figures.templates import Template
 from t4science.files import write_atomic
 from t4science.project import Project, checked_folder, named_folders
 from t4science.settings import Provider, Secrets, SettingsStore
 from t4science.signin import SignIns
+from t4science.styles import StyleLibrary
 from t4science.voice import Transcriber
 
 logger = logging.getLogger(__name__)
@@ -70,6 +73,7 @@ class Workspace:
 
     def __init__(self, config_dir: Path, data_dir: Path, connect: Connect = connector) -> None:
         self.settings = SettingsStore(config_dir)
+        self.styles = StyleLibrary(config_dir)
         self.live = LiveFigures()
         self.voice = Transcriber(data_dir / "voice")
         self.catalogs = Catalogs(data_dir / "catalogs.json")
@@ -122,12 +126,16 @@ class Workspace:
         """Project ready to use. It is prepared the first time."""
         if identifier not in self._sessions:
             entry = self.entry(identifier)
-            project = Project.open(entry.root, entry.folders)
+            project = Project.open(entry.root, entry.folders, self.styles.own())
             self._sessions[identifier] = Session(
                 project,
                 FigureStore(project, self.live),
                 Conversations(
-                    project, self._agent, lambda: self.settings.load().language, self.notify
+                    project,
+                    self._agent,
+                    lambda: self.settings.load().language,
+                    self.notify,
+                    partial(self._perform, identifier),
                 ),
             )
         return self._sessions[identifier]
@@ -180,6 +188,45 @@ class Workspace:
         self._entries[identifier] = entry
         self._save()
 
+    def _perform(self, identifier: str, kind: str, target: str, question: dict[str, Any]) -> str:
+        """Do for a tool what the user has allowed."""
+        if kind == "folder":
+            return self.add_folder(identifier, Path(target))
+        try:
+            style = Template.model_validate(question.get("style"))
+        except ValidationError as error:
+            raise InvalidInputError("This style is not valid.") from error
+        if style.name != target:
+            raise InvalidInputError("This style is not valid.")  # the user agreed to another name
+        # a style deleted since, which a figure still uses, becomes a new one
+        known = str(question.get("id") or "")
+        return self.save_style(known if known in self.styles.own() else "", style)
+
+    def add_folder(self, identifier: str, path: Path) -> str:
+        """Add a folder to a project and give the alias of its files."""
+        folders = self.entry(identifier).folders
+        self.change(identifier, folders=[*folders.values(), path])
+        added = path.expanduser().resolve()
+        return next(a for a, p in self.entry(identifier).folders.items() if p == added)
+
+    # --- figure styles ------------------------------------------------------
+
+    def save_style(self, identifier: str, style: Template) -> str:
+        """Add or change a style, in every open project at once. Gives its identifier."""
+        saved = self.styles.save(identifier, style)
+        self._share_styles()
+        return saved
+
+    def remove_style(self, identifier: str) -> None:
+        """Delete a style. It stays in the projects where a figure uses it."""
+        self.styles.remove(identifier)
+        self._share_styles()
+
+    def _share_styles(self) -> None:
+        for session in self._sessions.values():
+            session.project.set_templates(self.styles.own())
+        self.notify()
+
     async def remove(self, identifier: str) -> None:
         """Take a project out of the list. Its files stay on the disk."""
         self.entry(identifier)
@@ -207,6 +254,7 @@ class Workspace:
             "root": str(entry.root),
             "folders": [{"alias": a, "path": str(p)} for a, p in entry.folders.items()],
             "opened": entry.opened,
+            "styles": self.styles.revision,  # the interface asks for them again when it changes
             "available": entry.root.is_dir(),
             "conversations": [],
             "figures": [],
@@ -219,7 +267,7 @@ class Workspace:
                 return view | {"available": False}
             view |= session.project.preferences().model_dump()
             view["conversations"] = session.conversations.summaries()
-            view["figures"] = session.figures.names()[:4]
+            view["figures"] = session.figures.drawn()[:4]
         return view
 
     async def updates(self) -> AsyncIterator[list[dict[str, Any]] | None]:

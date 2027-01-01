@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Final
 
+from t4science.agents.gate import USER_SECONDS
 from t4science.errors import T4Error
 from t4science.figures.sandbox import python_prefixes
 
@@ -102,10 +103,12 @@ def confined(
     socket: Path | None,
     home: Path | None = None,
     kept_in: Mapping[Path, Path] | None = None,
+    shown: Mapping[str, Path] | None = None,
 ) -> list[str]:
     """Command that starts an agent in the sandbox. `command[0]` is an absolute path.
 
     `kept_in` gives the folder that the agent finds in the place of one of its `writable` folders.
+    `shown` gives the files to show, by their path in the sandbox.
     """
     bwrap = shutil.which("bwrap")
     if bwrap is None:
@@ -134,20 +137,28 @@ def confined(
         line += ["--bind", str(source), str(path)]
     if socket is not None:
         line += ["--bind", str(socket), INNER_SOCKET, "--ro-bind", str(BRIDGE), INNER_BRIDGE]
-    return [*line, "--dir", INNER_DIR, "--chdir", INNER_DIR, *command]
+    line += ["--dir", INNER_DIR]
+    for inner, source in (shown or {}).items():
+        line += ["--ro-bind", str(source), inner]
+    return [*line, "--chdir", INNER_DIR, *command]
+
+
+def tool_arguments(project_root: str, gate: str = "", patience: float = USER_SECONDS) -> list[str]:
+    """Arguments that make Python the tool server of a project."""
+    program = ["-m", "t4science.mcp_server", "--project", project_root]
+    return [*program, "--gate", gate, "--patience", str(patience)] if gate else program
 
 
 @asynccontextmanager
-async def tool_socket(project_root: str) -> AsyncIterator[Path]:
+async def tool_socket(
+    project_root: str, gate: str = "", patience: float = USER_SECONDS
+) -> AsyncIterator[Path]:
     """Unix socket where each connection gets a tool server of the project."""
 
     async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         process = await asyncio.create_subprocess_exec(
             sys.executable,
-            "-m",
-            "t4science.mcp_server",
-            "--project",
-            project_root,
+            *tool_arguments(project_root, gate, patience),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,

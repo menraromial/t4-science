@@ -6,6 +6,7 @@ from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from t4science.figures.templates import FontName, Fonts
 from t4science.project import Mode
 
 Color = Annotated[str, Field(pattern=r"^#[0-9a-f]{6}$")]
@@ -28,7 +29,8 @@ class FigurePart(_Part):
     height: float | None = Field(default=None, ge=0.8, le=12)
     text: float | None = Field(default=None, ge=0.5, le=2)
     lines: float | None = Field(default=None, ge=0.2, le=4)
-    font: Literal["sans", "serif"] | None = None
+    font: FontName | None = None  # "sans" and "serif" in the files of the first versions
+    fonts: Fonts | None = None
 
 
 class AxesPart(_Part):
@@ -67,6 +69,7 @@ class TextPart(_Part):
     size: float | None = Field(default=None, ge=3, le=40)
     bold: bool | None = None
     italic: bool | None = None
+    font: FontName | None = None
     color: Color | None = None
     offset: tuple[Offset, Offset] | None = None
 

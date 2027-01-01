@@ -28,8 +28,9 @@
 .project-row:hover .icon-button, .thread:hover .icon-button, .project-row .icon-button:focus-visible, .thread .icon-button:focus-visible, .sidebar .icon-button[data-state="open"] { opacity: 1; }
 .project-row:hover .row, .project-row:focus-within .row { padding-right: 62px; }
 .thread:hover .row, .thread:has(.icon-button:focus-visible, .icon-button[data-state="open"]) .row { padding-right: 34px; }
-.thread:hover .row :is(time, .dot, .spinner), .thread:has([data-state="open"]) .row :is(time, .dot, .spinner) { display: none; }
-.project .row .spinner, .project .row .dot { margin-left: auto; }
+.thread:hover .row :is(time, .dot, .spinner, .needs-you), .thread:has([data-state="open"]) .row :is(time, .dot, .spinner, .needs-you) { display: none; }
+.project .row .spinner, .project .row .dot, .needs-you { margin-left: auto; }
+.needs-you { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; font-weight: 500; }
 .project[data-missing="true"] > .project-row .row { color: var(--muted); font-weight: 400; cursor: default; }
 .chevron { color: var(--muted); transition: transform var(--fast) var(--ease); }
 .project[data-open="true"] > .project-row .chevron, details[open] > summary .chevron, [aria-expanded="true"] > .lucide-chevron-right { transform: rotate(90deg); }

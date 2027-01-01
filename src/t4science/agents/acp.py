@@ -29,15 +29,18 @@ from t4science.agents.base import (
 from t4science.agents.browser import Opener
 from t4science.agents.confine import INNER_DIR, TOOL_SERVER, confined, tool_socket
 from t4science.agents.process import AgentProcess, agent_environment, find_program, spawn
-from t4science.agents.prompt import SYSTEM_PROMPT
+from t4science.agents.prompt import SEARCH_PROMPT, SYSTEM_PROMPT
 from t4science.errors import InvalidInputError, T4Error
 
 PROTOCOL_VERSION: Final = 1
 AUTHENTICATION_REQUIRED: Final = -32000
 START_SECONDS: Final = 90
 SIGN_IN_SECONDS: Final = 3600  # the caller gives up before
+# since June 2026, Gemini CLI only works with a company account or a paid key
+CLOSED_SIGN_IN: Final = "no longer supported for Gemini Code Assist for individuals"
 EFFORT: Final = "thought_level"
 REFUSED_KINDS: Final = {"execute", "edit", "delete", "move", "fetch"}
+SERVER_NAME: Final = "t4"
 TOOLS: Final = (
     "list_files",
     "describe_data",
@@ -49,7 +52,17 @@ TOOLS: Final = (
     "write_figure",
     "explain_figure",
     "view_figure",
+    "read_document",
+    "view_page",
+    "add_folder",
+    "search_web",
+    "read_web_page",
 )
+# Antigravity reads in this file the tools of its own that it may not use. Others ignore it.
+HOOKS: Final = Path(__file__).resolve().parent / "hooks.json"
+INNER_HOOKS: Final = f"{INNER_DIR}/.agents/hooks.json"
+# time left to the user by a tool: some agents give up on a tool after three minutes
+USER_SECONDS: Final = 100
 
 
 class AcpError(T4Error):
@@ -57,7 +70,13 @@ class AcpError(T4Error):
 
     def __init__(self, name: str, code: int, detail: str) -> None:
         self.code = code
-        if code == AUTHENTICATION_REQUIRED:
+        if CLOSED_SIGN_IN in detail:
+            super().__init__(
+                "Google has closed {name} to personal accounts. Add the Antigravity provider, or "
+                "give {name} the key of a paid API.",
+                name=name,
+            )
+        elif code == AUTHENTICATION_REQUIRED:
             super().__init__(
                 "{name} requires a sign-in or an API key: {detail}", name=name, detail=detail
             )
@@ -65,16 +84,39 @@ class AcpError(T4Error):
             super().__init__("{name} answered: {detail}", name=name, detail=detail)
 
 
+def relayed(update: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """Tool of the application and its arguments, when Antigravity calls it through its own one."""
+    given = update.get("rawInput")
+    if update.get("name") != "call_mcp_tool" or not isinstance(given, dict):
+        return None
+    if given.get("ServerName") != SERVER_NAME or given.get("ToolName") not in TOOLS:
+        return None
+    arguments = given.get("Arguments")
+    return given["ToolName"], arguments if isinstance(arguments, dict) else {}
+
+
 def tool_name(update: Mapping[str, Any]) -> str:
     """Name of a tool of the application, which each agent decorates in its own way."""
     title = f"{update.get('name') or ''} {update.get('title') or ''}".strip()
-    known = next((t for t in TOOLS if re.search(rf"(?<![a-z]){t}(?![a-z])", title)), None)
+    known = next((t for t in TOOLS if re.search(rf"(?<![a-z]){t}(?![a-z]|\.json)", title)), None)
     return known or title[:80] or "tool"
 
 
-def permission(params: Mapping[str, Any]) -> dict[str, Any]:
-    """Answer to a permission request: the agent may not run commands or change files."""
-    refused = (params.get("toolCall") or {}).get("kind") in REFUSED_KINDS
+def _is_search(call: Mapping[str, Any]) -> bool:
+    """True for the web search of the agent itself, whose name differs from one to another."""
+    words = f"{call.get('name') or ''} {call.get('title') or ''}".lower()
+    return bool(re.search(r"(web|google).{0,3}search|search.{0,5}web", words))
+
+
+def permission(params: Mapping[str, Any], *, searching: bool = False) -> dict[str, Any]:
+    """Answer to a permission request: the agent may not run commands or change files.
+
+    `searching`: the session is only a web search, whose tool is allowed.
+    """
+    call = params.get("toolCall") or {}
+    refused = call.get("kind") in REFUSED_KINDS and relayed(call) is None
+    if searching:
+        refused = not _is_search(call)
     wanted = ("reject_once", "reject_always") if refused else ("allow_once", "allow_always")
     for kind in wanted:
         for option in params.get("options") or []:
@@ -92,6 +134,8 @@ def parse_update(update: Mapping[str, Any], *, new_block: bool) -> list[AgentEve
             return [TextDelta(text, new_block=new_block)] if text else []
         case "tool_call":
             arguments = update.get("rawInput")
+            if known := relayed(update):
+                arguments = known[1]
             events: list[AgentEvent] = [
                 ToolStarted(
                     update["toolCallId"],
@@ -115,8 +159,9 @@ def _finished(update: Mapping[str, Any]) -> list[AgentEvent]:
 class _Link:
     """JSON-RPC exchange with a started agent."""
 
-    def __init__(self, name: str, process: AgentProcess) -> None:
+    def __init__(self, name: str, process: AgentProcess, *, searching: bool = False) -> None:
         self._name = name
+        self._searching = searching
         self._process = process
         self._lines = process.lines()
         self._number = 0
@@ -170,7 +215,8 @@ class _Link:
 
     async def _answer(self, message: dict[str, Any]) -> None:
         if message["method"] == "session/request_permission":
-            answer: dict[str, Any] = {"result": permission(message.get("params") or {})}
+            params = message.get("params") or {}
+            answer: dict[str, Any] = {"result": permission(params, searching=self._searching)}
         else:
             answer = {"error": {"code": -32601, "message": "Method not found"}}
         await self._send({"id": message["id"]} | answer)
@@ -222,13 +268,25 @@ def sign_in_methods(started: Mapping[str, Any]) -> list[tuple[str, str]]:
             or "terminal-auth" in (method.get("_meta") or {})
             or "terminal" in str(method.get("description", "")).lower()
         )
-        if identifier and not terminal and not re.search(r"key|vertex|gateway", identifier, re.I):
+        if (
+            identifier
+            and not terminal
+            and not re.search(r"key|vertex|gateway|platform", identifier, re.I)
+        ):
             found.append((identifier, name[:80]))
     return found
 
 
+def key_method(started: Mapping[str, Any], environment: Mapping[str, str]) -> str:
+    """Sign-in with a key that the environment holds: `gemini-api-key` reads GEMINI_API_KEY."""
+    known = (str(method.get("id", "")) for method in started.get("authMethods") or [])
+    return next((i for i in known if environment.get(i.upper().replace("-", "_"))), "")
+
+
 class AcpConnector:
     """Starts the command of the agent for each request and loads the same session."""
+
+    searches = True
 
     def __init__(
         self,
@@ -285,6 +343,8 @@ class AcpConnector:
             writable=[*folders, *shared],
             socket=socket,
             kept_in=kept_in,
+            # without tools of the application, it may search the web by itself: see `search`
+            shown={INNER_HOOKS: HOOKS} if socket is not None else {},
         )
 
     async def _start(self, link: _Link) -> dict[str, Any]:
@@ -299,6 +359,19 @@ class AcpConnector:
                 "clientInfo": {"name": "t4-science", "title": "T4 Science", "version": __version__},
             },
         )
+
+    async def _open(
+        self, link: _Link, started: Mapping[str, Any], method: str, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Open a session. Some agents use the key of their environment only when asked to."""
+        try:
+            return await link.result(method, params)
+        except AcpError as error:
+            way = key_method(started, self._environment)
+            if error.code != AUTHENTICATION_REQUIRED or not way:
+                raise
+        await link.result("authenticate", {"methodId": way})
+        return await link.result(method, params)
 
     async def sign_in_methods(self) -> list[tuple[str, str]]:
         """Ways to sign in that the agent offers."""
@@ -324,16 +397,36 @@ class AcpConnector:
         async with spawn(line, self._work_dir, self._environment) as process:
             link = _Link(self.name, process)
             started = await self._start(link)
-            session = await link.result("session/new", {"cwd": INNER_DIR, "mcpServers": []})
+            place = {"cwd": INNER_DIR, "mcpServers": []}
+            session = await self._open(link, started, "session/new", place)
         version = str((started.get("agentInfo") or {}).get("version") or "")
         return Catalog(parse_models(session), version)
 
+    async def search(self, query: str) -> str:
+        """Search of the agent, in a session that has neither the project nor its tools."""
+        line = self._confined([self._work_dir], None)
+        said = ""
+        async with spawn(line, self._work_dir, self._environment) as process:
+            link = _Link(self.name, process, searching=True)
+            started = await self._start(link)
+            place = {"cwd": INNER_DIR, "mcpServers": []}
+            session = await self._open(link, started, "session/new", place)
+            question = {"type": "text", "text": f"{SEARCH_PROMPT}\n\nRequest: {query}"}
+            prompt = {"sessionId": session["sessionId"], "prompt": [question]}
+            async with aclosing(link.call("session/prompt", prompt)) as messages:  # type: ignore[type-var]
+                async for message in messages:
+                    if isinstance(message, tuple):
+                        break
+                    for event in parse_update(message, new_block=False):
+                        said += event.text if isinstance(event, TextDelta) else "\n"
+        return said.strip()
+
     async def _session(
-        self, link: _Link, request: AgentRequest, *, can_load: bool
+        self, link: _Link, request: AgentRequest, started: Mapping[str, Any]
     ) -> tuple[str, bool]:
         """Identifier of the session, and whether it is a new one."""
         server = {
-            "name": "t4",
+            "name": SERVER_NAME,
             "command": TOOL_SERVER[0],
             "args": list(TOOL_SERVER[1:]),
             "env": [],
@@ -341,15 +434,16 @@ class AcpConnector:
         place = {"cwd": INNER_DIR, "mcpServers": [server]}
         session: dict[str, Any] | None = None
         identifier = request.session or ""
-        if identifier and can_load:
+        if identifier and (started.get("agentCapabilities") or {}).get("loadSession"):
             try:
-                session = await link.result("session/load", {"sessionId": identifier} | place)
+                known = {"sessionId": identifier} | place
+                session = await self._open(link, started, "session/load", known)
             except AcpError as error:
                 if error.code == AUTHENTICATION_REQUIRED:
                     raise
         new = session is None
         if session is None:
-            session = await link.result("session/new", place)
+            session = await self._open(link, started, "session/new", place)
             identifier = str(session["sessionId"])
         for category, value in (("model", self._model), (EFFORT, self._effort)):
             option, _ = _option(session, category)
@@ -364,14 +458,14 @@ class AcpConnector:
 
     async def run(self, request: AgentRequest) -> AsyncIterator[AgentEvent]:
         """Handle a request and give the events as they come."""
-        async with tool_socket(request.project_root) as socket:
+        async with tool_socket(request.project_root, request.gate, USER_SECONDS) as socket:
             folders = (request.project_root, *request.other_folders)
             line = self._confined(map(Path, folders), socket)
             async with spawn(line, self._work_dir, self._environment) as process:
                 link = _Link(self.name, process)
-                abilities = (await self._start(link)).get("agentCapabilities") or {}
-                can_load = bool(abilities.get("loadSession"))
-                session, new = await self._session(link, request, can_load=can_load)
+                started = await self._start(link)
+                abilities = started.get("agentCapabilities") or {}
+                session, new = await self._session(link, request, started)
                 yield SessionStarted(session)
                 text = request.opening_prompt(SYSTEM_PROMPT) if new else request.prompt
                 prompt: list[dict[str, Any]] = [{"type": "text", "text": text}]

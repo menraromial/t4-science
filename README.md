@@ -2,7 +2,7 @@
 
 [Français](README.fr.md)
 
-A local application that analyses research data and produces figures at the exact format of a conference or journal (SIGMETRICS, ACM, OSDI, Nature). You describe the figure, an AI agent writes the Python script, and the application runs it in a sandbox and checks the result.
+A local application that analyses research data and produces figures at the exact format of a conference or journal (SIGMETRICS, ACM, OSDI, Nature), or in a style of your own. You describe the figure, an AI agent writes the Python script, and the application runs it in a sandbox and checks the result.
 
 It runs on Linux. The interface is in English or French, with a light and a dark theme that can follow the system.
 
@@ -13,14 +13,14 @@ Download a package from the [releases page](https://github.com/menraromial/t4-sc
 On Ubuntu and Debian:
 
 ```bash
-sudo apt install ./t4-science-0.4.1-amd64.deb
+sudo apt install ./t4-science-0.4.2-amd64.deb
 ```
 
-Elsewhere, install `bubblewrap` and the Liberation fonts with your package manager, then run the AppImage:
+Elsewhere, install `bubblewrap`, `fontconfig` and the Liberation fonts with your package manager, then run the AppImage:
 
 ```bash
-chmod +x t4-science-0.4.1-x86_64.AppImage
-./t4-science-0.4.1-x86_64.AppImage
+chmod +x t4-science-0.4.2-x86_64.AppImage
+./t4-science-0.4.2-x86_64.AppImage
 ```
 
 Ubuntu 24.04 blocks `bubblewrap` by default. If a figure fails with `setting up uid map: Permission denied`, load the profile that Ubuntu ships:
@@ -55,7 +55,7 @@ The application opens on the list of your projects. A project has one or several
 
 The sidebar shows every project with its conversations. Several agents can work at the same time, in one project or in several. Removing a project from the list deletes nothing on the disk.
 
-The settings of a project hold its folders, what the agent can see, the template of new figures and instructions sent with each message.
+The settings of a project hold its folders, what the agent can see, the style of new figures and instructions sent with each message.
 
 ## Choose the AI provider, the model and the effort
 
@@ -65,12 +65,14 @@ There are four kinds of provider:
 
 - Claude Code, with the account of this machine or another one;
 - Codex, with the account of this machine or another one;
-- any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (Gemini CLI, OpenCode, GitHub Copilot CLI and others are prefilled), or your own command;
+- any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (Antigravity, OpenCode, GitHub Copilot CLI and others are prefilled), or your own command;
 - any server that offers `/chat/completions` in the OpenAI format, online (OpenAI, Mistral, DeepSeek, OpenRouter) or on your machine (Ollama, LM Studio, vLLM), or your own address.
 
-**Sign in** opens the page of the provider in your browser, and the application follows when you are done. It works with Claude Code, Codex, OpenRouter and the ACP agents that offer it, such as Gemini CLI and Auggie. The installed command does the sign-in and keeps it in a folder of its own under `~/.local/share/t4-science/accounts`; OpenRouter gives a key to the application instead. The sign-in of your terminal can be used too, and T4 Science never changes it. Removing a provider deletes the sign-in made for it. The same command can be added several times, each with its own account. You can also fill in a key, a command or environment variables by hand. This is the only way for the other APIs, whose form has a link to the page where keys are created, and for GitHub Copilot CLI, which needs a token in `COPILOT_GITHUB_TOKEN`: its own sign-in goes to the system keyring, which the sandbox hides.
+**Sign in** opens the page of the provider in your browser, and the application follows when you are done. It works with Claude Code, Codex, OpenRouter and the ACP agents that offer it, such as Antigravity and Auggie. The installed command does the sign-in and keeps it in a folder of its own under `~/.local/share/t4-science/accounts`; OpenRouter gives a key to the application instead. The sign-in of your terminal can be used too, and T4 Science never changes it. Removing a provider deletes the sign-in made for it. The same command can be added several times, each with its own account. You can also fill in a key, a command or environment variables by hand. This is the only way for the other APIs, whose form has a link to the page where keys are created, and for GitHub Copilot CLI, which needs a token in `COPILOT_GITHUB_TOKEN`: its own sign-in goes to the system keyring, which the sandbox hides.
 
 Anthropic [does not let other applications offer a claude.ai sign-in](https://code.claude.com/docs/en/legal-and-compliance) as their own. T4 Science starts the unmodified `claude auth login` command and never receives its result. Use the Anthropic Console or an API key if your use goes beyond a personal one.
+
+Antigravity needs its `agy` command, and a sign-in made in T4 Science or a key in `GEMINI_API_KEY`: the sign-in of your terminal is in the system keyring, which the sandbox hides. It replaces Gemini CLI, which Google [closed to personal accounts](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals) in June 2026. Gemini CLI still works with a paid API key or a company account, through the command `gemini --acp`.
 
 An API model must support tool calls. Keys are stored in `~/.config/t4-science/secrets.json`, readable by your account only and not encrypted. The interface never shows them again.
 
@@ -84,15 +86,46 @@ The agent answers in the language you ask for. If you ask for none, it uses the 
 
 The microphone button writes what you say into the message box, where you can correct it. By default, a Whisper model transcribes on your machine and your voice does not leave it; the settings offer three sizes to download, from 60 to 574 MB. You can also choose an API provider that offers `/audio/transcriptions`.
 
+## Documents, other files and the web
+
+The agent reads PDF files and texts page by page, and can look at a page as an image, for a scan or an equation. Ask for it in the conversation, for instance "What energy does `papers/article.pdf` report?". In a protected project, it first asks for your agreement, since the text goes to the provider.
+
+You can also send it outside the project:
+
+- To read a file or a folder elsewhere on your machine, write its full path, such as `~/papers`. Without a path in your message, the agent asks and waits for your answer.
+- To find information on the internet, say so. The agent asks before its first search and before it reads a site that comes from neither you, nor the search, nor a page it has read. It cites the pages it used.
+- To use data from another folder in a figure, the agent asks to add the folder to the project.
+
+These permissions are valid for one conversation and are forgotten when the application closes, except for an added folder, which stays until you remove it in the settings of the project. Folders that can hold passwords or keys, such as `~/.ssh`, are never read.
+
+The search is made by Claude Code, Codex or Antigravity, in a separate session that receives the query and nothing from the project. The OpenAI format has no common way to search, so a provider of that kind can only read pages whose address you give.
+
 ## What the agent can see
 
-A project starts **Protected**. The agent then receives file names, field names, types, statistics and the numbers recorded by the scripts. It receives no text value, no error message and no image, unless you choose to show it a figure.
+A project starts **Protected**. The agent then receives file names, field names, types, statistics and the numbers recorded by the scripts. It receives no text value, no error message and no image, unless you choose to show it a figure or let it read a document.
 
 In **Open** mode, it also reads extracts of the data, error messages and images.
 
-File names, field names and whatever you type in the conversation are sent in both modes.
+File names, field names, the documents you let it read and whatever you type in the conversation are sent in both modes.
 
-## Explanation and style
+## Figure styles
+
+A style sets the widths, the fonts, the colours, the lines, the axes and the grid of a figure. Three are general (article, thesis or report, slides) and four follow the instructions of a publication (SIGMETRICS, ACM, OSDI, Nature). The general sizes are only a starting point, and a new project uses the article style.
+
+You can make your own in three ways:
+
+- in the settings, under **Figure styles**, from a general style or a copy of any other;
+- above a figure, with **Make a style from this figure**, which keeps the changes you made with the mouse;
+- in the settings, with **From images, documents or web pages**: give figures you like, an article, a template or the instructions of a conference, and say what else you want;
+- in a conversation, by describing what you want, adding files or pasting addresses.
+
+In the last two cases the agent studies what you give, tells you what it found there and what it chose itself, and asks before it saves the style. The application measures the main colours of an image, and also the fonts, text sizes and line widths of a PDF, so a figure in PDF gives the closest result. You can then ask for changes in the same conversation, or come back to the style later with **Improve it with the agent**. The style keeps the names of its files, the addresses of its pages and the date they were read.
+
+A figure can use any font installed on your machine, the same for the whole figure or a different one for the title, the axis names, the axis numbers, the legend and the annotations. The list first shows the fonts that publications usually ask for, and the publication styles start from the recommended one. If a font is missing on the machine that draws the figure, another replaces it and a defect says so. Matplotlib cannot draw the bold of a font that comes as a single variable file.
+
+A style also has a field for what no setting can say, for instance "one message per figure, names next to the curves, our method in blue". This text goes to your AI provider with each request about a figure of that style. Your styles are available in every project, and each project keeps a copy of them in `t4-figures/kit/`, so its scripts still run without the application. When you change a style, its figures keep their drawing until you choose **Draw it again**.
+
+## Explanation and edits
 
 A text under each figure describes the axes, the data, the transformations with their formulas, and what the figure shows. Its numbers come from the script, which records them with `t4.result("median", value, "ms", group="A")`. The application says when the code has changed since the explanation was written.
 

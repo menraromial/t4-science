@@ -16,7 +16,7 @@ La qualité des figures passe avant le nombre de fonctions. C'est le point sur l
 
 - Entraînement ou fine-tuning de réseaux de neurones, calcul sur GPU, cluster.
 - Comptes utilisateurs, hébergement, édition à plusieurs.
-- Recherche bibliographique et rédaction d'article par l'IA.
+- Revue de littérature systématique et rédaction d'article par l'IA.
 
 ## 3. Interface
 
@@ -59,7 +59,19 @@ Pour une figure TikZ, un clic dans le PDF ouvre la ligne correspondante du sourc
 
 Sous chaque figure, une explication décrit les axes, les données, les transformations et ce que la figure montre, avec les formules en LaTeX. L'agent l'écrit. Les nombres qu'elle cite sont calculés et enregistrés par le script, puis insérés par l'application. Elle est attachée à une version du script et signalée comme dépassée quand le code change.
 
-### 4.3 Gabarits de publication
+### 4.3 Styles de figure
+
+Un style (nommé `template` dans les fichiers et l'API) fixe les largeurs, les limites de hauteur et de texte s'il y en a, la taille du texte, la police, les couleurs, les traits, les axes et la grille. Il en existe trois sortes : publication, général (article, thèse ou rapport, présentation 16:9) et personnel, créé par l'utilisateur. Les dimensions des styles généraux sont des choix de ce projet et n'imposent pas de limite de texte.
+
+Les styles de l'utilisateur sont dans `styles.json`, dans le dossier de configuration, et sont copiés dans `t4-figures/kit/templates.json` de chaque projet ouvert. Un style supprimé reste dans les projets où une figure l'utilise, mais sans ses notes, car un dossier reçu d'une autre personne pourrait sinon donner des instructions à l'agent. Les notes d'un style sont envoyées au fournisseur avec chaque demande sur une figure de ce style. L'agent lit les styles avec `list_styles`, en applique un avec `use_style` et en écrit un avec `save_style`, après accord de l'utilisateur. Chaque dessin enregistre une marque du style employé, ce qui permet à l'interface de signaler que le style a changé depuis.
+
+Pour les polices, `look.font` contient celle de toute la figure et `look.fonts` celles du titre, des noms des axes, des nombres des axes, de la légende et des annotations quand elles diffèrent. Le choix porte sur les familles que `fc-list` donne avec les chiffres et les lettres latines, sans les polices de symboles. Les retouches d'une figure passent après son style, d'abord celles de toute la figure, puis celles de chaque sorte de texte, puis celles de chaque texte. Le bac à sable voit les dossiers de polices personnels en lecture seule, et un index `fonts.json` indique au kit les fichiers à charger. Une police absente est remplacée par Liberation Sans et signalée comme défaut. L'agent cherche les noms avec `list_fonts`.
+
+Pour les styles tirés de pages web, une adresse écrite par l'utilisateur vaut accord pour lire cette page, ainsi que ses liens et ses images. L'agent lit le texte avec `read_web_page`, regarde les pages de PDF et les images en ligne avec `view_page`, puis enregistre avec `save_style`, qui note jusqu'à dix sources, adresses ou noms de fichiers (`sources`), et la date (`read_on`). Elles sont retirées, comme les notes, des styles d'un dossier reçu d'une autre personne.
+
+Un message peut contenir jusqu'à dix fichiers, 40 Mo en tout, parmi les images (PNG, JPEG, WebP, GIF, TIFF, BMP), les PDF, les fichiers Word et PowerPoint et les textes en UTF-8. Ils sont choisis, déposés ou collés, dans la zone de message ou dans le formulaire d'un nouveau style, puis conservés dans `t4-figures/conversations/<conversation>/` et supprimés avec la conversation. Donner un fichier vaut accord pour que l'agent le lise, même dans un projet protégé. Les fichiers de données sont refusés, car une figure les lit dans un dossier du projet. `view_page` montre une image ou une page, entière ou en partie (`area`), avec ce qui y est mesuré, c'est-à-dire les couleurs principales et la surface qu'elles couvrent, et pour un PDF la taille, les polices en points, l'épaisseur et la couleur des traits. L'agent reprend ces valeurs dans le style et précise ce qu'il a jugé à l'œil.
+
+Voici les styles de publication.
 
 | Cible | Une colonne | Pleine largeur | Source |
 |---|---|---|---|
@@ -69,13 +81,13 @@ Sous chaque figure, une explication décrit les axes, les données, les transfor
 | Nature | 89 mm | 183 mm | guide de la revue |
 | ASPLOS, SOSP | à relever | à relever | appel de l'année visée |
 
-Nature demande aussi une hauteur de 170 mm au plus et un texte de 5 à 7 pt. Chaque gabarit enregistre l'adresse de sa source et la date de lecture, parce que les consignes changent d'une année à l'autre.
+Nature demande aussi une hauteur de 170 mm au plus et un texte de 5 à 7 pt. Chacun de ces styles enregistre l'adresse de sa source et la date de lecture, parce que les consignes changent d'une année à l'autre.
 
 ### 4.4 Contrôle avant export
 
 L'application mesure le fichier produit et signale :
 
-- une largeur ou une hauteur hors gabarit ;
+- une largeur ou une hauteur hors style ;
 - un texte trop petit ou trop grand à la taille finale ;
 - deux textes qui se chevauchent, ou un texte couvert par un point ;
 - une police non embarquée ;
@@ -124,8 +136,11 @@ La régression symbolique, qui cherche une formule sans catalogue, pourra s'ajou
 - Les scripts s'exécutent dans un bac à sable, sans réseau et sans accès au dossier personnel. Ils lisent le projet et n'écrivent que dans le dossier de sortie de la figure.
 - Chaque projet est « protégé » au départ. L'agent reçoit alors les noms de fichiers et de champs, les types, des statistiques, le rapport de contrôle et les nombres que les scripts enregistrent avec `t4.result`, arrondis à quatre chiffres. Il ne reçoit ni valeur textuelle, ni message d'erreur, ni image. L'utilisateur peut lui montrer une figure au cas par cas.
 - En mode « ouvert », l'agent lit aussi des extraits, les messages d'erreur et les images.
+- L'agent lit les PDF et les textes page par page, ou voit une page comme une image. Dans un projet protégé, l'accord de l'utilisateur est d'abord demandé.
+- Hors du projet, l'utilisateur décide, jamais l'agent. Un chemin ou une adresse écrits par l'utilisateur valent accord. Sinon, l'outil pose une question dans la conversation et attend. Les accords restent en mémoire, pour une conversation. Les emplacements des mots de passe et des clés sont toujours refusés.
+- Une recherche sur le web est faite par le fournisseur dans une session à part, sans les outils du projet, qui ne reçoit que la requête. L'application lit elle-même les pages, sur des adresses publiques seulement. Une adresse que l'agent compose est soumise à l'utilisateur, car elle pourrait emporter des données.
 
-Ces choix protègent le contenu des fichiers. Ils ne protègent pas une information placée dans un nom de fichier ou de champ, ni ce que l'utilisateur écrit dans la conversation.
+Ces choix protègent le contenu des fichiers. Ils ne protègent ni un document que l'utilisateur laisse lire à l'agent, ni une information placée dans un nom de fichier ou de champ, ni ce que l'utilisateur écrit dans la conversation.
 
 ### 4.8 Dictée
 
@@ -156,7 +171,7 @@ Le serveur n'écoute que sur la machine et demande un jeton, car un autre progra
 
 **Étape 2, la retouche (en cours).** Les réglages à la souris sont faits. Il reste la galerie visible, le contrôle des couleurs et des polices embarquées, et les gabarits ASPLOS et SOSP. Elle est réussie si les défauts listés en 4.4 sont tous détectés.
 
-**Langues, fournisseurs et bureau (faits).** L'interface est en anglais ou en français. Les fournisseurs se règlent dans l'application. Les paquets AppImage et deb contiennent Python et ses bibliothèques ; les agents s'installent à part. L'application signale une nouvelle version, et l'utilisateur choisit de l'installer ou de l'ignorer. Claude Code et Codex ont produit de vraies figures. Les agents ACP et les API ne sont essayés qu'avec des simulations. La connexion de Claude Code, Codex, Gemini CLI, Auggie et OpenRouter a été essayée jusqu'à la page du fournisseur, sans compte.
+**Langues, fournisseurs et bureau (faits).** L'interface est en anglais ou en français. Les fournisseurs se règlent dans l'application. Les paquets AppImage et deb contiennent Python et ses bibliothèques ; les agents s'installent à part. L'application signale une nouvelle version, et l'utilisateur choisit de l'installer ou de l'ignorer. Claude Code et Codex ont produit de vraies figures. Les autres agents ACP et les API ne sont essayés qu'avec des simulations. Antigravity a produit une figure avec un serveur Gemini simulé. La connexion de Claude Code, Codex, Antigravity, Auggie et OpenRouter a été essayée jusqu'à la page du fournisseur, sans compte.
 
 **Projets et conversations (faits).** Liste des projets, projets à plusieurs dossiers, conversations simultanées, choix du modèle et de l'effort, dictée, thèmes.
 

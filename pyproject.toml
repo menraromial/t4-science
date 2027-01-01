@@ -1,6 +1,6 @@
 [project]
 name = "t4-science"
-version = "0.4.1"
+version = "0.4.2"
 description = "Research figures and analyses assisted by an AI agent, on your own machine"
 requires-python = ">=3.12"
 license = "MIT"
@@ -10,13 +10,14 @@ dependencies = [
     "fastapi>=0.115",
     "httpx>=0.29.0",
     "matplotlib>=3.9",
-    "mcp>=1.2,<2",
+    "mcp>=1.10,<2",
     "numpy>=2",
     "openpyxl>=3.1",
     "pandas>=2.2",
     "pillow>=10",
     "pyarrow>=17",
     "pydantic>=2.9",
+    "pypdfium2>=5",
     "pywhispercpp>=1.5.3",
     "pyyaml>=6",
     "scipy>=1.14",
@@ -68,7 +69,7 @@ files = ["src/t4science"]
 exclude = ["figures/kit/", "figures/gallery/"]
 
 [[tool.mypy.overrides]]
-module = ["duckdb.*", "openpyxl.*", "zstandard.*", "scipy.*"]
+module = ["duckdb.*", "pypdfium2.*", "openpyxl.*", "zstandard.*", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -17,7 +17,7 @@ To start again from scratch, delete `examples/test-data`, then run `uv run pytho
 
 ## Style edits to try
 
-On the latency figure described below, click a curve and change its colour, drag the legend, then open **Style** above the figure and pick another look. Every panel and the legend should follow.
+On the latency figure described below, click a curve and change its colour, drag the legend, then open **Adjust** above the figure and pick another look. Every panel and the legend should follow.
 
 ## Files, requests and expected results
 

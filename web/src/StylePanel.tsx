@@ -1,9 +1,12 @@
 import { Redo2, Undo2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Choice, ColorField, Field, GridIcon, LineIcon, MarkerIcon, Slider, Toggle } from "./controls";
+import { FONT_ROLES, fontName, inheritedFont, KIT_FONT, withFont } from "./figureStyle";
+import { FontPicker } from "./FontPicker";
 import { AXES_PRESETS, COLORMAPS, PALETTES, withPalette, type AxesPreset } from "./presets";
 import type {
   FigureElement,
+  Fonts,
   LegendPart,
   LineStyle,
   Marker,
@@ -58,6 +61,15 @@ const ROLES: Record<TextRole, TextKey> = {
   legend: "legend",
   legend_title: "legend title",
 };
+const FONT_OF: Record<TextRole, keyof Fonts> = {
+  title: "title",
+  x_label: "labels",
+  y_label: "labels",
+  annotation: "annotations",
+  figure_text: "annotations",
+  legend: "legend",
+  legend_title: "legend",
+};
 const roleName = (element: FigureElement) => t(ROLES[element.role ?? "annotation"]);
 
 /** Name of a series. Without one, it is told by its panel and its rank in it. */
@@ -105,7 +117,7 @@ export function StylePanel({ editor, selected, onSelect, onClose }: Props) {
   return (
     <div className="style-panel">
       <header className="bar">
-        <h2>{t("Style")}</h2>
+        <h2>{t("Adjust the figure")}</h2>
         <IconButton icon={Undo2} label={t("Undo (Ctrl+Z)")} disabled={!editor.canUndo} onClick={editor.undo} />
         <IconButton icon={Redo2} label={t("Redo (Ctrl+Shift+Z)")} disabled={!editor.canRedo} onClick={editor.redo} />
         <button
@@ -222,15 +234,27 @@ function WholeFigure({ preview, style, change }: SectionProps) {
         value={Math.round((part.height ?? preview.height) * 25.4)}
         onChange={(v) => set({ height: v / 25.4 }, "height")}
       />
-      <Choice
-        label={t("Font")}
-        value={part.font ?? null}
-        options={[
-          { value: "sans", label: t("Sans serif") },
-          { value: "serif", label: "Times" },
-        ]}
-        onChange={(font) => set({ font })}
-      />
+      <h3>{t("Fonts")}</h3>
+      <Field label={t("All the texts")}>
+        <FontPicker
+          label={t("All the texts")}
+          value={part.font && fontName(part.font)}
+          otherwise={preview.font ?? KIT_FONT}
+          follow={t("that of the style")}
+          onChange={(font) => set({ font })}
+        />
+      </Field>
+      {FONT_ROLES.map(({ key, label }) => (
+        <Field key={key} label={t(label)}>
+          <FontPicker
+            label={t(label)}
+            value={part.fonts?.[key]}
+            otherwise={inheritedFont(key, part, preview)}
+            follow={part.font ? t("like the rest") : t("that of the style")}
+            onChange={(font) => set({ fonts: withFont(part.fonts, key, font) })}
+          />
+        </Field>
+      ))}
     </>
   );
 }
@@ -619,17 +643,18 @@ function Texts({ preview, style, change, selected, onSelect }: SectionProps) {
       </>
     );
   }
-  return <TextEditor key={element.id} {...{ element, style, change, onSelect }} />;
+  return <TextEditor key={element.id} {...{ element, preview, style, change, onSelect }} />;
 }
 
 interface TextEditorProps {
   element: FigureElement;
+  preview: Preview;
   style: Style;
   change: StyleEditor["change"];
   onSelect: (id: string) => void;
 }
 
-function TextEditor({ element, style, change, onSelect }: TextEditorProps) {
+function TextEditor({ element, preview, style, change, onSelect }: TextEditorProps) {
   const part = style.texts?.[element.id] ?? {};
   const [typed, setTyped] = useState(element.text ?? "");
   const stored = part.text ?? element.text ?? "";
@@ -644,6 +669,8 @@ function TextEditor({ element, style, change, onSelect }: TextEditorProps) {
     else setTyped(stored);
   };
   const inLegend = element.id.startsWith("legend");
+  const kind = FONT_OF[element.role ?? "annotation"];
+  const figure = style.figure ?? {};
   return (
     <>
       <button className="link" onClick={() => onSelect("")}>
@@ -674,6 +701,15 @@ function TextEditor({ element, style, change, onSelect }: TextEditorProps) {
         value={part.size ?? element.size ?? 8}
         onChange={(size) => set({ size }, "size")}
       />
+      <Field label={t("Font")}>
+        <FontPicker
+          label={t("Font")}
+          value={part.font}
+          otherwise={figure.fonts?.[kind] ?? inheritedFont(kind, figure, preview)}
+          follow={t("that of the figure")}
+          onChange={(font) => set({ font })}
+        />
+      </Field>
       <div className="toggles">
         <Toggle
           label={t("Bold")}

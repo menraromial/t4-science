@@ -17,6 +17,7 @@ const WAYS: Record<string, [TextKey, TextKey?]> = {
   "claude-plan": ["Sign in to Claude Code", "With a Claude subscription."],
   "claude-console": ["Sign in with the Anthropic Console", "Billed by use, like an API key."],
   chatgpt: ["Sign in with ChatGPT"],
+  "oauth-personal": ["Sign in with Google"],
   openrouter: ["Sign in with OpenRouter"],
 };
 

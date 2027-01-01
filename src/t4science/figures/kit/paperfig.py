@@ -70,6 +70,16 @@ CATEGORIES = ["#3FA58A", "#1F4E6B", "#B3A12E", "#C64E9F", "#7B2F3B"]
 _DECIMAL_COMMA = False
 
 
+def use_colors(colors: Sequence[str]) -> None:
+    """Make these the colours of SERIES, NATURE, CATEGORIES and TRIO. The named hues of Q stay."""
+    global TRIO
+    longest = max(len(NATURE), len(colors))
+    repeated = [colors[i % len(colors)] for i in range(longest)]
+    for palette in (SERIES, NATURE, CATEGORIES):
+        palette[:] = repeated[: max(len(palette), len(colors))]
+    TRIO = tuple(repeated[:3])
+
+
 def _use_french_numbers() -> None:
     """Matplotlib writes the ticks with the locale of the process."""
     try:
@@ -223,8 +233,7 @@ def legend_top(
         loc="lower center",
         bbox_to_anchor=(0.5, y),
         ncol=ncol or len(labels),
-        frameon=False,
-        **kw,
+        **({"frameon": mpl.rcParams["legend.frameon"]} | kw),
     )
 
 

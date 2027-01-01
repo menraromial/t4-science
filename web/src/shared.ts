@@ -8,9 +8,9 @@ import {
   type SetStateAction,
 } from "react";
 import type { Updates } from "./desktop";
-import { api, message, type AppState, type Catalog, type Settings } from "./api";
+import { api, message, type AppState, type Catalog, type GivenFile, type Project, type Settings } from "./api";
 
-export type Section = "general" | "appearance" | "providers" | "voice" | "about";
+export type Section = "general" | "appearance" | "styles" | "providers" | "voice" | "about";
 
 export interface Question {
   title: string;
@@ -22,9 +22,16 @@ export interface Question {
 /** What every screen can use. */
 export interface Shared {
   state: AppState;
+  /** Read the state again, after a change of the figure styles. */
+  reload: () => Promise<void>;
   settings: Settings;
   setSettings: Dispatch<SetStateAction<Settings | null>>;
   configure: (section?: Section) => void;
+  projects: Project[];
+  /** Project on the screen, or "". */
+  current: string;
+  /** Send a first message to the agent, in a new conversation that is then shown. */
+  start: (project: string, text: string, files: GivenFile[]) => Promise<void>;
   catalogs: Catalogs;
   /** Null in a web browser. */
   updates: Updates | null;

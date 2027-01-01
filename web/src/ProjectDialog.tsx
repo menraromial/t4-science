@@ -1,6 +1,7 @@
 import { Eye, Folder, FolderPlus, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { api, message, type Mode, type Project } from "./api";
+import { grouped, styleName, widthName, widthsOf } from "./figureStyle";
 import { FolderPicker } from "./FolderPicker";
 import { t } from "./i18n";
 import { go } from "./router";
@@ -141,15 +142,20 @@ export function ProjectDialog({ project, onClose }: Props) {
         </fieldset>
         {project && (
           <label className="form-row">
-            <h3>{t("Template of the new figures")}</h3>
+            <h3>{t("Style of the new figures")}</h3>
             <select value={format} onChange={(e) => setFormat(e.target.value)}>
-              {Object.entries(state.templates).map(([id, template]) =>
-                Object.keys(template.widths_in).map((width) => (
-                  <option key={`${id}/${width}`} value={`${id}/${width}`}>
-                    {template.name}, {width === "column" ? t("one column") : t("full width")}
-                  </option>
-                )),
-              )}
+              <option value="/">{t("The same as the latest figure")}</option>
+              {grouped(state.templates).map(({ title: group, styles }) => (
+                <optgroup key={group} label={t(group)}>
+                  {styles.flatMap(([id, style]) =>
+                    widthsOf(style).map((width) => (
+                      <option key={`${id}/${width}`} value={`${id}/${width}`}>
+                        {styleName(id, style.name)}, {widthName(width)}
+                      </option>
+                    )),
+                  )}
+                </optgroup>
+              ))}
             </select>
           </label>
         )}

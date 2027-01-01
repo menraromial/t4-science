@@ -1,6 +1,7 @@
 import { ArrowUp, Image, Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type Choice } from "./api";
+import { AttachmentList, FilePicker, useFiles, type Attachment } from "./Attachments";
 import { Dictation } from "./Dictation";
 import { t } from "./i18n";
 import { EffortPicker, ModelPicker } from "./ModelPicker";
@@ -10,6 +11,8 @@ import { IconButton } from "./ui";
 interface Props {
   text: string;
   onText: (change: (now: string) => string) => void;
+  files: Attachment[];
+  onFiles: (change: (now: Attachment[]) => Attachment[]) => void;
   /** The box takes the focus each time this number changes. */
   focus: number;
   choice: Choice;
@@ -23,12 +26,13 @@ interface Props {
 
 /** Message box, with who answers, how hard it thinks, the figure and the voice. */
 export function Composer(props: Props) {
-  const { text, onText, focus, choice, onChoice, running, figure, attachable, onSend, onStop } = props;
+  const { text, onText, files, onFiles, focus, choice, onChoice, running, figure, attachable, onSend, onStop } = props;
   const { settings, configure, report } = useShared();
   const [attach, setAttach] = useState(false);
   const [sending, setSending] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+  const { add, zone } = useFiles({ files, onFiles, onError: report });
   const ready = text.trim() !== "" && !running && !sending && choice.provider !== "";
 
   useEffect(() => {
@@ -62,11 +66,13 @@ export function Composer(props: Props) {
   return (
     <form
       className="composer"
+      {...zone}
       onSubmit={(e) => {
         e.preventDefault();
         void send();
       }}
     >
+      <AttachmentList files={files} onRemove={(id) => onFiles((now) => now.filter((f) => f.id !== id))} />
       <textarea
         ref={input}
         aria-label={t("Message to the agent")}
@@ -105,6 +111,7 @@ export function Composer(props: Props) {
               onClick={() => setAttach(!attach)}
             />
           )}
+          <FilePicker onPick={(picked) => void add(picked)} />
           <IconButton icon={Mic} label={t("Dictate")} onClick={() => void speak()} />
           {running ? (
             <IconButton className="send" icon={Square} size={13} label={t("Stop")} onClick={onStop} />

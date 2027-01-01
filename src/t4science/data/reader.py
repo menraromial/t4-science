@@ -24,6 +24,7 @@ import pandas as pd
 import yaml
 import zstandard
 
+from t4science.data.documents import pdf_pages
 from t4science.errors import InvalidInputError, NotFoundError
 
 Kind = Literal["table", "document", "text", "archive"]
@@ -35,6 +36,7 @@ MAX_MEMBER_BYTES: Final = 2_000_000_000
 FULL_PROFILE_BYTES: Final = 500_000_000
 PROFILE_ROWS: Final = 1_000_000
 TEXT_PREVIEW_LINES: Final = 400
+PDF_PAGES: Final = 200
 SHAPE_LINES: Final = 20_000
 MAX_PATHS: Final = 300
 
@@ -90,7 +92,9 @@ def _is_archive(path: Path) -> bool:
 def open_text(path: Path) -> Iterator[io.TextIOBase]:
     """Open a text file, compressed or not."""
     options: dict[str, Any] = {"encoding": "utf-8", "errors": "replace"}
-    if path.suffix.lower() == ".gz":
+    if path.suffix.lower() == ".pdf":
+        yield io.StringIO("\n".join(pdf_pages(path, PDF_PAGES)))
+    elif path.suffix.lower() == ".gz":
         with gzip.open(path, "rt", **options) as stream:
             yield stream
     elif path.suffix.lower() == ".zst":
@@ -101,7 +105,8 @@ def open_text(path: Path) -> Iterator[io.TextIOBase]:
             yield stream
 
 
-def _read_bounded(path: Path) -> str:
+def read_text(path: Path) -> str:
+    """Whole text of a file of a reasonable size."""
     with open_text(path) as stream:
         text = stream.read(MAX_DOCUMENT_BYTES + 1)
     if len(text) > MAX_DOCUMENT_BYTES:
@@ -189,7 +194,7 @@ def _table(path: Path) -> Iterator[duckdb.DuckDBPyConnection]:
             if suffix == ".xlsx":
                 _load_rows(con, _excel_rows(path))
             elif suffix == ".json":
-                _load_rows(con, json.loads(_read_bounded(path)))
+                _load_rows(con, json.loads(read_text(path)))
             elif suffix == ".parquet":
                 con.read_parquet(str(path)).create_view("t")
             elif suffix in {".jsonl", ".ndjson"}:
@@ -255,7 +260,7 @@ def _preview_table(path: Path, offset: int, limit: int) -> Preview:
 
 
 def _load_documents(path: Path) -> list[Any]:
-    text = _read_bounded(path)
+    text = read_text(path)
     try:
         if base_suffix(path) == ".json":
             return [json.loads(text)]
@@ -268,7 +273,7 @@ def _is_json_table(path: Path) -> bool:
     if base_suffix(path) != ".json" or path.stat().st_size > MAX_DOCUMENT_BYTES:
         return False
     try:
-        document = json.loads(_read_bounded(path))
+        document = json.loads(read_text(path))
     except json.JSONDecodeError as error:
         raise InvalidInputError("This file cannot be read: {error}", error=error) from error
     return isinstance(document, list) and bool(document) and isinstance(document[0], dict)

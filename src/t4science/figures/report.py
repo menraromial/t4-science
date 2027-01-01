@@ -14,11 +14,12 @@ from t4science.i18n import Language, translate
 from t4science.project import Mode
 
 MESSAGES: Final = {
-    "height": "the figure exceeds the maximum height of the template",
-    "width": "the figure exceeds the width of the template",
-    "text_small": "text smaller than the minimum of the template",
-    "text_large": "text larger than the maximum of the template",
+    "height": "the figure exceeds the maximum height of its style",
+    "width": "the figure exceeds the width of its style",
+    "text_small": "text smaller than the minimum of its style",
+    "text_large": "text larger than the maximum of its style",
     "overlap": "two texts overlap",
+    "font": "a font is not on this machine, another one replaces it",
     "point_on_text": "points cover a text",
 }
 ROLES: Final = {
@@ -50,6 +51,7 @@ class Report(BaseModel):
 
     width_mm: float = 0
     height_mm: float = 0
+    drawn_with: str = ""  # mark of the figure style
     defects: list[Defect] = Field(default_factory=list)
 
 

@@ -4,22 +4,26 @@ The edits come from the style.json file next to the script, written by the appli
 groups every element with the same original colour: curve, points, band and legend handle change
 together, in every panel.
 
-    figure    {height, text, lines, font}
+    figure    {height, text, lines, font, fonts: {title, labels, ticks, legend, annotations}}
     axes      {grid, grid_line, grid_color, grid_width, frame, ticks, color, width}
     legends   {"legend1": {visible, frame, columns, position}}
     series    {"#2f6db5": {color, width, line, marker, size, opacity, fill}}
     elements  {"p1.curve2": same content as series, plus colormap for a colour map}
-    texts     {"p1.x_label": {text, size, bold, italic, color, offset}}
+    texts     {"p1.x_label": {text, size, bold, italic, font, color, offset}}
 """
 
 from __future__ import annotations
 
+import json
+import os
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any
 
 import matplotlib as mpl
 import numpy as np
+from matplotlib import font_manager
 from matplotlib.collections import Collection, LineCollection, PathCollection
 from matplotlib.colors import to_hex, to_rgba, to_rgba_array
 from matplotlib.container import BarContainer, ErrorbarContainer
@@ -32,10 +36,17 @@ from matplotlib.transforms import Bbox, ScaledTranslation
 
 PREFIX = "t4-"
 LINES = ("-", "--", ":", "-.")
-FONTS = {
-    "sans": ("sans-serif", "Liberation Sans"),
-    "serif": ("serif", "Liberation Serif"),
+FORMER_FONTS = {"sans": "Liberation Sans", "serif": "Liberation Serif"}
+ROLE_FONTS = {  # kind of font of each role of a text
+    "title": "title",
+    "x_label": "labels",
+    "y_label": "labels",
+    "legend": "legend",
+    "legend_title": "legend",
+    "annotation": "annotations",
+    "figure_text": "annotations",
 }
+missing_fonts: set[str] = set()
 
 
 @dataclass
@@ -104,7 +115,89 @@ def _recolor(artist: Any, old: str, new: str) -> None:
             write(rgba if isinstance(artist, Collection) else tuple(rgba[0]))
 
 
-# --- recensement --------------------------------------------------------------
+# --- fonts --------------------------------------------------------------------
+
+
+def find_font(name: str) -> bool:
+    """Make a font of the machine known to matplotlib. One that is absent is remembered."""
+    manager = font_manager.fontManager
+    if any(f.name == name for f in manager.ttflist):
+        return True
+    index = Path(os.environ.get("MPLCONFIGDIR", "")) / "fonts.json"  # written by the application
+    try:
+        for file in json.loads(index.read_text(encoding="utf-8")).get(name, []):
+            _add_font(file, name)
+    except (OSError, ValueError):  # script run without the application
+        known = {f.fname for f in manager.ttflist}
+        for file in font_manager.findSystemFonts():
+            if file not in known:
+                _add_font(file)
+    found = any(f.name == name for f in manager.ttflist)
+    if not found:
+        missing_fonts.add(name)
+    return found
+
+
+def _add_font(file: str, name: str = "") -> None:
+    """Add a file, also under the name that the user chose if matplotlib reads another one."""
+    fonts = font_manager.fontManager
+    before = len(fonts.ttflist)
+    try:
+        fonts.addfont(file)
+    except (OSError, RuntimeError):
+        return
+    added = fonts.ttflist[before:]  # several for a collection, or a face with two names
+    if name and added and all(f.name != name for f in added):
+        fonts.ttflist.append(replace(added[0], name=name))
+
+
+def _family(name: str) -> list[str]:
+    """Font of a text, and the one that draws the characters it lacks."""
+    name = FORMER_FONTS.get(name, name)
+    return [name, "DejaVu Sans"] if find_font(name) else ["Liberation Sans", "DejaVu Sans"]
+
+
+def _font_role(fig: Any, e: Element) -> str:
+    """Which font of `fonts` a text takes."""
+    for sub in _subfigures(fig):
+        if e.artists[0] is sub._suptitle:
+            return "title"
+        if e.artists[0] in (sub._supxlabel, sub._supylabel):
+            return "labels"
+    return ROLE_FONTS[e.role]
+
+
+def _set_ticks_font(fig: Any, family: list[str]) -> None:
+    for ax in fig.axes:
+        ax.tick_params(which="both", labelfontfamily=family)
+        for axis in (ax.xaxis, ax.yaxis):
+            axis.get_offset_text().set_fontfamily(family)
+
+
+def _apply_fonts(fig: Any, elements: list[Element], r: dict[str, Any]) -> None:
+    """Font of the whole figure, then those of some of its texts."""
+    texts = [(_font_role(fig, e), e.artists[0]) for e in elements if e.kind == "text"]
+    for ax in fig.axes:
+        if _is_colorbar(ax):
+            texts += [("labels", ax.xaxis.label), ("labels", ax.yaxis.label)]
+    if r.get("font"):
+        family = _family(r["font"])
+        styles = {"rm": "", "sf": "", "cal": "", "it": ":italic", "bf": ":bold"}
+        mpl.rcParams.update({f"mathtext.{k}": family[0] + end for k, end in styles.items()})
+        mpl.rcParams.update({"font.family": "sans-serif", "font.sans-serif": family})
+        for _, text in texts:
+            text.set_fontfamily(family)
+        _set_ticks_font(fig, family)
+    for role, name in (r.get("fonts") or {}).items():
+        family = _family(name)
+        if role == "ticks":
+            _set_ticks_font(fig, family)
+        for kind, text in texts:
+            if kind == role:
+                text.set_fontfamily(family)
+
+
+# --- inventory ----------------------------------------------------------------
 
 
 def _has_line(line: Line2D) -> bool:
@@ -244,10 +337,11 @@ def _ink(fig: Any) -> set[str]:
 # --- application ----------------------------------------------------------------
 
 
-def apply(fig: Any, edits: dict[str, Any]) -> list[Element]:
-    """Apply the edits. Those that target a missing element are ignored."""
+def apply(fig: Any, edits: dict[str, Any], fonts: dict[str, str] | None = None) -> list[Element]:
+    """Apply the edits, over the fonts of the style. Those without a target are ignored."""
     elements = inventory(fig)
     ink = _ink(fig)
+    _apply_fonts(fig, elements, {"fonts": fonts})
     _apply_figure(fig, elements, edits.get("figure") or {})
     _apply_axes(fig, edits.get("axes") or {})
     for key, trace in (edits.get("series") or {}).items():
@@ -279,15 +373,7 @@ def _apply_figure(fig: Any, elements: list[Element], r: dict[str, Any]) -> None:
                 if e.kind not in ("text", "legend", "map"):
                     a.set_linewidth(np.asarray(a.get_linewidth()) * r["lines"])
     texts = [e.artists[0] for e in elements if e.kind == "text"]
-    if r.get("font"):
-        family, font = FONTS[r["font"]]
-        mpl.rcParams.update({"font.family": family, f"font.{family}": [font, "DejaVu Sans"]})
-        styles = {"rm": "", "sf": "", "cal": "", "it": ":italic", "bf": ":bold"}
-        mpl.rcParams.update({f"mathtext.{k}": font + suffix for k, suffix in styles.items()})
-        for t in [*texts, *(a.get_offset_text() for ax in fig.axes for a in (ax.xaxis, ax.yaxis))]:
-            t.set_fontfamily(font)
-        for ax in fig.axes:
-            ax.tick_params(which="both", labelfontfamily=font)
+    _apply_fonts(fig, elements, r)
     if r.get("text"):
         for t in texts:
             t.set_fontsize(t.get_fontsize() * r["text"])
@@ -432,6 +518,8 @@ def _apply_text(fig: Any, t: Text, r: dict[str, Any]) -> None:
         t.set_fontweight("bold" if r["bold"] else "normal")
     if r.get("italic") is not None:
         t.set_fontstyle("italic" if r["italic"] else "normal")
+    if r.get("font"):
+        t.set_fontfamily(_family(r["font"]))
     if r.get("color"):
         t.set_color(r["color"])
     if r.get("offset"):
@@ -560,6 +648,7 @@ def describe(fig: Any, elements: list[Element], frame: Bbox) -> dict[str, Any]:
             if e.kind == "legend"
         ],
         "height": round(fig.get_figheight(), 3),
+        "font": _generic(mpl.rcParams["font.family"][0]),
         "area": in_points(area),
     }
 
@@ -604,6 +693,15 @@ def _series_names(elements: list[Element], ink: set[str]) -> dict[str, dict[str,
     return found | {color: {"name": name} for color, name in names.items() if color not in found}
 
 
+def _generic(family: str) -> str:
+    """First font of a generic family such as "sans-serif"."""
+    return mpl.rcParams[f"font.{family}"][0] if f"font.{family}" in mpl.rcParams else family
+
+
+def _font_name(t: Text) -> str:
+    return _generic(t.get_fontfamily()[0])
+
+
 def _describe(e: Element) -> dict[str, Any]:
     a = e.artists[0]
     sheet: dict[str, Any] = {
@@ -620,6 +718,7 @@ def _describe(e: Element) -> dict[str, Any]:
             "size": round(a.get_fontsize(), 2),
             "bold": a.get_fontweight() in ("bold", 700),
             "italic": a.get_fontstyle() == "italic",
+            "font": _font_name(a),
         }
     if e.kind in ("legend", "shape", "bars", "band"):
         return sheet | ({} if e.kind == "legend" else {"opacity": _opacity(a)})

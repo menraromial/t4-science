@@ -1,6 +1,7 @@
 import { Tooltip } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { api, follow, message, type AppState, type Project, type Settings } from "./api";
+import { api, follow, message, projectApi, type AppState, type Project, type Settings } from "./api";
+import { usual } from "./Conversation";
 import { useUpdates } from "./desktop";
 import { Home } from "./Home";
 import { setLanguage, t } from "./i18n";
@@ -47,6 +48,15 @@ export function App() {
     return follow<Project[]>("/api/events", setProjects, setConnected);
   }, []);
 
+  const reload = useCallback(() => api.state().then(setState), []);
+  // an agent or another window can change the figure styles
+  const styles = projects?.[0]?.styles;
+  const known = useRef(styles);
+  useEffect(() => {
+    if (known.current !== undefined && styles !== known.current) reload().catch(() => undefined);
+    known.current = styles;
+  }, [styles, reload]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), ERROR_SECONDS * 1000);
@@ -56,36 +66,44 @@ export function App() {
   const theme = settings?.theme;
   useEffect(() => void (theme && applyTheme(theme)), [theme]);
 
+  const project = projects?.find((p) => p.id === route.project);
+  const opened = project?.available ? project.id : "";
   const shared = useMemo<Shared | null>(
     () =>
-      state && settings && {
+      state && settings && projects && {
         state,
+        reload,
         settings,
         setSettings,
         catalogs,
         updates,
         configure: (wanted = "general") => setSection(wanted),
+        projects,
+        current: opened,
+        start: async (id, text, files) => {
+          const body = { text, ...usual(settings), figure: "", attach_image: false, files };
+          const created = await projectApi(id).start(body);
+          setSection(null);
+          go(id, created.id);
+        },
         confirm: (asked) => new Promise((answer) => setQuestion({ ...asked, answer })),
         report: (e) => setNotice(message(e)),
       },
-    [state, settings, catalogs, updates],
+    [state, reload, settings, projects, opened, catalogs, updates],
   );
 
-  const project = projects?.find((p) => p.id === route.project);
   // a project or a conversation that has been removed
   const gone =
     projects !== null &&
     ((route.project && !project?.available) ||
       (route.conversation && !project?.conversations.some((c) => c.id === route.conversation)));
-  const where = project?.available ? project.id : "";
   useEffect(() => {
     if (!gone) return;
     // the list can arrive a little after the answer that creates a conversation
-    const timer = window.setTimeout(() => go(where, "", true), 800);
+    const timer = window.setTimeout(() => go(opened, "", true), 800);
     return () => window.clearTimeout(timer);
-  }, [gone, where]);
+  }, [gone, opened]);
 
-  const opened = project?.available ? project.id : "";
   useEffect(() => {
     if (opened) api.openProject(opened).catch(() => undefined);
   }, [opened]);

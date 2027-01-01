@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Base64Bytes, BaseModel, ConfigDict, Field
 
 from t4science.chat import Choice
 from t4science.i18n import Language
@@ -45,6 +45,11 @@ class SaveScript(_Body):
     script: str = Field(max_length=200_000)
 
 
+class GivenFile(_Body):
+    name: str = Field(min_length=1, max_length=300)
+    data: Base64Bytes
+
+
 class SendMessage(_Body):
     text: str = Field(min_length=1, max_length=50_000)
     provider: str
@@ -52,9 +57,14 @@ class SendMessage(_Body):
     effort: str = Field(default="", max_length=40)
     figure: str = ""
     attach_image: bool = False
+    files: list[GivenFile] = Field(default_factory=list, max_length=100)
 
     def choice(self) -> Choice:
         return Choice(self.provider, self.model, self.effort)
+
+
+class Decide(_Body):
+    allow: bool
 
 
 class RenameConversation(_Body):

@@ -13,7 +13,6 @@ from t4science.api.schemas import ChangeProject, CreateProject
 from t4science.api.streams import event_stream
 from t4science.data import reader
 from t4science.errors import InvalidInputError, NotFoundError
-from t4science.figures.templates import is_valid_format, load_templates
 from t4science.workspace import Workspace
 
 PLACES: Final = ("Documents", "Desktop", "Downloads", "Bureau", "Téléchargements")
@@ -31,7 +30,7 @@ def router(workspace: Workspace) -> APIRouter:
         return {
             "home": str(home),
             "places": [str(home / p) for p in PLACES if (home / p).is_dir()],
-            "templates": load_templates(),
+            "templates": {i: t.as_json() for i, t in workspace.styles.all().items()},
         }
 
     @routes.get("/events")
@@ -72,10 +71,10 @@ def router(workspace: Workspace) -> APIRouter:
         changes = body.model_dump(
             include={"mode", "template", "width", "instructions"}, exclude_none=True
         )
-        if changes.get("template") and not is_valid_format(
+        if changes.get("template") and not project.has_format(
             changes["template"], changes.get("width", "")
         ):
-            raise InvalidInputError("This template does not exist in this width.")
+            raise InvalidInputError("This style does not exist in this width.")
         if changes:
             project.set_preferences(**changes)
         workspace.change(pid, name=body.name, folders=body.folders)

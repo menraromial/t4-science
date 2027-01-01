@@ -27,7 +27,7 @@ from t4science.agents.base import (
 from t4science.agents.claude import CATALOG_SECONDS, stopped
 from t4science.agents.confine import TOOL_SERVER, confined, tool_socket
 from t4science.agents.process import agent_environment, find_program, spawn
-from t4science.agents.prompt import SYSTEM_PROMPT
+from t4science.agents.prompt import SEARCH_PROMPT, SYSTEM_PROMPT
 from t4science.errors import InvalidInputError
 
 DISABLED: Final = (
@@ -108,6 +108,8 @@ def parse_models(output: bytes) -> list[Model]:
 class CodexConnector:
     """Starts one `codex exec` per request and resumes the same thread."""
 
+    searches = True
+
     def __init__(
         self,
         work_dir: Path,
@@ -130,25 +132,27 @@ class CodexConnector:
     def available(self) -> bool:
         return find_program(self._program, self._environment) is not None
 
-    def _command(self, session: str | None, *, tools: bool, image: bool) -> list[str]:
+    def _command(
+        self, session: str | None, *, tools: bool, image: bool, search: bool = False
+    ) -> list[str]:
         program = find_program(self._program, self._environment)
         if program is None:
             raise InvalidInputError("{name} is not installed on this machine.", name=self.name)
         options = ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check"]
-        options += ["--web-search", "disabled"]
+        options += ["--web-search", "live" if search else "disabled"]
         for feature in DISABLED:
             options += ["--disable", feature]
         settings: dict[str, Any] = {
             "sandbox_mode": "read-only",
             "approval_policy": "never",
-            "developer_instructions": SYSTEM_PROMPT,
+            "developer_instructions": SEARCH_PROMPT if search else SYSTEM_PROMPT,
         }
         if tools:
             settings |= {
                 "mcp_servers.t4.command": TOOL_SERVER[0],
                 "mcp_servers.t4.args": list(TOOL_SERVER[1:]),
                 "mcp_servers.t4.required": True,
-                "mcp_servers.t4.tool_timeout_sec": 300,
+                "mcp_servers.t4.tool_timeout_sec": 900,
                 "mcp_servers.t4.default_tools_approval_mode": "approve",
             }
         for key, value in settings.items():
@@ -167,23 +171,30 @@ class CodexConnector:
         self, command: list[str], hidden: list[str], socket: Path | None, image: Path | None
     ) -> list[str]:
         state = Path(self._environment.get("CODEX_HOME") or Path.home() / ".codex")
-        line = confined(command, hidden=map(Path, hidden), writable=[state], socket=socket)
-        if image is not None:
-            position = line.index("--dir")
-            line[position:position] = ["--ro-bind", str(image), INNER_IMAGE]
-        return line
+        shown = {INNER_IMAGE: image} if image is not None else {}
+        places = map(Path, hidden)
+        return confined(command, hidden=places, writable=[state], socket=socket, shown=shown)
 
     async def check(self) -> None:
-        command = self._command(None, tools=False, image=False)
+        await self._ask("Answer with the single word OK.", search=False)
+
+    async def search(self, query: str) -> str:
+        """Search of Codex, which has no other tool here."""
+        return await self._ask(query, search=True)
+
+    async def _ask(self, text: str, *, search: bool) -> str:
+        """Answer to a single question, which leaves no session."""
+        command = self._command(None, tools=False, image=False, search=search)
         command.insert(2, "--ephemeral")
         line = self._confined(command, [str(self._work_dir)], None, None)
-        answered = False
+        answered: list[str] = []
         async with spawn(line, self._work_dir, self._environment) as process:
-            await process.write(b"Answer with the single word OK.")
+            await process.write(text.encode())
             process.close_input()
             async for output in process.lines():
                 for event in parse_line(output):
-                    answered = answered or isinstance(event, TextDelta)
+                    if isinstance(event, TextDelta):
+                        answered.append(event.text)
                     if isinstance(event, AgentFailed):
                         raise InvalidInputError(
                             "{name} answered: {detail}", name=self.name, detail=event.message
@@ -193,6 +204,7 @@ class CodexConnector:
             raise InvalidInputError(
                 "{name} answered: {detail}", name=self.name, detail=detail or code
             )
+        return answered[-1]
 
     async def catalog(self) -> Catalog:
         """Models listed by the command for the signed-in account."""
@@ -220,7 +232,7 @@ class CodexConnector:
             if image is not None and request.image_png is not None:
                 image.write_bytes(request.image_png)
             command = self._command(request.session, tools=True, image=image is not None)
-            async with tool_socket(request.project_root) as socket:
+            async with tool_socket(request.project_root, request.gate) as socket:
                 hidden = [request.project_root, *request.other_folders]
                 line = self._confined(command, hidden, socket, image)
                 async with spawn(line, self._work_dir, self._environment) as process:

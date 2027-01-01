@@ -1,6 +1,7 @@
-import { Check, ChevronRight, CircleAlert, Copy } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Copy, FileText, FolderOpen, FolderPlus, Globe, Palette, X } from "lucide-react";
 import { memo, useEffect, useState } from "react";
-import type { ChatItem, ProjectApi } from "./api";
+import { message, type ChatItem, type ProjectApi } from "./api";
+import { SentFiles } from "./Attachments";
 import { count, t, type TextKey } from "./i18n";
 import { RichText } from "./RichText";
 import { IconButton, Spinner } from "./ui";
@@ -16,6 +17,15 @@ const TOOLS: Record<string, TextKey> = {
   write_figure: "Produces",
   explain_figure: "Explains",
   view_figure: "Looks at",
+  list_styles: "Looks at the figure styles",
+  list_fonts: "Looks at the fonts",
+  use_style: "Changes the style:",
+  save_style: "Writes the style",
+  read_document: "Reads",
+  view_page: "Looks at",
+  add_folder: "Adds the folder",
+  search_web: "Searches the web for",
+  read_web_page: "Reads the page",
 };
 
 const labelOf = (item: ChatItem) =>
@@ -40,11 +50,15 @@ interface Props {
   running: boolean;
   api: ProjectApi;
   onFigure: (name: string) => void;
+  /** Address of a file that the user gave in this conversation. */
+  fileUrl: (name: string) => string;
+  onDecide: (index: number, allow: boolean) => Promise<void>;
 }
 
-export function Messages({ items, running, api, onFigure }: Props) {
+export function Messages({ items, running, api, onFigure, fileUrl, onDecide }: Props) {
   const blocks = blocksOf(items);
   const asked = items.findLast((i) => i.role === "user")?.at ?? 0;
+  const waiting = running && items.some((i) => i.role === "request" && i.status === "running");
   return (
     <div className="messages">
       {blocks.map((block, i) =>
@@ -56,17 +70,23 @@ export function Messages({ items, running, api, onFigure }: Props) {
             api={api}
             onFigure={onFigure}
           />
+        ) : block.item.role === "request" ? (
+          <Request key={block.key} item={block.item} onDecide={onDecide} />
+        ) : block.item.role === "user" ? (
+          <div key={block.key} className="asked">
+            {!!block.item.files?.length && <SentFiles names={block.item.files} urlOf={fileUrl} />}
+            <p className="from-user">{block.item.text}</p>
+          </div>
         ) : (
           <Entry key={block.key} item={block.item} writing={running && i === blocks.length - 1} />
         ),
       )}
-      {running && <Working since={asked} />}
+      {running && !waiting && <Working since={asked} />}
     </div>
   );
 }
 
 const Entry = memo(function Entry({ item, writing }: { item: ChatItem; writing: boolean }) {
-  if (item.role === "user") return <p className="from-user">{item.text}</p>;
   if (item.role === "error") {
     return (
       <p className="failed" role="alert">
@@ -83,6 +103,96 @@ const Entry = memo(function Entry({ item, writing }: { item: ChatItem; writing: 
     </div>
   );
 });
+
+const REQUESTS: Record<string, { icon: typeof Globe; title: TextKey; hint: TextKey; done: TextKey }> = {
+  read: {
+    icon: FolderOpen,
+    title: "The agent asks to read outside the project",
+    hint: "What it reads goes to the AI provider. Valid for this conversation, including the files inside a folder.",
+    done: "Reading outside the project",
+  },
+  document: {
+    icon: FileText,
+    title: "The agent asks to read this document",
+    hint: "The project is protected, but the content of this file would go to the AI provider. Valid for this conversation.",
+    done: "Reading a document",
+  },
+  folder: {
+    icon: FolderPlus,
+    title: "The agent asks to add this folder to the project",
+    hint: "The scripts of the project could then read its files. You can remove it in the settings of the project.",
+    done: "Adding a folder to the project",
+  },
+  search: {
+    icon: Globe,
+    title: "The agent asks to search the web",
+    hint: "The provider makes the search and only receives these words. Valid for this conversation.",
+    done: "Searching the web",
+  },
+  page: {
+    icon: Globe,
+    title: "The agent asks to read this page",
+    hint: "Valid for the whole site, in this conversation.",
+    done: "Reading a web page",
+  },
+  style: {
+    icon: Palette,
+    title: "The agent asks to save this figure style",
+    hint: "You will find it in the settings, where you can change or delete it. Valid for this style, in this conversation.",
+    done: "Saving a figure style",
+  },
+};
+
+interface RequestProps {
+  item: ChatItem;
+  onDecide: (index: number, allow: boolean) => Promise<void>;
+}
+
+/** Something outside the project that the agent needs, for the user to allow. */
+function Request({ item, onDecide }: RequestProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { icon: Icon, title, hint, done } = REQUESTS[item.tool] ?? REQUESTS.read!;
+  if (item.status !== "running") {
+    const allowed = item.status === "ok";
+    const Mark = allowed ? Check : X;
+    return (
+      <p className="decided" data-allowed={allowed}>
+        <Mark size={14} aria-hidden="true" />
+        <span>
+          {t(done)} ({allowed ? t("allowed") : t("not allowed")}) <code>{item.text}</code>
+        </span>
+      </p>
+    );
+  }
+  const decide = (allow: boolean) => {
+    setBusy(true);
+    setError("");
+    onDecide(item.index, allow).catch((e) => {
+      setError(message(e));
+      setBusy(false);
+    });
+  };
+  return (
+    <section className="request" role="alertdialog" aria-label={t(title)}>
+      <h3>
+        <Icon size={17} aria-hidden="true" />
+        {t(title)}
+      </h3>
+      <code>{item.text}</code>
+      <p className="hint">{t(hint)}</p>
+      <div className="form-actions">
+        <button type="button" className="button primary" disabled={busy} onClick={() => decide(true)}>
+          {t("Allow")}
+        </button>
+        <button type="button" className="button" disabled={busy} onClick={() => decide(false)}>
+          {t("Refuse")}
+        </button>
+      </div>
+      {error && <p className="error-text" role="alert">{error}</p>}
+    </section>
+  );
+}
 
 function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);

@@ -12,7 +12,7 @@ from conftest import SCRIPT
 from t4science.errors import InvalidInputError, NotFoundError
 from t4science.figures.report import for_agent
 from t4science.figures.store import FigureStore
-from t4science.figures.templates import load_templates
+from t4science.figures.templates import shipped
 from t4science.project import Project
 
 
@@ -24,7 +24,7 @@ def _pdf_width_inches(path: Path) -> float:
 
 @pytest.mark.parametrize(
     ("template", "width"),
-    [(t, w) for t, v in load_templates().items() for w in v["widths_in"]],
+    [(i, w) for i, t in shipped().items() for w in t.widths_in.model_dump(exclude_none=True)],
 )
 def test_exported_width_is_exactly_the_template_width(
     project: Project, template: str, width: str
@@ -39,7 +39,7 @@ def test_exported_width_is_exactly_the_template_width(
     assert result.report is not None
     assert result.report.defects == []
     assert result.data == ["measures.csv"]
-    expected = load_templates()[template]["widths_in"][width]
+    expected = getattr(shipped()[template].widths_in, width)
     assert _pdf_width_inches(store.export("f", "figure.pdf")) == pytest.approx(expected, abs=0.005)
 
 
@@ -52,6 +52,7 @@ def test_control_reports_each_kind_of_defect(project: Project) -> None:
     )
     store = FigureStore(project)
     store.write_script("f", SCRIPT.format(extra=extra))
+    store.set_format("f", "sigmetrics", "full", decimal_comma=False)
 
     report = store.run("f").report
 
@@ -95,6 +96,19 @@ except OSError:
     assert "home False False" in output
     assert output.count("refused") == 2
     assert "cut off" in output
+
+
+def test_only_figures_with_an_image_are_listed(project: Project) -> None:
+    store = FigureStore(project)
+    store.write_script("reading", "print('text of a document')")
+    assert not store.run("reading").ok
+    assert (store.names(), store.drawn()) == (["reading"], [])
+
+    store.write_script("f", SCRIPT.format(extra=""))
+    assert store.run("f").ok
+    store.write_script("f", "raise ValueError")
+    assert not store.run("f").ok
+    assert store.drawn() == ["f"]  # its last image stays
 
 
 def test_failed_run_keeps_previous_export(project: Project) -> None:

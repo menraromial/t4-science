@@ -1,9 +1,16 @@
+import type { FigureStyle, FigureStyleDraft } from "./figureStyle";
 import { t, type Language } from "./i18n";
 import type { Preview as FigurePreview, Style } from "./style";
 
 export type Mode = "protected" | "open";
 
 /** Who answers a message. An empty model or effort leaves the choice to the provider. */
+/** Fonts of the machine, and the usual ones of publications among them. */
+export interface FontList {
+  usual: string[];
+  all: string[];
+}
+
 export interface Choice {
   provider: string;
   model: string;
@@ -15,6 +22,8 @@ export interface ConversationSummary {
   title: string;
   updated: number;
   running: boolean;
+  /** The agent needs an answer to a request. */
+  waiting: boolean;
   choice: Choice | null;
 }
 
@@ -28,6 +37,8 @@ export interface Project {
   available: boolean;
   conversations: ConversationSummary[];
   figures: string[];
+  /** Changes when a figure style is added, changed or removed. */
+  styles: number;
   mode: Mode;
   template: string;
   width: string;
@@ -43,18 +54,11 @@ export interface ProjectChanges {
   instructions?: string;
 }
 
-export interface Template {
-  name: string;
-  widths_in: Record<string, number>;
-  max_height_in: number | null;
-  source: string;
-  read_on: string;
-}
-
 export interface AppState {
   home: string;
   places: string[];
-  templates: Record<string, Template>;
+  /** Figure styles, by identifier. */
+  templates: Record<string, FigureStyle>;
 }
 
 export interface Folder {
@@ -68,6 +72,9 @@ export interface Figure {
   name: string;
   script: string;
   template: string;
+  template_name: string;
+  /** The style is no longer the one of the drawing. */
+  template_changed: boolean;
   width: string;
   decimal_comma: boolean;
   versions: number;
@@ -128,10 +135,13 @@ export interface StyleState {
 
 export interface ChatItem {
   index: number;
-  role: "user" | "assistant" | "tool" | "error";
+  /** A "request" waits for the user: `tool` is its kind and `text` its target. */
+  role: "user" | "assistant" | "tool" | "error" | "request";
   text: string;
   tool: string;
   figure: string;
+  /** Names of the files given with a message of the user. */
+  files?: string[];
   status: "running" | "ok" | "failed";
   at: number;
 }
@@ -252,6 +262,13 @@ export interface Message extends Choice {
   text: string;
   figure: string;
   attach_image: boolean;
+  files: GivenFile[];
+}
+
+/** File given with a message, its content in base 64. */
+export interface GivenFile {
+  name: string;
+  data: string;
 }
 
 /** What is sent to the server. A secret left to null keeps its saved value. */
@@ -310,6 +327,12 @@ export const api = {
   changeProject: (id: string, changes: ProjectChanges) =>
     request<Project>("PUT", `/api/projects/${id}`, changes),
   removeProject: (id: string) => request<void>("DELETE", `/api/projects/${id}`),
+
+  addStyle: (draft: FigureStyleDraft) => request<{ id: string }>("POST", "/api/styles", draft),
+  changeStyle: (id: string, draft: FigureStyleDraft) =>
+    request<{ id: string }>("PUT", `/api/styles/${id}`, draft),
+  removeStyle: (id: string) => request<void>("DELETE", `/api/styles/${id}`),
+  fonts: () => request<FontList>("GET", "/api/styles/fonts"),
 
   settings: () => request<Settings>("GET", "/api/settings"),
   setPreferences: (changes: Partial<Preferences>) =>
@@ -370,7 +393,11 @@ export function projectApi(id: string) {
     rename: (cid: string, title: string) =>
       request<ConversationSummary>("PUT", `${base}/conversations/${cid}`, { title }),
     remove: (cid: string) => request<void>("DELETE", `${base}/conversations/${cid}`),
+    decide: (cid: string, index: number, allow: boolean) =>
+      request<void>("POST", `${base}/conversations/${cid}/requests/${index}`, { allow }),
     stop: (cid: string) => request<void>("POST", `${base}/conversations/${cid}/stop`),
+    fileUrl: (cid: string, name: string) =>
+      `${base}/conversations/${cid}/files/${encodeURIComponent(name)}`,
     eventsUrl: (cid: string) => `${base}/conversations/${cid}/events`,
   };
 }

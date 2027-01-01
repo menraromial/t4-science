@@ -158,12 +158,20 @@ interface ModalProps {
   children: ReactNode;
 }
 
+/** The field to fill in first is focused, when the window has one. */
+function focusField(event: Event) {
+  const field = (event.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-first]");
+  if (!field) return;
+  event.preventDefault();
+  field.focus({ preventScroll: true });
+}
+
 export function Modal({ title, className, onClose, children }: ModalProps) {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />
-        <Dialog.Content className={cx("dialog", className)} aria-describedby={undefined}>
+        <Dialog.Content className={cx("dialog", className)} aria-describedby={undefined} onOpenAutoFocus={focusField}>
           <header className="dialog-head">
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Close asChild>

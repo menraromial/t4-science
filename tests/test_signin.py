@@ -71,8 +71,10 @@ for line in sys.stdin:
     m = json.loads(line)
     answer = {"protocolVersion": 1, "authMethods": [{"id": "web", "name": "Log in with browser"}]}
     if m["method"] == "authenticate":
-        subprocess.run(["xdg-open", "https://example.org/" + m["params"]["methodId"]])
-        time.sleep(0.6)
+        # like Antigravity, whose own page leads to the one of Google
+        for page in (m["params"]["methodId"], "next"):
+            subprocess.run(["xdg-open", "https://example.org/" + page])
+            time.sleep(0.4)
         answer = {}
     print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": answer}), flush=True)
 """
@@ -232,7 +234,7 @@ def test_agent_opens_its_page_from_the_sandbox(
 
     _start(client, "web", provider=added.id)
     _wait(client)
-    assert pages == ["https://example.org/web"]
+    assert pages == ["https://example.org/web", "https://example.org/next"]
     access = client.get("/api/sign-in/access", params={"provider": added.id}).json()
     assert (access["signed_in"], access["own"]) == (True, True)
 
@@ -241,6 +243,7 @@ def test_only_browser_methods_are_offered() -> None:
     methods = [
         {"id": "oauth-personal", "name": "Log in with Google"},
         {"id": "gemini-api-key", "name": "Use an API key"},
+        {"id": "agent-platform", "name": "Gemini Enterprise Agent Platform"},
         {"id": "shell", "type": "terminal"},
         {"id": "opencode-login", "description": "Run `opencode auth login` in the terminal"},
         {"id": "copilot-login", "_meta": {"terminal-auth": {"command": "copilot"}}},

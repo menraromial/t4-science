@@ -19,6 +19,7 @@ const WORDS: [RegExp, string][] = [
   [/openhands/, "openhands"],
   [/copilot/, "githubcopilot"],
   [/anthropic/, "anthropic"],
+  [/antigravity|^agy /, "antigravity"],
   [/gemini cli|^gemini /, "geminicli"],
   [/gemini|googleapis/, "gemini"],
   [/codex/, "codex"],
