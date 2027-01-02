@@ -225,6 +225,10 @@ So does a diagram, from its folder:
 TEXINPUTS=../kit: lualatex figure.tex
 ```
 
+## The name
+
+T4 Science takes its name from [T3 Code](https://github.com/pingdotgg/t3code), an application that runs AI coding agents, and brings the same idea to research. The four T's follow the path from data to paper: Tables (the data), Traces (the plots), TikZ (the diagrams) and TeX (the reports, slides and articles). The two projects are independent.
+
 ## Develop
 
 ```bash

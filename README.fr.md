@@ -225,6 +225,10 @@ Un schéma aussi, depuis son dossier :
 TEXINPUTS=../kit: lualatex figure.tex
 ```
 
+## Le nom
+
+Le nom est un clin d'œil à [T3 Code](https://github.com/pingdotgg/t3code), une application qui pilote des agents IA pour programmer. T4 Science reprend cette idée pour la recherche. Les quatre T suivent le chemin des données à l'article : Tables (les données), Tracés (les courbes et les graphiques), TikZ (les schémas) et TeX (les rapports, les présentations et les articles). Les deux projets sont indépendants.
+
 ## Développer
 
 ```bash

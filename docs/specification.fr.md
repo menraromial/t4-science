@@ -209,7 +209,7 @@ La mise en ligne vient après l'étape 4.
 
 ## 7. Avant une diffusion
 
-- Choisir un nom éloigné de la marque T3 Code.
+- Préciser partout où l'application est présentée qu'elle est indépendante de T3 Code, car les noms sont proches.
 - N'ajouter à la galerie aucune capture d'article, car les droits appartiennent aux éditeurs ou aux auteurs.
 - Relire les conditions des fournisseurs sur l'usage d'un abonnement personnel par une application tierce. Anthropic ne leur permet pas de proposer la connexion claude.ai ; le cas d'une application qui lance pour son utilisateur la commande Claude Code telle quelle n'est pas traité, donc poser la question avant une diffusion plus large.
 

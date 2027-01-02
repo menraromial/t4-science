@@ -209,7 +209,7 @@ An online version comes after step 4.
 
 ## 7. Before a wider release
 
-- Choose a name that is further from the T3 Code brand.
+- Say wherever the application is presented that it is independent of T3 Code, since the names are close.
 - Add no screenshot of an article to the gallery, because the rights belong to publishers or authors.
 - Read the terms of the providers on the use of a personal subscription by a third-party application. Anthropic does not let them offer a claude.ai sign-in; starting the unmodified Claude Code command for its user is not covered explicitly, so ask before a wider release.
 
