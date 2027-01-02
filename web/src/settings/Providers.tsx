@@ -1,13 +1,13 @@
-import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Access, type Preset, type Provider, type ProviderDraft } from "../api";
 import { count, t, type TextKey } from "../i18n";
 import { Logo } from "../Logo";
 import { effortName, modelName } from "../ModelPicker";
 import { useShared } from "../shared";
-import { Switch } from "../ui";
+import { Spinner, Switch } from "../ui";
 import { KINDS, ProviderForm } from "./ProviderForm";
-import { SignIn, useAccess } from "./SignIn";
+import { Install, SignIn, useAccess } from "./SignIn";
 
 type Step = { at: "list" } | { at: "add" } | { at: "form"; provider?: Provider; preset?: Preset };
 
@@ -75,6 +75,9 @@ export function Providers() {
           <Plus size={16} aria-hidden="true" />
           {t("Add a provider")}
         </button>
+        <p className="hint">
+          {t("When this page opens, the application asks the publishers of your agents for the number of their latest version. It only updates an agent when you ask for it.")}
+        </p>
       </>
     );
   }
@@ -113,13 +116,15 @@ interface PageProps {
 
 /** Sign-in in the browser when the provider has one, and the fields to fill in by hand. */
 function ProviderPage({ provider, preset, onDone }: PageProps) {
-  const { report } = useShared();
+  const { report, settings } = useShared();
   const shown = provider ?? preset;
   const custom = preset && !preset.command && !preset.base_url && preset.kind !== "claude" && preset.kind !== "codex";
-  const access = useAccess(provider ? { provider: provider.id } : { preset: preset?.name ?? "" }, !custom);
+  const [access, lookAgain] = useAccess(provider ? { provider: provider.id } : { preset: preset?.name ?? "" }, !custom);
   const [byHand, setByHand] = useState(Boolean(provider) || custom);
+  const known = preset ?? settings.presets.find((p) => p.kind === provider?.kind && p.name === provider.name);
+  const missing = access !== "asking" && !access.installed && known?.install;
   // without any sign-in there is nothing to choose between
-  const fields = byHand || (access !== "asking" && access.ways.length === 0);
+  const fields = byHand || (access !== "asking" && access.ways.length === 0 && !missing);
   return (
     <>
       {shown && (
@@ -128,6 +133,7 @@ function ProviderPage({ provider, preset, onDone }: PageProps) {
           {shown.name}
         </h2>
       )}
+      {missing && <Install name={known.name} line={missing} onInstalled={lookAgain} />}
       <SignIn
         access={access}
         target={provider ? { provider: provider.id } : { preset: preset?.name ?? "" }}
@@ -156,7 +162,7 @@ interface CardProps {
 }
 
 function ProviderCard({ provider, onEdit, onEnable }: CardProps) {
-  const { catalogs } = useShared();
+  const { catalogs, agents, report } = useShared();
   const { id, name, available, enabled } = provider;
   const listed = catalogs.of(id);
   const { load } = catalogs;
@@ -170,6 +176,14 @@ function ProviderCard({ provider, onEdit, onEnable }: CardProps) {
   useEffect(() => {
     if (available && enabled && asked) api.access({ provider: id }).then(setAccess, () => {});
   }, [id, available, enabled, asked]);
+
+  const { ask, update } = agents;
+  const command = provider.kind !== "openai";
+  useEffect(() => {
+    if (available && enabled && command) ask(id);
+  }, [id, available, enabled, command, ask]);
+  const versions = agents.of(id);
+  const updating = agents.updating(id);
 
   const models = listed?.catalog?.models.filter((m) => m.id).length ?? 0;
   const state = !available ? "missing" : !enabled ? "off" : access?.signed_in === false ? "signed-out" : listed?.error ? "error" : listed?.catalog ? "ready" : "asking";
@@ -206,6 +220,9 @@ function ProviderCard({ provider, onEdit, onEnable }: CardProps) {
                 .join(" · ")}
             </small>
           )}
+          {enabled && versions?.newer && (
+            <small className="newer">{t("Version {version} is available.", { version: versions.latest })}</small>
+          )}
         </span>
         <ChevronRight size={16} aria-hidden="true" />
       </button>
@@ -219,6 +236,18 @@ function ProviderCard({ provider, onEdit, onEnable }: CardProps) {
           {t("Sign in")}
         </button>
       )}
+      {enabled && versions?.newer && (
+        <button
+          type="button"
+          className="button small"
+          aria-label={t("Update {name} to version {version}", { name, version: versions.latest })}
+          disabled={updating}
+          onClick={() => void update(id).then(() => load(id, true), report)}
+        >
+          {updating ? <Spinner size={14} /> : <ArrowDownToLine size={14} aria-hidden="true" />}
+          {updating ? t("Updating…") : t("Update")}
+        </button>
+      )}
       <Switch label={t("Offer {name} in the conversations", { name })} on={enabled} onChange={onEnable} />
     </li>
   );
@@ -228,7 +257,7 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 function PresetList({ presets, onPick }: { presets: Preset[]; onPick: (preset: Preset) => void }) {
   const groups: [TextKey, Preset[]][] = [
-    ["Agents installed on this machine", presets.filter((p) => p.kind !== "openai")],
+    ["Agents that run on this machine", presets.filter((p) => p.kind !== "openai")],
     ["Online APIs", presets.filter((p) => p.kind === "openai" && p.needs_key)],
     ["Models on this machine", presets.filter((p) => p.kind === "openai" && !p.needs_key)],
     [

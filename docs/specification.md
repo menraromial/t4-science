@@ -28,7 +28,11 @@ The screen has three areas:
 
 The application opens on the list of projects, without choosing one, with a message box below it. A message written there starts a new project, or a conversation in the project chosen under the message. The left and right areas can be hidden, and the right one can be resized or take the full width.
 
-The code of a figure opens in one click beside the figure. There are no notebook cells.
+Ctrl+K finds everything that can be opened by its name: projects, conversations, figures, documents, data files and settings.
+
+The code of a figure opens in one click below the figure. There are no notebook cells. Rulers around the work plane count the millimetres of the printed figure, from the top left corner of the image.
+
+The interface is drawn in greys so that the figures bring the colours. Its only accent colour tells what is selected or in progress. Corners are almost square, and lines separate the areas instead of boxes and shadows.
 
 The theme is light, dark, or that of the system. A figure always keeps its white paper background.
 
@@ -54,13 +58,13 @@ A figure is a folder that holds the script, the list of the data read and the ex
 
 The gallery has eight plotting scripts and eight diagrams. For a plot, the user picks a model in the gallery and connects their data, and the agent adapts the script. For a diagram, no model is needed: the user describes, and the agent chooses or invents the form. Any diagram can be kept as a model, in the `models` folder of the settings, which every project shares (`save_model` for the agent, with the consent of the user).
 
-Mouse editing, for matplotlib figures: a click on a curve, an axis, a text or the legend opens its settings. Texts and legend are moved by dragging. The elements that share an original colour form a series and change together, or one by one on request. The settings are written to `style.json` and applied after the script, so a new run does not erase them. The script runs once and the figure stays in memory in the sandbox; a change is redrawn in 0.3 to 0.4 s without reading the data again.
+Mouse editing, for matplotlib figures: a click on a curve, an axis, a text or the legend opens its settings. Texts and legend are moved by dragging, the edges of the sheet set the size of the figure, and forms or drawn objects can be added on it. The elements that share an original colour form a series and change together, or one by one on request. Each change is written in the script itself, which stays the only truth, as a line `t4.change(target, ...)` or `t4.add(form, ...)` before `t4.export(fig)`. The application only writes again the lines at the first level whose values are constants; the others belong to the author of the script. `write_figure` puts these lines back in the script that the agent writes, unless the user asks to start afresh. The `style.json` of the versions before 0.6.1 is still read, and joins the script at the first change. No change touches the data: a smoothed curve is a monotone interpolation that goes through every point. The script runs once and the figure stays in memory in the sandbox; a change is redrawn in 0.3 to 0.4 s without reading the data again.
 
 A diagram is a figure folder whose source is `figure.tex` instead of `figure.py`. It has the same versions, styles, widths, explanation and exports, and the same place in the documents. Its look comes from its style through `t4diagram-style.tex`, which the application writes: font, text sizes, colours, width. A diagram wider or higher than its style is reduced, and a defect says by how much.
 
 A diagram is changed on its image, and the TikZ source stays the only truth. While it compiles, LaTeX writes in its log the position of each node and the route of each line (`diagram-nodes.tex`); `sketch.py` matches them with the statements that `tikz.py` has read in the source, by name, then by line and order. An edit (`POST /api/diagrams/edit`) changes one option, one text or one statement, and returns the new source without a compilation or a call to the agent. A move adds `shift={(..mm,..mm)}` to the block, and the opposite one to the blocks that TikZ places from it. What the reader does not recognise is only changed in the editor. The changes made by hand in a row are one version, and those of position or size leave the explanation up to date.
 
-The drawn objects are nodes with a PGF shape of the library. The drawing is at the top and the text below it; arrows stop at the drawing, which keeps its proportions when its size changes. A source adds others with `\newobject{name}{colour}{width}{height}{drawing}`, and the editor then offers them in its palette. The pictures of the palette come from the library, through `scripts/object_icons.py`.
+The drawn objects are nodes with a PGF shape of the library. The drawing is at the top and the text below it; arrows stop at the drawing, which keeps its proportions when its size changes. A source adds others with `\newobject{name}{colour}{width}{height}{drawing}`, and the editor then offers them in its palette. The pictures of the palette come from the library, through `scripts/object_icons.py`, which also writes the outlines used by the plots (`t4objects.json`).
 
 The sandbox of a diagram holds its source and the library, and no data. The agent therefore sees the image and the errors of a diagram even in a protected project. It writes one with `write_diagram`, after `diagram_help`, which gives the styles of the library and the models.
 
@@ -70,7 +74,7 @@ Under each figure, an explanation describes the axes, the data, the transformati
 
 ### 4.3 Figure styles
 
-A style (called `template` in the files and the API) sets the widths, the height and text limits if any, the text size, the font, the colours, the lines, the axes and the grid. There are three kinds: publication, general (article, thesis or report, slides 16:9) and own, made by the user. The sizes of the general styles are choices of this project and have no text limit.
+A style (called `template` in the files and the API) sets the widths, the height and text limits if any, the text size, the font, the colours, the lines, the axes and the grid. There are three kinds: publication, general (automatic, article, thesis or report, slides 16:9) and own, made by the user. The automatic style is that of a new project. It imposes nothing: the agent chooses the form, the size and the colours in the script, from the question. The sizes of the general styles are choices of this project and have no text limit.
 
 The styles of the user are in `styles.json`, in the configuration folder, and are copied into `t4-figures/kit/templates.json` of each open project. A deleted style stays in the projects where a figure uses it, without its notes: a folder received from someone else could otherwise give instructions to the agent. The notes of a style are sent to the provider with each request about a figure of this style. The agent reads the styles with `list_styles`, applies one with `use_style` and writes one with `save_style`, after the user agrees. Each drawing records a mark of the style it was made with, which tells the interface when the style has changed since.
 
@@ -144,10 +148,14 @@ Symbolic regression, which looks for a formula without a catalogue, may be added
 - Users add as many providers as they want in the settings, test them and choose the default one. They choose the provider, the model and the effort for each message. A provider taken up during a conversation receives the text of the earlier messages.
 - There are four kinds of provider: the Claude Code command, the Codex command, any command that speaks the Agent Client Protocol, and any server in the OpenAI `/chat/completions` format, remote or local.
 - The list of models and effort levels is asked from the provider itself. An identifier can also be typed.
+- This list is kept for twelve hours. A change of the program of the agent (path, size or date) makes the application ask again at once.
+- The settings compare the version of an agent with the one its publisher offers, asked when the page opens. The update runs the command of the agent itself (`claude update`, `codex update`), only when the user clicks and when no agent is answering. Agents whose documentation gives no such command have no button.
 - The answer is in the language the user asks for, otherwise in the one of the settings, otherwise in that of the message.
 - Users can write instructions for all their projects and others for one project.
 - Presets fill in the fields for common providers. A custom command or address is added in the same way.
 - Users sign in to a provider in their browser, and the application follows by itself. The command of the provider does it and keeps the result; the application sees neither password nor token. OpenRouter gives a key instead. A sign-in made in the application has its own folder; the one of the machine can be used but is never changed, and removing a provider deletes the sign-in made for it. Everything can still be filled in by hand.
+- Mistral Vibe signs in through the protocol. Kimi Code leaves it to its command `kimi login`, which the application runs in the sandbox: it shows the code to confirm, and offers the accounts of kimi.ai and of kimi.com. The program of Kimi Code is in the folder where it keeps its sign-in; the sandbox shows this program read-only, so that another account does not hide it and the agent cannot change it.
+- A session is closed at the end of each answer when the agent offers it, since Kimi Code refuses to load one that is still held.
 - Keys are written to a separate file, readable by the user's account only, and the interface never receives them.
 - Codex and ACP agents run in a sandbox that hides the home folder, except the folders listed in their settings.
 - The agent has no direct access to any file. It uses tools provided by the application (MCP protocol), which are the same for all agents.

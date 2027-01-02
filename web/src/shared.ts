@@ -7,6 +7,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
+import type { AgentVersions } from "./agentVersions";
 import type { Updates } from "./desktop";
 import { api, message, type AppState, type Catalog, type GivenFile, type Project, type Settings } from "./api";
 
@@ -35,6 +36,7 @@ export interface Shared {
   /** Send a first message to the agent, in a new conversation that is then shown. */
   start: (project: string, text: string, files: GivenFile[], document?: string) => Promise<void>;
   catalogs: Catalogs;
+  agents: AgentVersions;
   /** Null in a web browser. */
   updates: Updates | null;
   /** Ask before an action. Resolves to false if the user gives up. */
@@ -63,14 +65,18 @@ export interface Catalogs {
   forget: (provider: string) => void;
 }
 
-/** Models of the providers, asked once each. */
+/** The server keeps the lists, and asks an agent again when it has changed. */
+const ASK_AGAIN = 60_000;
+
+/** Models of the providers, asked again when they are shown after a while. */
 export function useCatalogs(): Catalogs {
   const [lists, setLists] = useState<Record<string, Listed>>({});
-  const asked = useRef(new Set<string>());
+  const asked = useRef(new Map<string, number>());
 
   const load = useCallback((id: string, refresh = false) => {
-    if (!id || (asked.current.has(id) && !refresh)) return;
-    asked.current.add(id);
+    const now = performance.now();
+    if (!id || (!refresh && now - (asked.current.get(id) ?? -Infinity) < ASK_AGAIN)) return;
+    asked.current.set(id, now);
     const set = (next: Listed) => setLists((all) => ({ ...all, [id]: next }));
     setLists((all) => ({ ...all, [id]: { ...all[id], loading: true } }));
     api.catalog(id, refresh).then(

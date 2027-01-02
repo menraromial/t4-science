@@ -26,30 +26,71 @@ def _api(name: str, base_url: str, keys: str = "", model: str = "") -> dict[str,
     }
 
 
-def _agent(name: str, command: str, writable: list[str], variable: str = "") -> dict[str, Any]:
+def _agent(
+    name: str, command: str, writable: list[str], variable: str = "", install: str = ""
+) -> dict[str, Any]:
+    """Command that speaks the protocol. `install` is the line that its publisher gives."""
     return {
         "name": name,
         "kind": "acp",
         "command": command,
         "writable": writable,
         "env_names": [variable] if variable else [],
+        "install": install,
     }
 
 
+def _script(address: str) -> str:
+    return f"curl -fsSL {address} | bash"
+
+
 PRESETS: Final[list[dict[str, Any]]] = [
-    {"name": "Claude Code", "kind": "claude"},
-    {"name": "Codex", "kind": "codex"},
-    _agent("Antigravity", "agy acp", ["~/.gemini"], "GEMINI_API_KEY"),
+    {"name": "Claude Code", "kind": "claude", "install": _script("https://claude.ai/install.sh")},
+    {
+        "name": "Codex",
+        "kind": "codex",
+        "install": _script("https://chatgpt.com/codex/install.sh"),
+    },
+    _agent(
+        "Antigravity",
+        "agy acp",
+        ["~/.gemini"],
+        "GEMINI_API_KEY",
+        _script("https://antigravity.google/cli/install.sh"),
+    ),
     _agent(
         "OpenCode",
         "opencode acp",
         ["~/.config/opencode", "~/.local/share/opencode", "~/.local/state/opencode"],
+        install=_script("https://opencode.ai/install"),
     ),
-    _agent("GitHub Copilot CLI", "copilot --acp --stdio", ["~/.copilot"], "COPILOT_GITHUB_TOKEN"),
-    _agent("Kimi CLI", "kimi acp", ["~/.kimi"]),
-    _agent("Mistral Vibe", "vibe-acp", ["~/.vibe"], "MISTRAL_API_KEY"),
+    _agent(
+        "GitHub Copilot CLI",
+        "copilot --acp --stdio",
+        ["~/.copilot"],
+        "COPILOT_GITHUB_TOKEN",
+        _script("https://gh.io/copilot-install"),
+    ),
+    _agent(
+        "Kimi Code",
+        "kimi acp",
+        ["~/.kimi-code"],
+        install=_script("https://code.kimi.ai/kimi-code/install.sh"),
+    ),
+    _agent(
+        "Mistral Vibe",
+        "vibe-acp",
+        ["~/.vibe"],
+        "MISTRAL_API_KEY",
+        _script("https://mistral.ai/vibe/install.sh"),
+    ),
     _agent("OpenHands", "openhands acp", ["~/.openhands"]),
-    _agent("Auggie", "auggie --acp", ["~/.augment"]),
+    _agent(
+        "Auggie",
+        "auggie --acp",
+        ["~/.augment"],
+        install="npm install -g @augmentcode/auggie",
+    ),
     _api("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys"),
     _api(
         "Anthropic API", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys"

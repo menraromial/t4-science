@@ -1,39 +1,46 @@
-/* Colours, sizes and rhythm. `color-scheme` chooses the side of every light-dark(). */
+/* Colours, sizes and rhythm. `color-scheme` chooses the side of every light-dark().
+   The chrome is ink on cool greys: the figures bring the colours. The accent only
+   tells what is selected or in progress. */
 :root {
   color-scheme: light dark;
 
-  --back: light-dark(#f4f5f7, #0e0f12);
-  --surface: light-dark(#ffffff, #15171b);
-  --raised: light-dark(#ffffff, #1d2025);
-  --sunken: light-dark(#f4f5f7, #101216);
-  --hover: light-dark(rgb(20 30 50 / 0.055), rgb(210 225 255 / 0.065));
-  --active: light-dark(rgb(20 30 50 / 0.095), rgb(210 225 255 / 0.115));
-  --line: light-dark(#e3e5ea, #282c33);
-  --line-strong: light-dark(#cdd1d9, #3b404a);
+  --back: light-dark(#eef0f3, #0b0c0e);
+  --surface: light-dark(#ffffff, #121417);
+  --raised: light-dark(#ffffff, #1a1d21);
+  --sunken: light-dark(#f4f5f7, #0e1012);
+  --hover: light-dark(rgb(16 24 40 / 0.05), rgb(215 228 255 / 0.06));
+  --active: light-dark(rgb(16 24 40 / 0.09), rgb(215 228 255 / 0.11));
+  --line: light-dark(#dfe2e7, #25292f);
+  --line-strong: light-dark(#c0c5ce, #3d434d);
 
-  --text: light-dark(#191c22, #e8eaee);
-  --muted: light-dark(#5d6472, #9ba3b1);
-  --accent: light-dark(#2259c9, #8ab4ff);
-  --accent-fill: light-dark(#2a63d8, #3868d4);
-  --accent-fill-hover: light-dark(#2054bf, #4576e4);
-  --accent-soft: light-dark(#e9f0fd, #1c2a45);
+  --text: light-dark(#14171c, #e8eaee);
+  --muted: light-dark(#565d69, #99a0ac);
+  --ink: light-dark(#181b21, #e8eaee);
+  --ink-hover: light-dark(#343a45, #ffffff);
+  --on-ink: light-dark(#ffffff, #121417);
+  --accent: light-dark(#1b57cc, #85b0ff);
+  --accent-fill: light-dark(#235fd4, #3868d4);
+  --accent-soft: light-dark(#e8effc, #18253d);
   --good: light-dark(#1d7443, #7fd19b);
   --bad: light-dark(#b32c26, #f4928b);
-  --bad-soft: light-dark(#fdefee, #331d1d);
-  --bad-fill: light-dark(#bd322b, #b53a34);
+  --bad-soft: light-dark(#fcefee, #2c191a);
+  --bad-fill: light-dark(#b32c26, #b53a34);
 
-  --shadow: 0 1px 2px light-dark(rgb(20 30 50 / 0.06), rgb(0 0 0 / 0.3));
   --shadow-float:
-    0 2px 6px light-dark(rgb(20 30 50 / 0.06), rgb(0 0 0 / 0.3)),
-    0 12px 32px light-dark(rgb(20 30 50 / 0.14), rgb(0 0 0 / 0.5));
+    0 1px 2px light-dark(rgb(16 24 40 / 0.06), rgb(0 0 0 / 0.4)),
+    0 10px 28px light-dark(rgb(16 24 40 / 0.13), rgb(0 0 0 / 0.5));
+  --shadow-paper:
+    0 0 0 1px light-dark(rgb(16 24 40 / 0.07), transparent),
+    0 6px 20px light-dark(rgb(16 24 40 / 0.08), rgb(0 0 0 / 0.35));
 
-  --small: 6px;
-  --round: 9px;
-  --large: 14px;
-  --bar: 48px;
+  --small: 3px;
+  --round: 4px;
+  --large: 6px;
+  --bar: 46px;
+  --gutter: 16px;
 
-  --fast: 140ms;
-  --slow: 240ms;
+  --fast: 120ms;
+  --slow: 200ms;
   --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
 
   --sans: "Geist Variable", system-ui, sans-serif;

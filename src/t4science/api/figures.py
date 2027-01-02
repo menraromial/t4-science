@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 
 from t4science.api.schemas import EditDiagram, KeepDiagram, NewDiagram, SaveScript, SetFormat
 from t4science.errors import NotFoundError
-from t4science.figures import tikz
+from t4science.figures import changes, tikz
 from t4science.figures.explanation import SECTIONS, format_result, render
 from t4science.figures.models import diagrams
 from t4science.figures.report import RunResult, list_defects
@@ -65,9 +65,12 @@ def _run_view(result: RunResult, language: Language) -> dict[str, Any]:
 
 def _style_view(figures: FigureStore, name: str) -> dict[str, Any]:
     preview = figures.preview(name)
+    figure = figures.get(name)
     return {
-        "editable": figures.kind(name) == "plot",
-        "style": figures.get(name).style.as_json(),
+        "editable": figure.kind == "plot",
+        "style": figure.style.as_json(),
+        "script": figure.script,
+        "lines": changes.places(figure.script) if figure.kind == "plot" else {},
         "preview": preview and {"svg": preview.svg} | preview.description,
     }
 

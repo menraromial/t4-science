@@ -9,12 +9,15 @@ export type Marker = "none" | "o" | "s" | "^" | "v" | "D" | "P" | "X" | "*";
 export type Fonts = Partial<Record<"title" | "labels" | "ticks" | "legend" | "annotations", string>>;
 
 export interface FigurePart {
+  /** In inches. */
+  width?: number;
   height?: number;
   text?: number;
   lines?: number;
   /** Name of a font. "sans" and "serif" are in the files of the first versions. */
   font?: string;
   fonts?: Fonts;
+  background?: string;
 }
 export interface AxesPart {
   grid?: "none" | "x" | "y" | "xy";
@@ -25,14 +28,36 @@ export interface AxesPart {
   ticks?: "out" | "in" | "none";
   color?: string;
   width?: number;
+  background?: string;
+}
+/** Axes of one panel, and its share of the figure compared with the script. */
+export interface PanelPart extends AxesPart {
+  wide?: number;
+  high?: number;
+}
+export type ScaleName = "linear" | "log" | "symlog";
+/** One axis of a panel. */
+export interface ScalePart {
+  min?: number;
+  max?: number;
+  scale?: ScaleName;
+  reversed?: boolean;
+  step?: number;
+  numbers?: boolean;
+  rotation?: number;
+  size?: number;
+  names?: Record<string, string>;
 }
 export interface LegendPart {
   visible?: boolean;
+  size?: number;
   frame?: boolean;
   columns?: number;
   position?: [number, number];
 }
+export type Hatch = "none" | "/" | "\\" | "x" | "-" | "|" | "." | "o" | "+" | "*";
 export interface Trace {
+  visible?: boolean;
   color?: string;
   width?: number;
   line?: LineStyle;
@@ -41,25 +66,74 @@ export interface Trace {
   opacity?: number;
   fill?: number;
   colormap?: string;
+  path?: "straight" | "smooth" | "steps";
+  area?: number;
+  every?: number;
+  hollow?: boolean;
+  edge?: string;
+  edge_width?: number;
+  hatch?: Hatch;
+  thick?: number;
+  order?: number;
 }
 export interface TextPart {
+  visible?: boolean;
   text?: string;
   size?: number;
   bold?: boolean;
   italic?: boolean;
   font?: string;
   color?: string;
+  rotation?: number;
   offset?: [number, number];
 }
 
-/** Edits saved in style.json. A missing setting follows the script. */
+export type MarkKind =
+  | "text" | "object" | "arrow" | "line" | "bracket" | "box" | "ellipse" | "triangle" | "diamond"
+  | "hexagon" | "star" | "band" | "rule" | "pen";
+export type Place = [number, number];
+/** Annotation added to the figure. Its places are in the units of the axes of its panel. */
+export interface Mark {
+  kind: MarkKind;
+  /** From 1, or 0 for the whole figure. */
+  panel?: number;
+  units?: "data" | "panel";
+  at?: Place;
+  start?: Place;
+  end?: Place;
+  to?: Place;
+  points?: Place[];
+  x?: number | Place;
+  y?: number | Place;
+  text?: string;
+  name?: string;
+  color?: string;
+  fill?: string;
+  width?: number;
+  line?: LineStyle;
+  opacity?: number;
+  head?: "end" | "both" | "none";
+  bend?: number;
+  round?: number;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  font?: string;
+  rotation?: number;
+  order?: "front" | "back";
+}
+
+/** Changes made on the image, which are lines of the script. A missing setting follows the rest of it. */
 export interface Style {
   figure?: FigurePart;
   axes?: AxesPart;
+  panels?: Record<string, PanelPart>;
+  scales?: Record<string, ScalePart>;
   legends?: Record<string, LegendPart>;
   series?: Record<string, Trace>;
   elements?: Record<string, Trace>;
   texts?: Record<string, TextPart>;
+  marks?: Mark[];
 }
 
 export type TextRole =
@@ -100,21 +174,59 @@ export interface FigureElement {
   marker?: Marker | "";
   opacity?: number;
   colormap?: string;
+  visible: boolean;
+  order: number;
+  rotation?: number;
+  /** Of a text. */
+  box?: Box;
+}
+
+/** Axis of a panel as it is drawn. */
+export interface Scale {
+  min: number;
+  max: number;
+  scale: string;
+  /** Neither dates nor categories. */
+  plain: boolean;
+  reversed: boolean;
+  numbers: boolean;
+  rotation: number;
+  size: number;
+  /** Labels that are words. */
+  names: string[];
+  box?: Box;
+}
+export interface Panel extends Required<AxesPart> {
+  id: string;
+  name: string;
+  /** Its places are values of its axes. */
+  measured: boolean;
+  /** It has a place in a grid, where its share can change. */
+  in_grid: boolean;
+  box: Box;
+  x: Scale;
+  y: Scale;
 }
 
 export interface Preview {
   svg: string;
   elements: FigureElement[];
   series: Series[];
-  axes: Required<AxesPart> | null;
+  axes: Required<Omit<AxesPart, "background">> | null;
+  panels: Panel[];
+  /** Annotations that can be seen, named by their rank from 1: "mark1". */
+  marks: { id: string; box: Box }[];
   legends: {
     id: string;
     visible: boolean;
     frame: boolean;
     columns: number;
     entries: number;
+    size: number;
     box: Box;
   }[];
+  /** In inches. */
+  width: number;
   height: number;
   /** Fonts of the figure, then those that its style gives to some texts. */
   font?: string;
@@ -139,6 +251,7 @@ const HISTORY = 100;
 /** Remove the missing settings and the empty parts, to compare two styles. */
 export function clean(style: Style): Style {
   const prune = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.length ? value.map(prune) : undefined;
     if (!isRecord(value)) return value;
     const kept = Object.entries(value)
       .map(([k, v]) => [k, prune(v)] as const)
@@ -158,6 +271,9 @@ export interface StyleEditor {
   error: string;
   /** False for a diagram, whose look is in its source. */
   editable: boolean;
+  /** Code of the figure with the changes, and the line of each one. */
+  script: string;
+  lines: Record<string, number>;
   canUndo: boolean;
   canRedo: boolean;
   /** `merge` groups the steps of one slider into a single step of the history. */
@@ -178,6 +294,7 @@ export function useStyle(
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editable, setEditable] = useState(true);
+  const [code, setCode] = useState({ script: "", lines: {} as Record<string, number> });
   const [past, setPast] = useState<Style[]>([]);
   const [future, setFuture] = useState<Style[]>([]);
   const session = useRef(newSession(api, name));
@@ -203,6 +320,7 @@ export function useStyle(
         if (!shown()) continue;
         if (result.ok) {
           if (!s.queued) setPreview(result.preview);
+          setCode({ script: result.script, lines: result.lines });
           setError("");
         } else if (!s.queued) {
           setStyle(s.saved);
@@ -227,6 +345,7 @@ export function useStyle(
     session.current = s;
     setStyle({});
     setPreview(null);
+    setCode({ script: "", lines: {} });
     setPast([]);
     setFuture([]);
     setError("");
@@ -245,6 +364,7 @@ export function useStyle(
         if (session.current !== s || s.sending || s.queued) return;
         s.saved = found.style;
         setEditable(found.editable);
+        setCode({ script: found.script, lines: found.lines });
         if (!found.editable) return;
         setStyle(found.style);
         setError("");
@@ -309,6 +429,7 @@ export function useStyle(
     busy,
     error,
     editable,
+    ...code,
     canUndo: past.length > 0,
     canRedo: future.length > 0,
     change,

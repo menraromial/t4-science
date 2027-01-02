@@ -3,6 +3,7 @@ import { deletion, plainText, shownText, solid, typedText, type DiagramElement, 
 import { DRAGGED } from "./DiagramPalette";
 import { t } from "./i18n";
 import { pictureOf } from "./objects";
+import { InlineText } from "./WorkPlane";
 
 export type Tool = "select" | "add" | "connect";
 type Box = [number, number, number, number];
@@ -409,7 +410,16 @@ export function SketchCanvas({ src, alt, width, adding, editor, tool, onTool, se
             />
           );
         })}
-      {typing && <TextField key={typing.id} typing={typing} style={at([...below(typing), 0, 0], 0, 0)} width={typing.box ? typing.box[2] / sketch.width : 0} onDone={written} />}
+      {typing && (
+        <InlineText
+          key={typing.id}
+          text={typing.text}
+          placeholder={typing.id < 0 ? t("Its text") : undefined}
+          style={at([...below(typing), 0, 0], 0, 0)}
+          width={typing.box ? typing.box[2] / sketch.width : 0}
+          onDone={written}
+        />
+      )}
     </div>
   );
 
@@ -458,48 +468,6 @@ function Fresh({ look, at: [x, y] }: { look: string; at: Point }) {
 const Pull = ({ from, to }: { from: Point; to: Point }) => (
   <path className="pull" d={`M${from[0]} ${from[1]}L${to[0]} ${to[1]}`} />
 );
-
-interface FieldProps {
-  typing: Typing;
-  style: { left: string; top: string };
-  /** Share of the width of the image that the block takes. */
-  width: number;
-  /** Null when the user gives up. */
-  onDone: (text: string | null) => void;
-}
-
-/** Text typed in its place. Enter keeps it, Shift+Enter starts a line, Escape gives up. */
-function TextField({ typing, style, width, onDone }: FieldProps) {
-  const [text, setText] = useState(typing.text);
-  const done = useRef(false);
-  const finish = (value: string | null) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(value);
-  };
-  return (
-    <textarea
-      className="sketch-text"
-      autoFocus
-      aria-label={t("Text")}
-      placeholder={typing.id < 0 ? t("Its text") : undefined}
-      value={text}
-      rows={Math.max(1, text.split("\n").length)}
-      style={{ ...style, width: `max(150px, ${100 * width}%)` }}
-      onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => finish(text)}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Escape") finish(null);
-        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-          e.preventDefault();
-          finish(text);
-        }
-      }}
-    />
-  );
-}
 
 const padded = ([x, y, width, height]: Box): Box => [x - MARGIN, y - MARGIN, width + 2 * MARGIN, height + 2 * MARGIN];
 const centre = ([x, y, width, height]: Box): Point => [x + width / 2, y + height / 2];

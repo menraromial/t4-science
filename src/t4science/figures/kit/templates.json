@@ -1,4 +1,8 @@
 {
+  "auto": {
+    "name": "Automatic", "kind": "general", "widths_in": {"column": 3.3465, "full": 6.6929},
+    "size": 8, "style": "paper"
+  },
   "article": {
     "name": "Article", "kind": "general", "widths_in": {"column": 3.3465, "full": 6.6929},
     "size": 8, "style": "paper"

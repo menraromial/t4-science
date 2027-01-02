@@ -12,8 +12,10 @@ export const fr = {
     "Un message contient {count} fichiers au plus.",
   "A model that turns speech into text, offered by this provider.":
     "Un modèle qui transcrit la parole, proposé par ce fournisseur.",
+  "A number every": "Un nombre tous les",
   "A project created without a folder gets one of its own there. The existing projects do not move.":
     "Un projet créé sans dossier en reçoit un à cet endroit. Les projets existants ne sont pas déplacés.",
+  "A project, a figure, a conversation, a setting": "Un projet, une figure, une conversation, un réglage",
   "A provider":
     "Un fournisseur",
   "A small compiler that downloads the packages a document needs, then keeps them.":
@@ -25,6 +27,7 @@ export const fr = {
   "About":
     "À propos",
   "Across, then up or down": "Horizontal, puis vertical",
+  "Actions": "Actions",
   "Actions on {name}":
     "Actions sur {name}",
   "Add": "Ajouter",
@@ -53,18 +56,13 @@ export const fr = {
     "Ajoute une image à",
   "Adds the folder":
     "Ajoute le dossier",
-  "Adjust":
-    "Retoucher",
-  "Adjust the figure":
-    "Retoucher la figure",
   "Agent Client Protocol (ACP)":
     "Agent Client Protocol (ACP)",
-  "Agents installed on this machine":
-    "Agents installés sur cette machine",
-  "All texts":
-    "Tous les textes",
+  "Agents that run on this machine": "Agents qui tournent sur cette machine",
+  "Aircraft": "Avion",
   "All the documents":
     "Tous les documents",
+  "All the settings": "Tous les réglages",
   "All the styles":
     "Tous les styles",
   "All the texts":
@@ -83,6 +81,7 @@ export const fr = {
     "annotation",
   "Annotations":
     "Annotations",
+  "Another colour": "Une autre couleur",
   "Another font for some texts":
     "Une autre police pour certains textes",
   "Antenna": "Antenne",
@@ -94,6 +93,8 @@ export const fr = {
     "Clé d'API",
   "Appearance":
     "Apparence",
+  "Apple": "Pomme",
+  "Application window": "Fenêtre d'application",
   "Apply to":
     "Appliquer à",
   "Architecture of a system": "Architecture d'un système",
@@ -118,16 +119,18 @@ export const fr = {
     "Demander à l'agent",
   "Asking for its models…":
     "Lecture de ses modèles…",
+  "At home": "À la maison",
+  "Atom": "Atome",
   "Authors":
     "Auteurs",
   "Automatic":
     "Automatique",
+  "automatic": "automatique",
   "Axes":
     "Axes",
   "Axes and grid":
     "Axes et grille",
-  "Axis grey":
-    "Gris des axes",
+  "Axis colour": "Couleur des axes",
   "Axis thickness":
     "Épaisseur des axes",
   "Back":
@@ -136,33 +139,71 @@ export const fr = {
     "Retour à l'archive",
   "Back to the files":
     "Retour aux fichiers",
+  "Back to the original": "Revenir à l'original",
+  "Back to the size of the style": "Revenir à la taille du style",
   "Background":
     "Fond",
+  "Bacterium": "Bactérie",
+  "Balance": "Balance",
   "Balanced":
     "Équilibré",
+  "Ballot box": "Urne",
+  "Band": "Bande",
   "Band opacity":
     "Opacité de la bande",
+  "Bank": "Banque",
+  "Banknote": "Billet de banque",
+  "Barrel": "Baril",
   "Battery": "Batterie",
+  "Beaker": "Bécher",
+  "Bed": "Lit",
+  "Behind": "Derrière",
+  "Bell": "Cloche",
+  "Bend": "Courbure",
+  "Bend it": "Courber",
+  "Bicycle": "Vélo",
   "Billed by use, like an API key.":
     "Facturé à l'usage, comme une clé d'API.",
+  "Bird": "Oiseau",
   "Black": "Noir",
   "Black and white":
     "Noir et blanc",
+  "Blackboard": "Tableau noir",
+  "Blockchain": "Chaîne de blocs",
   "Blocks and arrows": "Blocs et flèches",
+  "Body and medicine": "Corps et médecine",
   "Bold":
     "Gras",
+  "Bone": "Os",
+  "Books": "Livres",
   "Both":
     "Les deux",
+  "Bottle": "Bouteille",
   "Box around the legend":
     "Cadre autour de la légende",
+  "Bracket": "Accolade",
+  "Brain": "Cerveau",
+  "Bridge": "Pont",
+  "Briefcase": "Porte-documents",
   "Bright":
     "Vive",
   "Bring this end to another block": "Amener ce bout sur un autre bloc",
+  "Bucket": "Seau",
+  "Bug": "Bogue",
+  "Building": "Immeuble",
+  "Bus": "Autobus",
   "Cache": "Cache",
+  "Calendar": "Calendrier",
   "Camera": "Caméra",
   "Cancel":
     "Annuler",
+  "Car": "Voiture",
+  "Carrot": "Carotte",
+  "Cat": "Chat",
+  "Chair": "Chaise",
+  "Change the height": "Changer la hauteur",
   "Change the size": "Changer la taille",
+  "Change the width": "Changer la largeur",
   "Change this style":
     "Modifier ce style",
   "Change {figure}, or ask for something else":
@@ -171,11 +212,13 @@ export const fr = {
     "Modifie",
   "Changes the style:":
     "Change le style :",
+  "Charging station": "Borne de recharge",
   "Chart": "Graphique",
   "Check for updates":
     "Rechercher une mise à jour",
   "Checking for updates":
     "Recherche d'une mise à jour",
+  "Checklist": "Liste de contrôle",
   "Choose a compiler":
     "Choisir un compilateur",
   "Choose a folder":
@@ -192,22 +235,23 @@ export const fr = {
     "La choisir évite des erreurs sur les phrases courtes.",
   "Circle":
     "Rond",
+  "Circuit board": "Carte électronique",
+  "City": "Ville",
   "Classic":
     "Classique",
   "Claude Code command":
     "Commande Claude Code",
-  "Click a curve, an axis, a text or the legend to change its style. Texts and legend can be moved with the mouse.":
-    "Clique sur une courbe, un axe, un texte ou la légende pour changer son style. Les textes et la légende se déplacent à la souris.",
-  "Click a text of the figure, or choose it here.":
-    "Clique sur un texte de la figure, ou choisis-le ici.",
-  "Click on an element to change it, drag to move it, double-click to write.":
-    "Clique sur un élément pour le modifier, fais-le glisser pour le déplacer, double-clique pour écrire.",
+  "Click to change, drag to move, double-click on a text to write.":
+    "Clique pour modifier, glisse pour déplacer, double-clique sur un texte pour écrire.",
+  "Click to change, drag to move, double-click to write.":
+    "Clique pour modifier, glisse pour déplacer, double-clique pour écrire.",
   "Click where it goes, then type its text.": "Clique à l'endroit voulu, puis tape son texte.",
+  "Click where it goes.": "Clique à l'endroit voulu.",
+  "Click where the text goes.": "Clique à l'endroit du texte.",
   "Clock": "Horloge",
   "Close":
     "Fermer",
-  "Close the style":
-    "Fermer le style",
+  "Close the settings": "Fermer les réglages",
   "Closed":
     "Fermé",
   "Closed frame":
@@ -215,12 +259,14 @@ export const fr = {
   "Cloud": "Nuage",
   "Code":
     "Code",
+  "Code branch": "Branche de code",
   "Code of the page":
     "Code de la page",
   "Code to type on the page:":
     "Code à saisir sur la page :",
   "Codex command":
     "Commande Codex",
+  "Coins": "Pièces de monnaie",
   "Colour":
     "Couleur",
   "Colour map":
@@ -264,14 +310,20 @@ export const fr = {
     "Continuer",
   "Continue in the background":
     "Continuer en arrière-plan",
+  "Contract": "Contrat",
   "Conversation":
     "Conversation",
+  "Conversations": "Conversations",
+  "Conveyor": "Convoyeur",
+  "Cooling tower": "Tour de refroidissement",
   "Copied":
     "Copié",
   "Copy":
     "Copier",
+  "Copy (Ctrl+D)": "Copier (Ctrl+D)",
   "Course":
     "Formation",
+  "Crane": "Grue",
   "Create a first project":
     "Créer un premier projet",
   "Create a key on the site of the provider":
@@ -284,14 +336,15 @@ export const fr = {
     "Créer le style",
   "Creates the document":
     "Crée le document",
+  "Credit card": "Carte bancaire",
   "Cross":
     "Croix",
   "Ctrl+Enter":
     "Ctrl+Entrée",
   "Ctrl+Shift+Z":
     "Ctrl+Maj+Z",
-  "Curves":
-    "Courbes",
+  "Cup": "Tasse",
+  "Curve": "Courbe",
   "Custom agent":
     "Agent personnalisé",
   "Custom API":
@@ -301,6 +354,7 @@ export const fr = {
     "Sombre",
   "Dark block": "Bloc foncé",
   "Dark colour {n}": "Couleur foncée {n}",
+  "Dark theme": "Thème sombre",
   "Dash and dot":
     "Tiret et point",
   "Dashed arrow": "Flèche en tirets",
@@ -315,6 +369,7 @@ export const fr = {
   "Decimal point (1.5)":
     "Point décimal (1.5)",
   "Decision": "Décision",
+  "Decision tree": "Arbre de décision",
   "Default model":
     "Modèle par défaut",
   "Default model of the agent":
@@ -341,6 +396,7 @@ export const fr = {
     "Supprimer ce fournisseur, ses clés et le compte connecté ici ? La connexion de ton terminal reste.",
   "Delete {name}":
     "Supprimer {name}",
+  "Depth": "Profondeur",
   "Describe a diagram, a figure or a document": "Décris un schéma, une figure ou un document",
   "Describe a diagram, a figure or a document below. The project is created by itself, the agent gives it a title, and you can add folders later.":
     "Décris ci-dessous un schéma, une figure ou un document. Le projet se crée tout seul, l'agent lui donne un titre, et tu peux ajouter des dossiers plus tard.",
@@ -357,6 +413,7 @@ export const fr = {
     "Description",
   "Detected":
     "Détectée",
+  "Developer": "Développeur",
   "Diamond":
     "Losange",
   "Dictate":
@@ -366,11 +423,14 @@ export const fr = {
   "Disk": "Disque",
   "Distinct":
     "Distincts",
+  "DNA": "ADN",
+  "Doctor": "Médecin",
   "Document": "Document",
   "Document styles":
     "Styles de document",
   "Documents":
     "Documents",
+  "Door": "Porte",
   "Dots":
     "Pointillé",
   "Double-click on a page to go to its source. In the source, Ctrl+Enter shows the line on the page.":
@@ -386,22 +446,26 @@ export const fr = {
   "Drag from an element to another one.": "Tire un trait d'un élément à un autre.",
   "Drag it on the figure to move it.":
     "Fais-la glisser sur la figure pour la déplacer.",
-  "Drag it on the figure to move it. ":
-    "Fais-le glisser sur la figure pour le déplacer.",
+  "Drag on the figure to draw it. Shift keeps it regular.":
+    "Tire un trait sur la figure pour dessiner. Maj garde une forme régulière.",
   "Draw a diagram:": "Dessine un schéma :",
   "Draw a frame around it":
     "Entourer d'un cadre",
+  "Draw an arrow": "Tracer une flèche",
   "Draw it again":
     "Redessiner",
   "Draw it as…": "Dessiner comme…",
   "Draw it by hand": "Le dessiner à la main",
+  "Draw on the figure.": "Dessine sur la figure.",
   "Draw the architecture of my system: a load balancer, three services and a database.":
     "Dessine l'architecture de mon système : un répartiteur de charge, trois services et une base de données.",
   "Draw the steps of my method, from the collection of the measurements to the model.":
     "Dessine les étapes de ma méthode, de la collecte des mesures jusqu'au modèle.",
   "Drawing…":
     "Dessin…",
+  "Drawn by hand": "Tracé à main levée",
   "Draws": "Dessine",
+  "Drone": "Drone",
   "e.g. a client sends requests to a scheduler, which looks up a cache, asks a predictor for the cost, then chooses a worker":
     "ex. un client envoie des requêtes à un ordonnanceur, qui consulte un cache, demande le coût à un prédicteur, puis choisit une machine",
   "e.g. a loop that measures, decides and acts": "ex. une boucle qui mesure, décide et agit",
@@ -422,10 +486,16 @@ export const fr = {
     "par ex. utiliser le bloc keyidea pour le résultat d'une diapositive, pas de notes de bas de page, dix diapositives au plus",
   "e.g. who will read it, its length, what to insist on, the context of the study":
     "par ex. qui va le lire, sa longueur, ce sur quoi insister, le contexte de l'étude",
+  "Ear": "Oreille",
+  "Earth": "Terre",
+  "Edge": "Contour",
+  "Edge thickness": "Épaisseur du contour",
   "Edit in the whole window": "Modifier dans toute la fenêtre",
   "Editor of the diagram": "Éditeur du schéma",
+  "Editor of the figure": "Éditeur de la figure",
   "Effort":
     "Effort",
+  "Ellipse": "Ellipse",
   "Energy": "Énergie",
   "Energy and sensors": "Énergie et capteurs",
   "Enough for short sentences in a quiet room.":
@@ -438,6 +508,7 @@ export const fr = {
     "Variables d'environnement",
   "Error {status}":
     "Erreur {status}",
+  "every panel": "tous les panneaux",
   "Everything runs on this machine. Only what the agent needs leaves it, towards the provider you chose.":
     "Tout s'exécute sur cette machine. Seul ce dont l'agent a besoin en sort, vers le fournisseur que tu as choisi.",
   "Experiment": "Expérience",
@@ -453,9 +524,14 @@ export const fr = {
     "Explication de la figure",
   "Export":
     "Exporter",
+  "Eye": "Œil",
+  "Factory": "Usine",
   "failed":
     "échec",
+  "Failure": "Échec",
+  "Families": "Familles",
   "Fan": "Ventilateur",
+  "Farming and food": "Agriculture et alimentation",
   "Fast":
     "Rapide",
   "Field":
@@ -478,16 +554,24 @@ export const fr = {
     "Fichier",
   "Files read by the script: {files}":
     "Fichiers lus par le script : {files}",
+  "Film": "Film",
   "Filter": "Filtre",
   "Filter the files":
     "Filtrer les fichiers",
+  "Fingerprint": "Empreinte digitale",
   "Finish in your browser. This page follows by itself.":
     "Termine dans ton navigateur. Cette page suivra toute seule.",
+  "Firewall": "Pare-feu",
+  "First aid": "Premiers secours",
+  "Fish": "Poisson",
   "Fit to the work plane": "Ajuster au plan de travail",
   "Fix the defects found by the inspection on this figure.":
     "Corrige les défauts relevés par le contrôle sur cette figure.",
   "Fix the problems of the document {name}.":
     "Corrige les problèmes du document {name}.",
+  "Flag": "Drapeau",
+  "Flame": "Flamme",
+  "Flower": "Fleur",
   "Folder": "Dossier",
   "Folder of LaTeX":
     "Dossier de LaTeX",
@@ -502,7 +586,10 @@ export const fr = {
     "Polices",
   "Fonts of this machine":
     "Polices de cette machine",
+  "Football": "Ballon",
   "For the next diagrams": "Pour les prochains schémas",
+  "Forklift": "Chariot élévateur",
+  "Form of the curve": "Forme de la courbe",
   "Former versions":
     "Versions précédentes",
   "Formula":
@@ -513,6 +600,8 @@ export const fr = {
     "Cadre",
   "Frame and dots":
     "Cadre et pointillés",
+  "Fridge": "Réfrigérateur",
+  "From": "De",
   "From images, documents or web pages":
     "À partir d'images, de documents ou de pages web",
   "From my LaTeX files":
@@ -524,37 +613,55 @@ export const fr = {
     "Pleine largeur",
   "full width":
     "pleine largeur",
+  "Galaxy": "Galaxie",
+  "Game controller": "Manette de jeu",
   "Gauge": "Jauge",
+  "Gavel": "Marteau de juge",
   "General":
     "Général",
+  "Gift": "Cadeau",
   "Give a name to this model.": "Donne un nom à ce modèle.",
   "Give a title to this document.":
     "Donne un titre à ce document.",
   "Give up (Escape)":
     "Abandonner (Échap)",
+  "Glasses": "Lunettes",
+  "Go to": "Aller à",
+  "Go to a project, a figure or a setting": "Aller à un projet, une figure ou un réglage",
   "Go to the end":
     "Aller à la fin",
   "Gradient":
     "Dégradé",
+  "Graduation cap": "Toque de diplômé",
+  "Graph of nodes": "Graphe de nœuds",
   "Graphics card": "Carte graphique",
   "Greatest height":
     "Hauteur maximale",
+  "Greenhouse": "Serre",
   "Grey": "Gris",
   "Grid":
     "Grille",
   "Grid colour":
     "Couleur de la grille",
-  "Grid grey":
-    "Gris de la grille",
   "Grid line":
     "Trait de la grille",
   "Grid thickness":
     "Épaisseur de la grille",
   "Group":
     "Groupe",
+  "Growth": "Croissance",
+  "Hammer": "Marteau",
+  "Hand": "Main",
   "Hardware": "Matériel",
+  "Headphones": "Casque audio",
+  "Heart": "Cœur",
+  "Heartbeat": "Rythme cardiaque",
   "Height":
     "Hauteur",
+  "Height of the panel": "Hauteur du panneau",
+  "Hexagon": "Hexagone",
+  "Hidden": "Masqués",
+  "Hide": "Masquer",
   "Hide the figures and the data":
     "Masquer les figures et les données",
   "Hide the pictures of the document":
@@ -563,14 +670,20 @@ export const fr = {
     "Masquer la barre latérale (Ctrl+B)",
   "High effort":
     "Effort élevé",
+  "Hollow markers": "Marqueurs vides",
   "Home":
     "Accueil",
   "Home folder":
     "Dossier personnel",
   "Horizontal":
     "Horizontale",
+  "Horizontal line": "Ligne horizontale",
   "Horizontal lines":
     "Lignes horizontales",
+  "Hospital": "Hôpital",
+  "Hourglass": "Sablier",
+  "House": "Maison",
+  "House, server…": "Maison, serveur…",
   "How to read the figure":
     "Comment lire la figure",
   "I changed the look of the figure {name}. Update its explanation with the current colours, lines and markers, without changing the script.":
@@ -579,6 +692,7 @@ export const fr = {
   "If you ask for a language in your message, the agent always follows it.":
     "Si tu demandes une langue dans ton message, l'agent la suit toujours.",
   "Image of the diagram, to change its blocks and arrows": "Image du schéma, pour modifier ses blocs et ses flèches",
+  "Image of the figure, to change what it shows": "Image de la figure, pour modifier ce qu'elle montre",
   "Images and documents":
     "Images et documents",
   "Images and documents (optional)":
@@ -589,10 +703,14 @@ export const fr = {
     "Améliore mon style de figure « {name} ».",
   "Improve {name} with the agent":
     "Améliorer {name} avec l'agent",
+  "In front": "Devant",
   "In short":
     "En bref",
+  "In steps": "En escalier",
   "In your own words":
     "Avec tes mots",
+  "Industry": "Industrie",
+  "Information": "Information",
   "Insert":
     "Insérer",
   "Insert the text (Enter)":
@@ -614,12 +732,14 @@ export const fr = {
   "Internet": "Internet",
   "Inverted triangle":
     "Triangle inversé",
+  "It is installed": "C'est installé",
   "Italic":
     "Italique",
   "Its data, its figures and its conversations stay on the disk, in {path}. Add this folder again to find them.":
     "Ses données, ses figures et ses conversations restent sur le disque, dans {path}. Ajoute de nouveau ce dossier pour les retrouver.",
   "Its look is kept, without the text. You will find it in the settings. Valid for this style, in this conversation.":
     "Son aspect est gardé, sans le texte. Tu le retrouveras dans les réglages. Valable pour ce style, dans cette conversation.",
+  "Its own colours": "Ses propres couleurs",
   "Its sources and its former versions are deleted. The figures stay in the project.":
     "Ses sources et ses versions précédentes sont supprimées. Les figures restent dans le projet.",
   "Its text": "Son texte",
@@ -636,6 +756,8 @@ export const fr = {
   "Keeps the model": "Garde le modèle",
   "Key that sends a message":
     "Touche qui envoie un message",
+  "Key to a lock": "Clé",
+  "Keyboard": "Clavier",
   "Keyboard shortcuts":
     "Raccourcis clavier",
   "Keys are saved in a file that only your account can read, and are never shown again.":
@@ -643,6 +765,7 @@ export const fr = {
   "Kind of arrow": "Genre de flèche",
   "Kind of document":
     "Type de document",
+  "Lamp": "Lampe",
   "Language of the answers":
     "Langue des réponses",
   "Language of the interface":
@@ -659,6 +782,7 @@ export const fr = {
   "Larger on the screen": "Agrandir à l'écran",
   "Largest text":
     "Texte le plus grand",
+  "Laser": "Laser",
   "Later":
     "Plus tard",
   "LaTeX":
@@ -669,7 +793,9 @@ export const fr = {
     "Fichiers LaTeX",
   "LaTeX sources":
     "Sources LaTeX",
+  "Layers": "Couches",
   "Layers of a network": "Couches d'un réseau",
+  "Leaf": "Feuille",
   "Leave a field empty when there is no such limit.":
     "Laisse un champ vide quand il n'y a pas de limite.",
   "Leave the whole window (Escape)": "Quitter la fenêtre entière (Échap)",
@@ -685,23 +811,28 @@ export const fr = {
   "Light grey": "Gris clair",
   "Light lines":
     "Lignes claires",
+  "Light theme": "Thème clair",
   "like the rest":
     "comme le reste",
   "Limits":
     "Limites",
   "Line":
     "Trait",
+  "Line and text colour": "Couleur du trait et du texte",
   "Line without an arrow": "Trait sans pointe",
   "Line {line}": "Ligne {line}",
   "Line {line} of the source": "Ligne {line} de la source",
+  "Linear": "Linéaire",
   "Lines":
     "Traits",
   "List":
     "Liste",
   "Lists the figures":
     "Liste les figures",
+  "Living cell": "Cellule",
   "Load balancer": "Répartiteur",
   "Lock": "Cadenas",
+  "Logarithmic": "Logarithmique",
   "Look":
     "Habillage",
   "Looking for the ways to sign in…":
@@ -718,8 +849,12 @@ export const fr = {
     "Regarde les polices",
   "Looks at the pages of":
     "Regarde les pages de",
+  "Loudspeaker": "Mégaphone",
   "Low effort":
     "Effort faible",
+  "Lungs": "Poumons",
+  "Magnet": "Aimant",
+  "Magnetic tape": "Bande magnétique",
   "Main":
     "Principal",
   "Main folder":
@@ -747,6 +882,7 @@ export const fr = {
     "Préparation du PDF…",
   "Manage the providers":
     "Gérer les fournisseurs",
+  "Map of a place": "Carte",
   "Marker":
     "Marqueur",
   "Marker size":
@@ -757,14 +893,20 @@ export const fr = {
     "Maximum",
   "Maximum effort":
     "Effort maximal",
+  "Meal": "Repas",
   "Mean":
     "Moyenne",
+  "Medal": "Médaille",
+  "Medicine": "Médicament",
   "Medium effort":
     "Effort moyen",
   "Memory": "Mémoire",
   "Message": "Message",
   "Message to the agent":
     "Demande à l'agent",
+  "Microphone": "Microphone",
+  "Microscope": "Microscope",
+  "Millimetres on the paper": "Millimètres sur le papier",
   "Minimal":
     "Épuré",
   "Minimal effort":
@@ -777,8 +919,17 @@ export const fr = {
     "Modèle",
   "Models on this machine":
     "Modèles sur cette machine",
+  "Molecule": "Molécule",
+  "Money and society": "Argent et société",
+  "Moon": "Lune",
   "Most frequent shapes of lines (a stands for a word, 9 for a number). This is what the agent sees in protected mode.":
     "Formes de lignes les plus fréquentes (a remplace un mot, 9 un nombre). C'est ce que voit l'agent en mode protégé.",
+  "Motor": "Moteur",
+  "Mountain": "Montagne",
+  "Mouse": "Souris",
+  "Move this edge": "Déplacer ce bord",
+  "Move this end": "Déplacer cette extrémité",
+  "Musical note": "Note de musique",
   "Muted":
     "Sobre",
   "My styles":
@@ -796,11 +947,14 @@ export const fr = {
     "Nom du style",
   "Name of the style: {name}":
     "Nom du style : {name}",
+  "Names along the axis": "Noms le long de l'axe",
   "Names of the axes":
     "Noms des axes",
   "Names the project:": "Donne un titre au projet :",
+  "Nature and weather": "Nature et météo",
   "Network": "Réseau",
   "Neural network": "Réseau de neurones",
+  "Neuron": "Neurone",
   "New answer":
     "Nouvelle réponse",
   "New conversation":
@@ -824,6 +978,7 @@ export const fr = {
     "Nouveau style à partir de cette figure",
   "New style from {name}":
     "Nouveau style à partir de {name}",
+  "Newspaper": "Journal",
   "Next rows":
     "Suivantes",
   "No conversation yet":
@@ -863,6 +1018,8 @@ export const fr = {
     "Absent de cette machine",
   "Not signed in":
     "Non connecté",
+  "Nothing has this name.": "Rien ne porte ce nom.",
+  "Nothing inside": "Rien à l'intérieur",
   "now":
     "à l'instant",
   "Numbers":
@@ -871,6 +1028,8 @@ export const fr = {
     "Nombres calculés par le script ({n})",
   "Numbers of the axes":
     "Nombres des axes",
+  "Object": "Objet",
+  "Objective": "Objectif",
   "Of this diagram": "De ce schéma",
   "Offer {name} in the conversations":
     "Proposer {name} dans les conversations",
@@ -878,6 +1037,7 @@ export const fr = {
     "Une colonne",
   "one column":
     "une colonne",
+  "One marker out of": "Un marqueur sur",
   "Online APIs":
     "API en ligne",
   "Only if yours is not in the list: TeX Live in a folder of your own, for instance. Leave it empty otherwise.":
@@ -894,6 +1054,8 @@ export const fr = {
     "Ouvert",
   "Open a LaTeX document":
     "Ouvrir un document LaTeX",
+  "Open book": "Livre ouvert",
+  "Open the figure {name}": "Ouvrir la figure {name}",
   "Open the page again":
     "Rouvrir la page",
   "Open the page that gives a code, then paste it here":
@@ -912,6 +1074,7 @@ export const fr = {
     "Facultatifs, tu peux en ajouter plus tard. Sans dossier, les figures vont dans un nouveau dossier de {place}.",
   "Original":
     "Origine",
+  "Oscilloscope": "Oscilloscope",
   "Other actions":
     "Autres actions",
   "Outside":
@@ -922,38 +1085,44 @@ export const fr = {
     "Pages",
   "Pages to follow:":
     "Pages à suivre :",
+  "Paint brush": "Pinceau",
   "Pale colour {n}": "Couleur pâle {n}",
   "Panel {panel}":
     "Panneau {panel}",
+  "Parcel": "Colis",
   "Parent folder":
     "Dossier parent",
-  "Part of the figure":
-    "Partie de la figure",
   "Path of the folder":
     "Chemin du dossier",
   "Path of the program":
     "Chemin du programme",
+  "Pattern": "Motif",
+  "Pencil": "Crayon",
   "People": "Personnes",
-  "People and signs": "Personnes et signes",
   "Person": "Personne",
   "Personal instructions":
     "Consignes personnelles",
+  "Petri dish": "Boîte de Petri",
   "Phone": "Téléphone",
   "Picture": "Image",
   "Picture or PDF…":
     "Image ou PDF…",
   "Pictures of the document":
     "Images du document",
+  "Pie chart": "Camembert",
+  "Pine": "Sapin",
   "Pipeline in panels": "Chaîne en panneaux",
+  "Place on a map": "Lieu sur une carte",
+  "Places": "Lieux",
+  "Planet": "Planète",
   "Plot the relation between two measurements, one colour per category.":
     "Trace la relation entre deux mesures, une couleur par catégorie.",
   "Power (W)":
     "Puissance (W)",
+  "Power line": "Ligne électrique",
   "Precise":
     "Précis",
   "Prediction": "Prédiction",
-  "Preparing the figure…":
-    "Préparation de la figure…",
   "Preparing…":
     "Préparation…",
   "Presentations":
@@ -964,6 +1133,8 @@ export const fr = {
     "Précédentes",
   "Previous version":
     "Version précédente",
+  "Printer": "Imprimante",
+  "Prism": "Prisme",
   "Privacy":
     "Confidentialité",
   "Processing": "Traitement",
@@ -991,8 +1162,13 @@ export const fr = {
     "Reprendre",
   "Put it back in place":
     "Remettre à sa place",
+  "Puzzle": "Puzzle",
+  "Quantum computer": "Ordinateur quantique",
+  "Question mark": "Point d'interrogation",
   "Queue": "File d'attente",
   "Rack": "Baie",
+  "Radiator": "Radiateur",
+  "Rain": "Pluie",
   "Read on {date}.":
     "Lues le {date}.",
   "Read the list of models again":
@@ -1030,10 +1206,12 @@ export const fr = {
     "Rétablir (Ctrl+Maj+Z)",
   "Redo a change of style":
     "Rétablir un changement de style",
+  "Reference line": "Ligne de repère",
   "Refuse":
     "Refuser",
   "Remove":
     "Retirer",
+  "Remove every change": "Retirer toutes les retouches",
   "Remove from the list":
     "Retirer de la liste",
   "Remove the key":
@@ -1054,20 +1232,26 @@ export const fr = {
     "Les rapports, les présentations et les articles deviennent des PDF grâce à un compilateur de cette machine.",
   "Reset":
     "Remettre d'origine",
-  "Reset everything":
-    "Tout remettre d'origine",
+  "Resistor": "Résistance électrique",
   "Restart":
     "Redémarrer",
   "Restart to update":
     "Redémarrer pour mettre à jour",
   "Result":
     "Résultat",
+  "Reversed direction": "Sens inversé",
+  "Road": "Route",
   "Robot": "Robot",
+  "Robot arm": "Bras robotisé",
+  "Rocket": "Fusée",
+  "Rotation": "Rotation",
+  "Round corners": "Coins arrondis",
   "Rounded block": "Bloc arrondi",
   "Route": "Trajet",
   "Router": "Routeur",
   "Rows {first} to {last}":
     "Lignes {first} à {last}",
+  "Ruler": "Règle",
   "Run":
     "Exécuter",
   "Run the code to change the image again.": "Exécute le code pour modifier de nouveau l'image.",
@@ -1075,6 +1259,8 @@ export const fr = {
     "Échantillon du style",
   "Sample of this style":
     "Exemple de ce style",
+  "Satellite": "Satellite",
+  "Satellite dish": "Parabole",
   "Save":
     "Enregistrer",
   "Saved value":
@@ -1085,8 +1271,14 @@ export const fr = {
     "Enregistrement d'un style de document",
   "Saving a figure style":
     "Enregistrement d'un style de figure",
+  "Scale": "Échelle",
+  "Scales": "Échelles",
   "Schedule": "Ordonnancement",
   "Scheduler": "Ordonnanceur",
+  "School": "École",
+  "Sciences": "Sciences",
+  "Scissors": "Ciseaux",
+  "Screwdriver": "Tournevis",
   "Search": "Recherche",
   "Search a model":
     "Chercher un modèle",
@@ -1101,6 +1293,7 @@ export const fr = {
     "Recherche sur le web",
   "Section":
     "Section",
+  "Security and signs": "Sécurité et signes",
   "See line {line} of the code": "Voir la ligne {line} du code",
   "See what changes":
     "Voir ce qui change",
@@ -1116,10 +1309,10 @@ export const fr = {
     "Envoyées avec chaque message de ce projet, par exemple les unités, le vocabulaire ou le contenu des fichiers.",
   "Sent with each message, in every project: your field, your habits, the style of your answers.":
     "Envoyées avec chaque message, dans tous les projets, par exemple ton domaine, tes habitudes ou le style des réponses.",
+  "Series": "Séries",
   "series {rank}":
     "série {rank}",
   "Server": "Serveur",
-  "Server, cache, cloud…": "Serveur, cache, nuage…",
   "Set it up by hand":
     "Configurer à la main",
   "Settings":
@@ -1131,8 +1324,14 @@ export const fr = {
     "Réglages de {name}",
   "Shape": "Forme",
   "Shapes": "Formes",
+  "Shield": "Bouclier",
   "Shift+Enter starts a new line.":
     "Maj+Entrée passe à la ligne.",
+  "Ship": "Bateau",
+  "Shirt": "Tee-shirt",
+  "Shop": "Magasin",
+  "Shopping cart": "Chariot d'achats",
+  "Show": "Afficher",
   "Show less":
     "Voir moins",
   "Show or hide the sidebar":
@@ -1149,8 +1348,7 @@ export const fr = {
     "Afficher les figures et les données",
   "Show the former models":
     "Voir les anciens modèles",
-  "Show the legend":
-    "Afficher la légende",
+  "Show the numbers": "Afficher les nombres",
   "Show the pictures of the document":
     "Afficher les images du document",
   "Show the sidebar (Ctrl+B)":
@@ -1165,6 +1363,9 @@ export const fr = {
     "Se connecter avec ChatGPT",
   "Sign in with Google":
     "Se connecter avec Google",
+  "Sign in with Kimi": "Se connecter avec Kimi",
+  "Sign in with Kimi in China": "Se connecter avec Kimi en Chine",
+  "Sign in with Mistral": "Se connecter avec Mistral",
   "Sign in with OpenRouter":
     "Se connecter avec OpenRouter",
   "Sign in with the Anthropic Console":
@@ -1175,10 +1376,13 @@ export const fr = {
     "Connecté avec {account}",
   "Size":
     "Taille",
+  "Size in mm": "Taille en mm",
+  "Size of the numbers": "Taille des nombres",
   "Size of the pages":
     "Taille des pages",
   "Skip this version":
     "Ignorer cette version",
+  "Slanted cross": "Croix penchée",
   "Slide":
     "Diapositive",
   "Slides":
@@ -1191,16 +1395,24 @@ export const fr = {
   "Smaller on the screen": "Réduire à l'écran",
   "Smallest text":
     "Texte le plus petit",
+  "Smartwatch": "Montre connectée",
+  "Smooth, through every point": "Lissée, par tous les points",
+  "Snowflake": "Flocon de neige",
+  "Solar panel": "Panneau solaire",
   "Solid":
     "Plein",
   "Something else":
     "Autre chose",
   "Source":
     "Source",
+  "Space": "Espace",
   "Speed (%)":
     "Vitesse (%)",
+  "Speedometer": "Compteur de vitesse",
+  "Sprout": "Jeune pousse",
   "Square":
     "Carré",
+  "Star": "Étoile",
   "Start from":
     "Partir de",
   "Start from a folder of data": "Partir d'un dossier de données",
@@ -1209,10 +1421,14 @@ export const fr = {
   "Start from the text of the document {name}.":
     "Pars du texte du document {name}.",
   "Start from: {name}": "Partir de : {name}",
+  "Stethoscope": "Stéthoscope",
   "Stop":
     "Arrêter",
+  "Stop sign": "Panneau stop",
   "Storage": "Stockage",
   "Straight": "Droit",
+  "Straight between the points": "Droite entre les points",
+  "Student": "Étudiant",
   "Studies the model":
     "Étudie le modèle",
   "Style":
@@ -1223,13 +1439,20 @@ export const fr = {
     "Style des figures",
   "Style of the new figures":
     "Style des nouvelles figures",
+  "Success": "Réussite",
+  "Suitcase": "Valise",
+  "Sun": "Soleil",
+  "Supercomputer": "Supercalculateur",
+  "Surface below": "Surface en dessous",
   "Switch": "Commutateur",
+  "Syringe": "Seringue",
   "System":
     "Système",
   "T4 Science {version}":
     "T4 Science {version}",
   "Table":
     "Tableau",
+  "Tablet": "Tablette",
   "Take the look of the figures in the files I give you, and follow the rules they state.":
     "Reprends l'aspect des figures des fichiers que je te donne, et suis les règles qu'ils énoncent.",
   "Take the look of the files I give you: fonts, colours, layout.":
@@ -1242,9 +1465,16 @@ export const fr = {
     "Prend, parmi ceux de cette machine, celui qui convient à chaque document.",
   "Talk":
     "Exposé",
+  "Tank": "Réservoir",
+  "Teaching and media": "Enseignement et médias",
+  "Telescope": "Télescope",
+  "Television": "Télévision",
   "Temperature": "Température",
+  "Tensor": "Tenseur",
+  "Terminal": "Terminal",
   "Test the connection":
     "Tester la connexion",
+  "Test tube": "Tube à essai",
   "Testing…":
     "Essai en cours…",
   "text":
@@ -1317,6 +1547,8 @@ export const fr = {
     "La connexion fonctionne.",
   "The current code did not produce this image: its last run failed.":
     "Le code actuel n'a pas produit cette image : sa dernière exécution a échoué.",
+  "The curve still goes through every point: the data do not change.":
+    "La courbe passe toujours par tous les points : les données ne changent pas.",
   "The diagram could not be drawn.": "Le schéma n'a pas pu être dessiné.",
   "The diagram {name} cannot be drawn:\n{text}": "Le schéma {name} ne peut pas être dessiné :\n{text}",
   "The diagrams made from it stay as they are.": "Les schémas qui en viennent ne changent pas.",
@@ -1399,6 +1631,7 @@ export const fr = {
     "toute la série",
   "Theme":
     "Thème",
+  "Theme of the computer": "Thème de l'ordinateur",
   "There is no LaTeX compiler in this folder.":
     "Il n'y a pas de compilateur LaTeX dans ce dossier.",
   "these bars":
@@ -1424,12 +1657,8 @@ export const fr = {
     "Ce document n'a pas encore de PDF. Corrige les erreurs ci-dessous.",
   "this element":
     "cet élément",
-  "This figure has no axes.":
-    "Cette figure n'a pas d'axes.",
   "This figure has no explanation yet.":
     "Cette figure n'a pas encore d'explication.",
-  "This figure has no legend.":
-    "Cette figure n'a pas de légende.",
   "This figure has not been produced yet.":
     "Cette figure n'a pas encore été produite.",
   "This file was written elsewhere while you were changing it.":
@@ -1444,10 +1673,10 @@ export const fr = {
     "Cette machine",
   "This model accepts images":
     "Ce modèle accepte les images",
+  "this panel": "ce panneau",
+  "This part of the screen cannot be shown.": "Cette partie de l'écran ne peut pas s'afficher.",
   "This project has no data yet. Diagrams and documents need none; a plot needs a folder that holds your files.":
     "Ce projet n'a pas encore de données. Un schéma ou un document s'en passe ; une courbe a besoin d'un dossier qui contient tes fichiers.",
-  "This script must produce a figure first.":
-    "Ce script doit d'abord produire une figure.",
   "This setting could not be drawn: {reason}":
     "Ce réglage n'a pas pu être dessiné : {reason}",
   "this shape":
@@ -1466,15 +1695,27 @@ export const fr = {
     "titre",
   "Titles":
     "Titres",
+  "To": "À",
   "To make it yours, create a document with this style, change its sources, then choose “Keep its look as a style”.":
     "Pour en faire le tien, crée un document avec ce style, modifie ses sources, puis choisis « Garder son aspect comme style ».",
   "To use a provider instead, add an API in the providers.":
     "Pour utiliser un fournisseur, ajoute une API dans les fournisseurs.",
+  "Toolbox": "Boîte à outils",
   "Tools": "Outils",
+  "Tooth": "Dent",
+  "Tractor": "Tracteur",
+  "Traffic light": "Feu de circulation",
+  "Train": "Train",
   "Transformations":
     "Transformations",
+  "Transport": "Transports",
+  "Trash can": "Poubelle",
+  "Tree": "Arbre",
   "Triangle":
     "Triangle",
+  "Trophy": "Trophée",
+  "Truck": "Camion",
+  "Try again": "Réessayer",
   "Trying it on a sample…":
     "Essai sur un exemple…",
   "Turned off":
@@ -1482,6 +1723,7 @@ export const fr = {
   "Two-way arrow": "Flèche double",
   "Type":
     "Type",
+  "Umbrella": "Parapluie",
   "Under the figure":
     "Sous la figure",
   "Understands technical words better. Advised for most machines.":
@@ -1503,10 +1745,12 @@ export const fr = {
     "Mise à jour disponible",
   "Update the explanation of the figure {name}.":
     "Mets à jour l'explication de la figure {name}.",
+  "Update {name} to version {version}": "Mettre à jour {name} vers la version {version}",
   "Updates":
     "Mises à jour",
   "Updating…":
     "Mise à jour…",
+  "USB stick": "Clé USB",
   "Use another account":
     "Utiliser un autre compte",
   "Use the whole width":
@@ -1525,6 +1769,7 @@ export const fr = {
     "Valable pour tout le site, dans cette conversation.",
   "Value":
     "Valeur",
+  "Valve": "Vanne",
   "Version {version}":
     "Version {version}",
   "Version {version} is available.":
@@ -1533,17 +1778,24 @@ export const fr = {
     "La version {version} est prête à installer.",
   "Vertical":
     "Verticale",
+  "Vertical line": "Ligne verticale",
   "Vertical lines":
     "Lignes verticales",
   "Very high effort":
     "Effort très élevé",
   "View":
     "Affichage",
+  "Virtual reality headset": "Casque de réalité virtuelle",
+  "Virus": "Virus",
   "Voice":
     "Voix",
   "Waiting for the microphone…":
     "En attente du micro…",
+  "Warehouse": "Entrepôt",
   "Warning": "Alerte",
+  "Washing machine": "Lave-linge",
+  "Water drop": "Goutte d'eau",
+  "Waves": "Vagues",
   "Web pages":
     "Pages web",
   "Web pages (optional)":
@@ -1570,6 +1822,9 @@ export const fr = {
     "Ce que tu veux et qu'aucun réglage ci-dessous ne permet de dire. L'agent le suit pour chaque figure de ce style.",
   "What you want besides (optional)":
     "Ce que tu veux d'autre (facultatif)",
+  "Wheat": "Blé",
+  "When this page opens, the application asks the publishers of your agents for the number of their latest version. It only updates an agent when you ask for it.":
+    "À l'ouverture de cette page, l'application demande aux éditeurs de tes agents le numéro de leur dernière version. Elle ne met un agent à jour que si tu le demandes.",
   "When to use it (optional)": "Quand s'en servir (facultatif)",
   "Where this message goes": "Destination du message",
   "White": "Blanc",
@@ -1579,24 +1834,35 @@ export const fr = {
     "Qui écrit ce que tu dis",
   "Whole figure":
     "Ensemble",
+  "Wi-Fi": "Wi-Fi",
   "Width":
     "Largeur",
+  "Width of the bars": "Largeur des barres",
   "Width of the figures":
     "Largeur des figures",
+  "Width of the panel": "Largeur du panneau",
   "Width of the sidebar":
     "Largeur de la barre latérale",
+  "Wind turbine": "Éolienne",
   "With a Claude subscription.":
     "Avec un abonnement Claude.",
+  "With an account of mainland China, on kimi.com.": "Avec un compte de Chine continentale, sur kimi.com.",
+  "With an arrow to a point": "Avec une flèche vers un point",
+  "With an international account, on kimi.ai.": "Avec un compte international, sur kimi.ai.",
   "With the agent":
     "Avec l'agent",
   "With the other figures":
     "Avec les autres figures",
   "Without an edge": "Sans contour",
+  "Without the surface": "Sans la surface",
   "Work and methods": "Travail et méthodes",
+  "Worker": "Ouvrier",
   "Working…":
     "Travaille…",
+  "Wrench": "Clé à molette",
   "Write a first version of the article “{title}” (document {name}).":
     "Écris une première version de l'article « {title} » (document {name}).",
+  "Write a text": "Écrire un texte",
   "Write it with the agent":
     "Rédiger avec l'agent",
   "Write the report “{title}” (document {name}).":
@@ -1610,8 +1876,10 @@ export const fr = {
   "Writing what you said…":
     "Transcription…",
   "Written once in a loop: every copy changes.": "Écrit une seule fois dans une boucle : toutes les copies changent.",
+  "x axis": "axe x",
   "x axis name":
     "nom de l'axe x",
+  "y axis": "axe y",
   "y axis name":
     "nom de l'axe y",
   "You and the agent can start from it in all your projects. A model that has the same name is replaced.":
@@ -1642,8 +1910,12 @@ export const fr = {
     "{name} est illisible.",
   "{name} is not installed on this machine.":
     "{name} n'est pas installé sur cette machine.",
+  "{name} is not installed on this machine. Run this line in a terminal, then come back here.":
+    "{name} n'est pas installé sur cette machine. Lance cette ligne dans un terminal, puis reviens ici.",
   "{name}, absent from this machine":
     "{name}, absent de cette machine",
+  "{name}: less": "{name} : moins",
+  "{name}: more": "{name} : plus",
   "{name}: who answers the next message":
     "{name} répond au prochain message",
   "{n} B":
@@ -1730,6 +2002,7 @@ export const fr = {
     "forfait {plan}",
   "{widths} mm":
     "{widths} mm",
+  "{width} × {height} mm": "{width} × {height} mm",
   "“System” follows the theme of your computer. The figures keep their white paper.":
     "« Système » suit le thème de ton ordinateur. Les figures gardent leur papier blanc.",
 } as const;

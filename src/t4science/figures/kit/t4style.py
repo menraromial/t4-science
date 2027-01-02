@@ -1,21 +1,16 @@
-"""t4style: style edits applied after the script, without touching the data.
+"""t4style: changes of the look, applied after the script, without touching the data.
 
-The edits come from the style.json file next to the script, written by the application. A series
-groups every element with the same original colour: curve, points, band and legend handle change
-together, in every panel.
-
-    figure    {height, text, lines, font, fonts: {title, labels, ticks, legend, annotations}}
-    axes      {grid, grid_line, grid_color, grid_width, frame, ticks, color, width}
-    legends   {"legend1": {visible, frame, columns, position}}
-    series    {"#2f6db5": {color, width, line, marker, size, opacity, fill}}
-    elements  {"p1.curve2": same content as series, plus colormap for a colour map}
-    texts     {"p1.x_label": {text, size, bold, italic, font, color, offset}}
+They come from the calls of `t4.change` in the script. A series groups every element with the same
+original colour: curve, points, band and legend handle change together, in every panel.
+SETTINGS gives what can be changed in each part.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -32,9 +27,18 @@ from matplotlib.lines import Line2D
 from matplotlib.markers import MarkerStyle
 from matplotlib.offsetbox import VPacker
 from matplotlib.text import Annotation, Text
+from matplotlib.ticker import (
+    Formatter,
+    FuncFormatter,
+    LogFormatterMathtext,
+    LogLocator,
+    MultipleLocator,
+    NullFormatter,
+)
 from matplotlib.transforms import Bbox, ScaledTranslation
 
 PREFIX = "t4-"
+DESCRIPTION = 2  # version of what `describe` gives, which the editor of the plots reads
 LINES = ("-", "--", ":", "-.")
 ROLE_FONTS = {  # kind of font of each role of a text
     "title": "title",
@@ -46,6 +50,53 @@ ROLE_FONTS = {  # kind of font of each role of a text
     "figure_text": "annotations",
 }
 missing_fonts: set[str] = set()
+
+_AXES = "grid grid_line grid_color grid_width frame ticks color width background"
+_TRACE = (
+    "visible color width line marker size opacity fill colormap path area every hollow edge "
+    "edge_width hatch thick order"
+)
+SETTINGS = {
+    "figure": "width height text lines font fonts background",
+    "axes": _AXES,
+    "panels": f"{_AXES} wide high",
+    "scales": "min max scale reversed step numbers rotation size names",
+    "series": _TRACE,
+    "elements": _TRACE,
+    "texts": "visible text size bold italic font color rotation offset",
+    "legends": "visible size frame columns position",
+}
+
+
+def part_of(target: str) -> str:
+    """Part that holds the changes of a target. The application has the same rule."""
+    if target in ("figure", "axes"):
+        return target
+    if re.fullmatch(r"#[0-9a-f]{6}", target):
+        return "series"
+    if re.fullmatch(r"p\d+\.[xy]", target):
+        return "scales"
+    if re.fullmatch(r"p\d+", target):
+        return "panels"
+    if re.fullmatch(r"legend\d+", target):
+        return "legends"
+    if re.fullmatch(r"[a-z]\w*\.(title(_left|_right)?|[xy]_label|text\d+)", target):
+        return "texts"
+    if re.fullmatch(r"[a-z]\w*\.[a-z]+\d+", target):
+        return "elements"
+    raise ValueError(f"unknown part of the figure: {target}")
+
+
+def merged(base: dict, over: dict) -> dict:
+    """Two sets of changes. The second wins, and the marks are all kept."""
+    found = dict(base)
+    for key, value in over.items():
+        before = found.get(key)
+        if isinstance(value, dict) and isinstance(before, dict):
+            found[key] = merged(before, value)
+        else:
+            found[key] = [*before, *value] if key == "marks" and before else value
+    return found
 
 
 @dataclass
@@ -259,6 +310,8 @@ def _marks(ax: Any) -> Iterator[tuple[str, list[Any]]]:
             yield _kind(group[0]), group
         elif isinstance(container, BarContainer):
             taken.update(map(id, container.patches))
+            for bar in container.patches:
+                bar._t4_lying = container.orientation == "horizontal"
             by_color: dict[str, list[Any]] = {}
             for bar in container.patches:
                 by_color.setdefault(next(iter(_colors([bar])), ""), []).append(bar)
@@ -351,12 +404,20 @@ def _ink(fig: Any) -> set[str]:
 
 
 def apply(fig: Any, edits: dict[str, Any], fonts: dict[str, str] | None = None) -> list[Element]:
-    """Apply the edits, over the fonts of the style. Those without a target are ignored."""
+    """Apply the changes, over the fonts of the style. Those without a target are ignored."""
     elements = inventory(fig)
     ink = _ink(fig)
+    rows = {e.id: _entries(e.artists[0]) for e in elements if e.kind == "legend"}
     _apply_fonts(fig, elements, {"fonts": fonts})
     _apply_figure(fig, elements, edits.get("figure") or {})
-    _apply_axes(fig, edits.get("axes") or {})
+    for key, settings in (edits.get("scales") or {}).items():
+        if (ax := _panel(fig, key.split(".")[0])) is not None:
+            _apply_scale(ax, key[-1], settings)
+    _apply_axes(_axes(fig), edits.get("axes") or {})
+    for key, settings in (edits.get("panels") or {}).items():
+        if (ax := _panel(fig, key)) is not None:
+            _apply_axes([ax], settings)
+            _resize_panel(ax, settings)
     for key, trace in (edits.get("series") or {}).items():
         targets = [e for e in elements if key in e.colors]
         _apply_trace([e for e in targets if e.kind != "text"], key, trace)
@@ -374,12 +435,47 @@ def apply(fig: Any, edits: dict[str, Any], fonts: dict[str, str] | None = None) 
     for key, settings in (edits.get("legends") or {}).items():
         if key in by_id:
             _apply_legend(fig, by_id[key].artists[0], settings)
+    _hide_entries(elements, rows)
     return elements
+
+
+def _panel(fig: Any, key: str) -> Any:
+    number = int(key[1:])
+    return fig.axes[number - 1] if 0 < number <= len(fig.axes) else None
+
+
+def _entries(leg: Legend) -> list[Any]:
+    """Rows of a legend, in the order of its handles."""
+    return [e for column in leg._legend_handle_box.get_children() for e in column.get_children()]
+
+
+def _hide_entries(elements: list[Element], rows: dict[str, list[Any]]) -> None:
+    """Take out of the legends what is no longer in the figure."""
+    marks = [e for e in elements if e.panel and e.kind != "text" and e.colors]
+    for e in elements:
+        if e.kind != "handle":
+            continue
+        name, rank = e.id.split(".handle")
+        same = [m for m in marks if e.colors and m.colors[0] == e.colors[0]]
+        gone = same and not any(m.artists[0].get_visible() for m in same)
+        if e.artists[0].get_visible() and not gone:
+            continue
+        leg = next(x.artists[0] for x in elements if x.id == name)
+        for column in leg._legend_handle_box.get_children():
+            if int(rank) <= len(rows[name]) and rows[name][int(rank) - 1] in column._children:
+                column._children.remove(rows[name][int(rank) - 1])
+        box = leg._legend_handle_box
+        box._children = [column for column in box._children if column._children]
+        if not box._children:
+            leg.set_visible(False)
 
 
 def _apply_figure(fig: Any, elements: list[Element], r: dict[str, Any]) -> None:
     if r.get("height"):
         fig.set_figheight(r["height"])
+    if r.get("background"):
+        for sub in _subfigures(fig):
+            sub.set_facecolor(r["background"])
     if r.get("lines"):
         for e in elements:
             for a in e.artists:
@@ -400,11 +496,138 @@ def _apply_figure(fig: Any, elements: list[Element], r: dict[str, Any]) -> None:
                     ax.tick_params(axis=name, which="both", labelsize=size)
 
 
-def _apply_axes(fig: Any, r: dict[str, Any]) -> None:
+class _Renamed(Formatter):
+    """The labels of an axis, with other words for some of them."""
+
+    def __init__(self, before: Formatter, names: dict[str, str]) -> None:
+        self._before, self._names = before, names
+
+    def __call__(self, value: float, rank: int | None = None) -> str:
+        text = self._before(value, rank)
+        return self._names.get(text, text)
+
+    def format_ticks(self, values: Any) -> list[str]:
+        return [self._names.get(text, text) for text in self._before.format_ticks(values)]
+
+    def set_axis(self, axis: Any) -> None:
+        super().set_axis(axis)
+        self._before.set_axis(axis)
+
+    def set_locs(self, locs: Any) -> None:
+        self._before.set_locs(locs)
+
+    def get_offset(self) -> str:
+        return self._before.get_offset()
+
+
+def _apply_scale(ax: Any, name: str, r: dict[str, Any]) -> None:
+    """Limits, scale and numbers of one axis."""
+    axis = ax.xaxis if name == "x" else ax.yaxis
+    limits, set_limits = getattr(ax, f"get_{name}lim"), getattr(ax, f"set_{name}lim")
+    first, last = limits()
+    if r.get("scale") and r["scale"] != axis.get_scale():
+        positive = getattr(ax.dataLim, f"minpos{name}")
+        large = max(abs(first), abs(last))
+        options = {"linthresh": max(large / 1000, 1e-12)} if r["scale"] == "symlog" else {}
+        getattr(ax, f"set_{name}scale")(r["scale"], **options)
+        if r["scale"] == "log":
+            _number_logarithm(axis)
+        if r["scale"] == "log" and min(first, last) <= 0:
+            low = positive if np.isfinite(positive) and positive > 0 else large / 1000
+            first, last = (low, last) if first <= last else (first, low)
+    low, high = sorted((first, last))
+    low = low if r.get("min") is None else r["min"]
+    high = high if r.get("max") is None else r["max"]
+    if low >= high or (axis.get_scale() == "log" and low <= 0):
+        raise ValueError(f"these limits are not valid: {low:g}, {high:g}")
+    turned = r["reversed"] if r.get("reversed") is not None else first > last
+    set_limits((high, low) if turned else (low, high))
+    if r.get("step"):
+        if (high - low) / r["step"] > 200:
+            raise ValueError("this step gives too many numbers on the axis")
+        axis.set_major_locator(MultipleLocator(r["step"]))
+    if r.get("names"):
+        axis.set_major_formatter(_Renamed(axis.get_major_formatter(), r["names"]))
+    side = "bottom" if name == "x" else "left"
+    if r.get("numbers") is not None:
+        ax.tick_params(axis=name, which="both", **{f"label{side}": r["numbers"]})
+    if r.get("size"):
+        ax.tick_params(axis=name, which="both", labelsize=r["size"])
+    if r.get("rotation") is not None:
+        angle = r["rotation"]
+        ax.tick_params(axis=name, which="both", labelrotation=angle)
+        if name == "x":  # a slanted label ends under its tick
+            place = "center" if angle % 90 == 0 else "right" if angle > 0 else "left"
+            for text in axis.get_ticklabels():
+                text.set(rotation=angle, ha=place, rotation_mode="anchor" if angle % 90 else None)
+    if set(r) & {"min", "max", "scale", "step"}:
+        _clip_spines(ax, name, axis)
+
+
+def _number_logarithm(axis: Any) -> None:
+    """1, 2, 5 and 10 on a short logarithmic axis, in figures as long as they are short."""
+
+    def plain(value: float, _rank: int | None = None) -> str:
+        low, high = sorted(axis.get_view_interval())
+        if high > 1e3 * low or not 1e-3 <= abs(value) < 1e5:
+            return powers(value)
+        return f"{value:g}"
+
+    def wanted() -> tuple[int, ...]:
+        low, high = sorted(axis.get_view_interval())
+        return (1, 2, 5) if low > 0 and high < 200 * low else (1,)
+
+    powers = LogFormatterMathtext()
+    powers.set_axis(axis)
+    axis.set_major_locator(_LogPlaces(wanted))
+    axis.set_major_formatter(FuncFormatter(plain))
+    axis.set_minor_locator(LogLocator(subs=range(2, 10), numticks=20))
+    axis.set_minor_formatter(NullFormatter())
+
+
+class _LogPlaces(LogLocator):
+    """Places of the numbers, which follow the limits."""
+
+    def __init__(self, wanted: Callable[[], tuple[int, ...]]) -> None:
+        super().__init__(numticks=12)
+        self._wanted = wanted
+
+    def __call__(self) -> Any:
+        self.set_params(subs=self._wanted())
+        return super().__call__()
+
+
+def _clip_spines(ax: Any, name: str, axis: Any) -> None:
+    """A spine cut at the extreme ticks follows the new ones."""
+    low, high = sorted(getattr(ax, f"get_{name}lim")())
+    ticks = [v for v in axis.get_majorticklocs() if low <= v <= high]
+    for side in ("bottom", "top") if name == "x" else ("left", "right"):
+        if side in ax.spines and ax.spines[side]._bounds is not None:
+            ends = (min(ticks), max(ticks)) if len(ticks) > 1 else (low, high)
+            ax.spines[side].set_bounds(*ends)
+
+
+def _resize_panel(ax: Any, r: dict[str, Any]) -> None:
+    """Share of a panel, and of those in its column or its row, in the figure."""
+    spec = ax.get_subplotspec()
+    if spec is None or not (r.get("wide") or r.get("high")):
+        return
+    grid = spec.get_gridspec()
+    for key, span, kind in (("wide", spec.colspan, "width"), ("high", spec.rowspan, "height")):
+        if r.get(key):
+            shares = list(getattr(grid, f"get_{kind}_ratios")())
+            for k in span:
+                shares[k] *= r[key]
+            getattr(grid, f"set_{kind}_ratios")(shares)
+
+
+def _apply_axes(axes: list[Any], r: dict[str, Any]) -> None:
     if not r:
         return
-    for ax in _axes(fig):
+    for ax in axes:
         _apply_grid(ax, r)
+        if r.get("background"):
+            ax.set_facecolor(r["background"])
         if r.get("frame"):
             sides = {
                 "open": ("left", "bottom"),
@@ -505,6 +728,112 @@ def _apply_trace(elements: list[Element], series: str | None, r: dict[str, Any])
                 a.set_alpha(r[key])
         if r.get("colormap") and e.kind == "map":
             e.artists[0].set_cmap(r["colormap"])
+        _apply_form(e, r)
+
+
+def _apply_form(e: Element, r: dict[str, Any]) -> None:
+    """What goes further than colours and lines: the route of a curve, the fill of its markers,
+    the edge and the pattern of its surfaces."""
+    main = e.artists[0]
+    if isinstance(main, Line2D):
+        if _has_line(main) and e.kind != "handle":
+            _route(main, r)
+            if r.get("area") and main.axes is not None:
+                e.artists.append(_surface(main, r["area"]))
+        elif r.get("every"):
+            main.set_markevery(r["every"])
+        if r.get("hollow") is not None:
+            color = main.get_color()
+            main.set(markerfacecolor="white" if r["hollow"] else color, markeredgecolor=color)
+            main.set_markeredgewidth(max(main.get_markeredgewidth(), 0.9))
+    elif isinstance(main, PathCollection) and main.get_array() is None and r.get("hollow"):
+        main.set_edgecolor(main.get_facecolor())
+        main.set_facecolor("white")
+        main.set_linewidth(0.9)
+    for a in e.artists if e.kind != "map" else ():
+        if not isinstance(a, (Line2D, LineCollection)):
+            if r.get("edge"):
+                a.set_edgecolor(r["edge"])
+                if not np.any(a.get_linewidth()):
+                    a.set_linewidth(0.6)
+            if r.get("edge_width") is not None:
+                a.set_linewidth(r["edge_width"])
+            if r.get("hatch"):
+                _hatch(a, r["hatch"], colored=bool(r.get("edge")))
+        if r.get("thick") and hasattr(a, "_t4_lying"):
+            _thicken(a, r["thick"])
+        if r.get("order") is not None:
+            a.set_zorder(r["order"])
+        if r.get("visible") is not None:
+            a.set_visible(r["visible"])
+
+
+def _hatch(a: Any, pattern: str, *, colored: bool) -> None:
+    a.set_hatch("" if pattern == "none" else pattern * 3)
+    if not colored and pattern != "none":
+        a.set_edgecolor("white")  # the lines of a pattern have the colour of the edge
+
+
+def _thicken(bar: Any, ratio: float) -> None:
+    if bar._t4_lying:
+        bar.set(y=bar.get_y() + bar.get_height() * (1 - ratio) / 2, height=bar.get_height() * ratio)
+    else:
+        bar.set(x=bar.get_x() + bar.get_width() * (1 - ratio) / 2, width=bar.get_width() * ratio)
+
+
+def _route(line: Line2D, r: dict[str, Any]) -> None:
+    """Way from one point to the next. The curve always goes through the points."""
+    if r.get("path") in ("straight", "smooth"):
+        line.set_drawstyle("default")
+    elif r.get("path") == "steps":
+        line.set_drawstyle("steps-post")
+    if r.get("path") == "smooth" and line.axes is not None:
+        ax = line.axes
+        to_view = ax.transScale + ax.transLimits
+        points = to_view.transform(np.asarray(line.get_xydata(), float))
+        found, places = _smoothed(points)
+        if len(places) > 2:
+            line.set_data(*to_view.inverted().transform(found).T)
+            line.set_markevery(places[:: r.get("every") or 1])
+            return
+    if r.get("every"):
+        line.set_markevery(r["every"])
+
+
+def _smoothed(points: np.ndarray, steps: int = 24) -> tuple[np.ndarray, list[int]]:
+    """Points along a monotone curve, which adds no bump, and the rank of the given ones."""
+    from scipy.interpolate import PchipInterpolator
+
+    points = points[np.isfinite(points).all(axis=1)]
+    if len(points) > 1:
+        moved = np.r_[True, np.hypot(*np.diff(points, axis=0).T) > 1e-9]
+        points = points[moved]
+    if not 2 < len(points) <= 2000:
+        return points, []
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(points, axis=0).T))]
+    increasing = np.all(np.diff(points[:, 0]) > 0) or np.all(np.diff(points[:, 0]) < 0)
+    if increasing:
+        along = np.abs(points[:, 0] - points[0, 0])
+    fine = np.concatenate(
+        [np.linspace(a, b, steps, endpoint=False) for a, b in itertools.pairwise(along)]
+    )
+    found = PchipInterpolator(along, points, axis=0)(np.r_[fine, along[-1]])
+    return found, list(range(0, len(found), steps))
+
+
+def _surface(line: Line2D, opacity: float) -> Any:
+    """Surface between a curve and the bottom of its panel."""
+    ax = line.axes
+    limits = ax.get_xlim(), ax.get_ylim()
+    x, y = np.asarray(line.get_xdata(), float), np.asarray(line.get_ydata(), float)
+    low = min(limits[1]) if min(limits[1]) > 0 or max(limits[1]) < 0 else 0
+    step = "post" if line.get_drawstyle() == "steps-post" else None
+    surface = ax.fill_between(
+        x, low, y, color=line.get_color(), alpha=opacity, lw=0, step=step,
+        zorder=line.get_zorder() - 0.1,
+    )  # fmt: skip
+    ax.set(xlim=limits[0], ylim=limits[1])
+    return surface
 
 
 def _change_marker(elements: list[Element], clouds: list[Any], marker: str) -> None:
@@ -523,6 +852,10 @@ def _change_marker(elements: list[Element], clouds: list[Any], marker: str) -> N
 
 
 def _apply_text(fig: Any, t: Text, r: dict[str, Any]) -> None:
+    if r.get("visible") is not None:
+        t.set_visible(r["visible"])
+    if r.get("rotation") is not None:
+        t.set_rotation(r["rotation"])
     if r.get("text") is not None:
         t.set_text(r["text"])
     if r.get("size"):
@@ -571,6 +904,9 @@ def _apply_legend(fig: Any, leg: Legend, r: dict[str, Any]) -> None:
     if r.get("frame") is not None:
         leg.set_frame_on(r["frame"])
         leg.get_frame().set(facecolor="white", alpha=0.9, edgecolor="#bdbdbd", linewidth=0.5)
+    if r.get("size"):
+        for text in leg.texts:
+            text.set_fontsize(r["size"])
     if r.get("columns"):
         _set_columns(leg, r["columns"])
     if r.get("position"):
@@ -619,10 +955,13 @@ def moved_legends(fig: Any) -> list[Legend]:
 
 def tag(fig: Any, elements: list[Element]) -> None:
     """Name the elements in the SVG, so the interface knows what is under the mouse."""
-    for ax in fig.axes:
-        ax.patch.set_gid(f"{PREFIX}axes")
-        for part in (ax.xaxis, ax.yaxis, *ax.spines.values()):
-            part.set_gid(f"{PREFIX}axes")
+    for i, ax in enumerate(fig.axes, 1):
+        name = f"{PREFIX}map" if _is_colorbar(ax) else f"{PREFIX}p{i}"
+        for part in (ax.patch, *ax.spines.values()):
+            part.set_gid(name)
+        if not _is_colorbar(ax):
+            ax.xaxis.set_gid(f"{name}.x")
+            ax.yaxis.set_gid(f"{name}.y")
     for e in elements:
         for a in e.artists:
             a.set_gid(PREFIX + e.id)
@@ -641,13 +980,28 @@ def describe(fig: Any, elements: list[Element], frame: Bbox) -> dict[str, Any]:
 
     axes = _axes(fig)
     return {
+        "version": DESCRIPTION,
         "elements": [
             _describe(e)
-            | ({"box": in_points(e.artists[0].get_window_extent())} if e.kind == "text" else {})
+            | (
+                {"box": in_points(e.artists[0].get_window_extent())}
+                if e.kind == "text" and e.artists[0].get_visible()
+                else {}
+            )
             for e in elements
         ],
         "series": [{"key": c} | found for c, found in names.items()],
         "axes": _describe_axes(axes[0]) if axes else None,
+        "panels": [
+            _describe_panel(fig, ax)
+            | {"box": in_points(ax.get_window_extent())}
+            | {
+                name: _describe_scale(axis)
+                | ({"box": in_points(box)} if (box := axis.get_tightbbox()) is not None else {})
+                for name, axis in (("x", ax.xaxis), ("y", ax.yaxis))
+            }
+            for ax in axes
+        ],
         "legends": [
             {
                 "id": e.id,
@@ -655,11 +1009,13 @@ def describe(fig: Any, elements: list[Element], frame: Bbox) -> dict[str, Any]:
                 "frame": e.artists[0].get_frame_on(),
                 "columns": len(e.artists[0]._legend_handle_box.get_children()),
                 "entries": len(e.artists[0].texts),
+                "size": round(e.artists[0].texts[0].get_fontsize(), 2) if e.artists[0].texts else 8,
                 "box": in_points(e.artists[0].get_window_extent()),
             }
             for e in elements
             if e.kind == "legend"
         ],
+        "width": round(frame.width, 3),
         "height": round(fig.get_figheight(), 3),
         "font": _generic(mpl.rcParams["font.family"][0]),
         "area": in_points(area),
@@ -722,7 +1078,9 @@ def _describe(e: Element) -> dict[str, Any]:
         "kind": e.kind,
         "panel": e.panel,
         "series": [] if e.kind == "text" else e.colors,
-        "color": next(iter(_colors(e.artists)), None) if e.kind != "map" else None,
+        "color": next(iter(_colors(e.artists[:1])), None) if e.kind != "map" else None,
+        "visible": a.get_visible(),
+        "order": a.get_zorder(),
     }
     if e.kind == "text":
         return sheet | {
@@ -732,6 +1090,7 @@ def _describe(e: Element) -> dict[str, Any]:
             "bold": a.get_fontweight() in ("bold", 700),
             "italic": a.get_fontstyle() == "italic",
             "font": _font_name(a),
+            "rotation": round(a.get_rotation(), 1),
         }
     if e.kind in ("legend", "shape", "bars", "band"):
         return sheet | ({} if e.kind == "legend" else {"opacity": _opacity(a)})
@@ -770,6 +1129,38 @@ def _line_name(line: Line2D) -> str:
     """A dash pattern set to the point is presented as dashes."""
     line_style = line.get_linestyle()
     return line_style if line_style in LINES else "--"
+
+
+def _describe_panel(fig: Any, ax: Any) -> dict[str, Any]:
+    titles = (ax.title, ax._left_title, ax._right_title)
+    return {
+        "id": f"p{fig.axes.index(ax) + 1}",
+        "name": next((t.get_text() for t in titles if t.get_text().strip()), ""),
+        "measured": ax.name == "rectilinear",  # its places are values of its axes
+        "background": _hex(ax.get_facecolor()),
+        "in_grid": ax.get_subplotspec() is not None,
+    } | _describe_axes(ax)
+
+
+def _describe_scale(axis: Any) -> dict[str, Any]:
+    first, last = axis.get_view_interval()
+    texts = [t.get_text() for t in axis.get_ticklabels() if t.get_text().strip()]
+    shown = axis.get_ticklabels()[0] if axis.get_ticklabels() else None
+    return {
+        "min": float(min(first, last)),
+        "max": float(max(first, last)),
+        "scale": axis.get_scale(),
+        "plain": axis.get_converter() is None,  # neither dates nor categories
+        "reversed": bool(axis.get_inverted()),
+        "numbers": shown is not None and shown.get_visible() and bool(texts),
+        "rotation": round(shown.get_rotation(), 1) if shown is not None else 0,
+        "size": round(shown.get_fontsize(), 2) if shown is not None else 7,
+        "names": [t for t in texts if not _is_number(t)][:40],
+    }
+
+
+def _is_number(text: str) -> bool:
+    return re.fullmatch(r"[\d\s.,+\-\u2212%]*|\$.*\$", text) is not None
 
 
 def _describe_axes(ax: Any) -> dict[str, Any]:

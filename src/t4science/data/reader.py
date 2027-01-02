@@ -16,16 +16,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Final, Literal
-
-import duckdb
-import openpyxl
-import pandas as pd
-import yaml
-import zstandard
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from t4science.data.documents import pdf_pages
 from t4science.errors import InvalidInputError, NotFoundError
+
+# The libraries below take time and memory: each one is loaded by the first file that needs it.
+if TYPE_CHECKING:
+    import duckdb
 
 Kind = Literal["table", "document", "text", "archive"]
 
@@ -98,6 +96,8 @@ def open_text(path: Path) -> Iterator[io.TextIOBase]:
         with gzip.open(path, "rt", **options) as stream:
             yield stream
     elif path.suffix.lower() == ".zst":
+        import zstandard
+
         with path.open("rb") as raw, zstandard.ZstdDecompressor().stream_reader(raw) as binary:
             yield io.TextIOWrapper(binary, **options)
     else:
@@ -188,6 +188,8 @@ def _number(value: Any) -> float | None:
 @contextmanager
 def _table(path: Path) -> Iterator[duckdb.DuckDBPyConnection]:
     """Connection where the view `t` gives the content of the file."""
+    import duckdb
+
     with duckdb.connect() as con:
         suffix = base_suffix(path)
         try:
@@ -207,6 +209,8 @@ def _table(path: Path) -> Iterator[duckdb.DuckDBPyConnection]:
 
 
 def _excel_rows(path: Path) -> list[dict[str, Any]]:
+    import openpyxl
+
     book = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
         sheet = book.worksheets[0]
@@ -218,6 +222,8 @@ def _excel_rows(path: Path) -> list[dict[str, Any]]:
 
 
 def _load_rows(con: duckdb.DuckDBPyConnection, rows: list[dict[str, Any]]) -> None:
+    import pandas as pd
+
     con.register("t", pd.DataFrame(rows))
 
 
@@ -260,6 +266,8 @@ def _preview_table(path: Path, offset: int, limit: int) -> Preview:
 
 
 def _load_documents(path: Path) -> list[Any]:
+    import yaml
+
     text = read_text(path)
     try:
         if base_suffix(path) == ".json":

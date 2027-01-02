@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CONNECTORS, LINES, LOOKS } from "./diagram";
+import type { FormName } from "./plot";
 
 /** What a form, an arrow or a route looks like: the buttons of the editor show it instead of its name. */
 const Symbol = ({ width = 28, height = 20, children }: { width?: number; height?: number; children: ReactNode }) => (
@@ -53,6 +54,41 @@ const WAYS: Record<(typeof CONNECTORS)[number], ReactNode> = {
   "|-": <path d="M6 3v10.5a3 3 0 003 3h23M27.5 12.5l4.5 4-4.5 3.5" />,
 };
 
+const FORMS: Record<FormName, ReactNode> = {
+  text: <path d="M8 4h12M14 4v12.5M11.5 16.5h5" />,
+  arrow: <path d="M4 16L23 4.5M16.5 4L23.4 4.3 20.4 10.4" />,
+  "two-way arrow": <path d="M3 10h22M7.5 5.5L3 10l4.5 4.5M20.5 5.5L25 10l-4.5 4.5" />,
+  line: <path d="M4 16L24 4" />,
+  bracket: <path d="M4 14V8h20v6" />,
+  box: <rect x="4" y="4" width="20" height="12" rx="1.5" />,
+  ellipse: <ellipse cx="14" cy="10" rx="10.5" ry="6.5" />,
+  triangle: <path d="M14 3l9 13.5H5z" />,
+  diamond: <path d="M14 2l10 8-10 8L4 10z" />,
+  hexagon: <path d="M9 3h10l5 7-5 7H9l-5-7z" />,
+  star: <path d="M14 2l2.5 5.5 6 .6-4.5 4 1.3 5.9L14 15l-5.3 3L10 12.100l-4.5-4 6-.6z" />,
+  band: (
+    <>
+      <path d="M4 17.5h20" />
+      <path d="M9 2.5h9v15H9z" fill="currentColor" fillOpacity="0.25" stroke="none" />
+    </>
+  ),
+  "rule x": (
+    <>
+      <path d="M4 17.5h20" />
+      <path d="M14 2v13" strokeDasharray="3 2.5" />
+    </>
+  ),
+  "rule y": (
+    <>
+      <path d="M4 2v15.5h20" opacity="0.5" />
+      <path d="M7 9h17" strokeDasharray="3 2.5" />
+    </>
+  ),
+  pen: <path d="M4 14c4-9 7-9 7-3s3 6 5 0 5-7 8-4" />,
+};
+
+/** What an annotation of a figure looks like. */
+export const FormSymbol = ({ name }: { name: FormName }) => <Symbol>{FORMS[name]}</Symbol>;
 export const ShapeSymbol = ({ name }: { name: string }) => <Symbol>{SHAPES[name as keyof typeof SHAPES]}</Symbol>;
 export const ArrowSymbol = ({ name }: { name: string }) => <Symbol width={36}>{ARROWS[name as keyof typeof ARROWS]}</Symbol>;
 export const RouteSymbol = ({ name }: { name: string }) => <Symbol width={36} height={22}>{WAYS[name as keyof typeof WAYS]}</Symbol>;

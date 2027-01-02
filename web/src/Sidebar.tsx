@@ -4,6 +4,7 @@ import {
   FolderPlus,
   House,
   PanelLeft,
+  Search,
   Pencil,
   Settings as Gear,
   SquarePen,
@@ -25,11 +26,12 @@ interface Props {
   route: Route;
   unread: ReadonlySet<string>;
   onHide: () => void;
+  onFind: () => void;
   onCreate: () => void;
   onEdit: (project: Project) => void;
 }
 
-export function Sidebar({ projects, route, unread, onHide, onCreate, onEdit }: Props) {
+export function Sidebar({ projects, route, unread, onHide, onFind, onCreate, onEdit }: Props) {
   const { configure } = useShared();
   return (
     <nav className="sidebar" aria-label={t("Projects")}>
@@ -41,6 +43,11 @@ export function Sidebar({ projects, route, unread, onHide, onCreate, onEdit }: P
           </a>
           <IconButton icon={PanelLeft} label={t("Hide the sidebar (Ctrl+B)")} onClick={onHide} />
         </header>
+        <button type="button" className="row" onClick={onFind}>
+          <Search size={16} aria-hidden="true" />
+          {t("Search")}
+          <small>Ctrl K</small>
+        </button>
         <a className="row" href="#/" aria-current={route.project ? undefined : "page"}>
           <House size={16} aria-hidden="true" />
           {t("Home")}

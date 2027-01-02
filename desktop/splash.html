@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>T4 Science</title>
+    <!-- While the server starts. The drawing is that of web/index.html, which takes its place. -->
+    <style>
+      :root { color-scheme: light dark; }
+      html, body { height: 100%; margin: 0; overflow: hidden; }
+      body { display: grid; place-items: center; background: light-dark(#eef0f3, #0b0c0e); color: light-dark(#14171c, #e8eaee); font: 13px system-ui, sans-serif; user-select: none; cursor: default; }
+      svg { width: 340px; height: 236px; overflow: visible; fill: none; stroke: currentColor; }
+      .grid { stroke: light-dark(#dadde3, #1d2126); animation: show 500ms 260ms ease-out backwards; }
+      .axes { stroke-dasharray: 100; animation: trace 420ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards; }
+      .ticks { animation: show 240ms 300ms ease-out backwards; }
+      .curve { stroke: light-dark(#235fd4, #85b0ff); stroke-width: 2.5; stroke-dasharray: 100; animation: trace 900ms 300ms cubic-bezier(0.45, 0, 0.2, 1) backwards; }
+      text { fill: currentColor; stroke: none; font: 600 22px system-ui, sans-serif; letter-spacing: -0.02em; }
+      /* a point goes along the curve while something is still being done */
+      .point { fill: light-dark(#eef0f3, #0b0c0e); stroke: light-dark(#235fd4, #85b0ff); stroke-width: 2.5; offset-path: path("M20 182C76 178 92 150 124 112S188 52 236 40S308 28 340 26"); offset-rotate: 0deg; opacity: 0; animation: along 2200ms 1200ms cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+      footer { position: fixed; left: 24px; right: 24px; bottom: 20px; display: flex; justify-content: space-between; color: light-dark(#565d69, #99a0ac); font-variant-numeric: tabular-nums; }
+      #long { animation: show 400ms 5s ease-out backwards; }
+      @keyframes trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+      @keyframes show { from { opacity: 0; } }
+      @keyframes along { 0% { offset-distance: 0%; opacity: 0; } 10%, 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation-duration: 1ms !important; animation-delay: 0s !important; }
+        #long { animation-delay: 5s !important; }
+        .point { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="0 0 340 236" aria-hidden="true">
+      <path class="grid" d="M20 142.5H340M20 97.5H340M20 52.5H340M84.5 8V188M148.5 8V188M212.5 8V188M276.5 8V188" />
+      <path class="axes" pathLength="100" d="M20.5 8V188.5H340" />
+      <path class="ticks" d="M14 142.5H20M14 97.5H20M14 52.5H20M84.5 188V194M148.5 188V194M212.5 188V194M276.5 188V194" />
+      <path class="curve" pathLength="100" d="M20 182C76 178 92 150 124 112S188 52 236 40S308 28 340 26" />
+      <circle class="point" r="5" />
+      <text x="20" y="230">T4 Science</text>
+    </svg>
+    <footer role="status">
+      <span id="long">The first start after an update takes a little longer.</span>
+      <span id="version"></span>
+    </footer>
+    <script>
+      const given = new URLSearchParams(location.search);
+      document.getElementById("version").textContent = given.get("version") ?? "";
+      if (given.get("language") === "fr") {
+        document.documentElement.lang = "fr";
+        document.getElementById("long").textContent = "Le premier démarrage après une mise à jour prend un peu plus de temps.";
+      }
+    </script>
+  </body>
+</html>

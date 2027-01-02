@@ -3,6 +3,7 @@ import { useShared } from "../shared";
 import { UpdateLine } from "../Update";
 
 const SHORTCUTS = [
+  ["Ctrl+K", "Go to a project, a figure or a setting"],
   ["Ctrl+B", "Show or hide the sidebar"],
   ["Ctrl+Z", "Undo a change of style"],
   ["Ctrl+Shift+Z", "Redo a change of style"],

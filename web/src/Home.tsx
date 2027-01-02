@@ -1,13 +1,13 @@
-import { ChevronDown, Folder, FolderX, PanelLeft, PenLine, Plus } from "lucide-react";
+import { ChevronDown, Folder, PanelLeft, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, projectApi, type Choice, type Project } from "./api";
 import type { SidebarState } from "./App";
 import { givenFiles, type Attachment } from "./Attachments";
 import { Composer } from "./Composer";
-import { usable, usual, withChoice } from "./Conversation";
+import { usable, usual, withChoice } from "./choice";
 import { ago, count, t } from "./i18n";
 import { ProjectMenu } from "./ProjectMenu";
-import { go } from "./router";
+import { go, goToFigure } from "./router";
 import { useShared } from "./shared";
 import { IconButton, Menu, MenuChoice, MenuTitle } from "./ui";
 
@@ -30,9 +30,7 @@ export function Home({ projects, sidebar, onCreate, onEdit }: Props) {
         <div className="home-inner">
           {projects.length === 0 ? (
             <div className="home-empty">
-              <span className="badge-icon">
-                <PenLine size={24} aria-hidden="true" />
-              </span>
+              <MiniPlot className="home-plot" />
               <h1>{t("What do you want to make?")}</h1>
               <p>
                 {t(
@@ -53,9 +51,9 @@ export function Home({ projects, sidebar, onCreate, onEdit }: Props) {
                   {t("New project")}
                 </button>
               </header>
-              <ul className="cards">
+              <ul>
                 {recent.map((project) => (
-                  <Card key={project.id} project={project} onEdit={onEdit} />
+                  <Band key={project.id} project={project} onEdit={onEdit} />
                 ))}
               </ul>
             </>
@@ -151,31 +149,22 @@ function Beginning({ projects }: { projects: Project[] }) {
 
 const lastUse = (project: Project) => Math.max(project.opened, project.conversations[0]?.updated ?? 0);
 
-function Card({ project, onEdit }: { project: Project; onEdit: (project: Project) => void }) {
+/** A project: what it is on the left, its latest figures on the right. */
+function Band({ project, onEdit }: { project: Project; onEdit: (project: Project) => void }) {
   const { state } = useShared();
   const { exportUrl } = projectApi(project.id);
   const { available, conversations, folders, figures } = project;
   const latest = conversations[0];
   const place = project.root.replace(state.home, "~");
   return (
-    <li className="card" data-missing={!available}>
-      <div className="mosaic" data-count={figures.length} aria-hidden="true">
-        {figures.map((name) => (
-          <img
-            key={name}
-            src={exportUrl(name, "png", Math.round(latest?.updated ?? 0))}
-            alt=""
-            loading="lazy"
-            onError={(e) => (e.currentTarget.hidden = true)}
-          />
-        ))}
-        {figures.length === 0 && (available ? <MiniChart /> : <FolderX size={26} />)}
-      </div>
-      <div className="card-text">
+    <li className="band" data-missing={!available}>
+      <div className="band-text">
         {available ? (
-          <a href={`#/p/${project.id}${latest ? `/c/${latest.id}` : ""}`}>{project.name}</a>
+          <a className="band-name" href={`#/p/${project.id}${latest ? `/c/${latest.id}` : ""}`}>
+            {project.name}
+          </a>
         ) : (
-          <strong>{project.name}</strong>
+          <strong className="band-name">{project.name}</strong>
         )}
         <span className="place" title={project.root}>
           {available ? place : t("This folder is not there any more: {path}", { path: place })}
@@ -190,16 +179,44 @@ function Card({ project, onEdit }: { project: Project; onEdit: (project: Project
             .join(" · ")}
         </small>
       </div>
+      <div className="band-figures">
+        {figures.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className="band-figure"
+            title={t("Open the figure {name}", { name })}
+            onClick={() => goToFigure(project.id, latest?.id ?? "", name)}
+          >
+            <span className="paper-tile">
+              <img
+                src={exportUrl(name, "png", Math.round(latest?.updated ?? 0))}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={(e) => (e.currentTarget.hidden = true)}
+              />
+            </span>
+            <small>{name}</small>
+          </button>
+        ))}
+        {available && figures.length === 0 && (
+          <p className="band-none">
+            <MiniPlot />
+            {t("No figure yet")}
+          </p>
+        )}
+      </div>
       <ProjectMenu project={project} onEdit={onEdit} />
     </li>
   );
 }
 
-/** Drawing of a project that has no figure yet. */
-const MiniChart = () => (
-  <svg viewBox="0 0 120 60" width="120" height="60">
-    <path d="M12 6V52H112" />
-    <path className="curve" d="M16 46C34 44 40 30 54 30S76 14 106 12" />
-    <path className="curve second" d="M16 48C40 46 56 44 70 36S92 30 106 28" />
+/** Drawing of what has no figure yet. */
+const MiniPlot = ({ className = "" }: { className?: string }) => (
+  <svg className={`mini-plot ${className}`} viewBox="0 0 120 60" width="96" height="48" aria-hidden="true">
+    <path d="M12 4V52H114M9 40H12M9 28H12M9 16H12M36 52V55M60 52V55M84 52V55M108 52V55" />
+    <path className="curve" d="M12 50C38 49 44 40 56 27S82 10 112 8" />
+    <path className="curve second" d="M12 51C46 49 64 43 80 33S100 25 112 23" />
   </svg>
 );

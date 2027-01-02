@@ -1,7 +1,7 @@
 """t4fig: link between a figure script, the chosen publication template and the exports.
 
-The script can be run again without the application. It only needs the `kit/` folder (t4fig.py,
-t4style.py, paperfig.py, templates.json) and the figure.json and style.json files next to it.
+The script can be run again without the application. It only needs the `kit/` folder and the
+figure.json file next to it.
 
     import t4fig as t4
     import paperfig as fp
@@ -11,6 +11,8 @@ t4style.py, paperfig.py, templates.json) and the figure.json and style.json file
     data = pandas.read_csv(t4.path("measurements.csv.gz"))
     ...
     t4.result("median", data.latency.median(), "ms")
+    t4.change("p1.curve1", color="#c0392b", width=1.6)
+    t4.add("arrow", panel=1, start=(120, 3.5), end=(150, 4.2))
     t4.export(fig)
 """
 
@@ -20,6 +22,7 @@ import hashlib
 import itertools
 import json
 import math
+import os
 import re
 import sys
 import tarfile
@@ -34,9 +37,11 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
+import t4marks
 import t4style
 from cycler import cycler
 from matplotlib.collections import PathCollection
+from matplotlib.text import Text
 from matplotlib.transforms import Bbox
 
 KIT = Path(__file__).resolve().parent
@@ -52,6 +57,8 @@ _read_files: set[str] = set()
 _results: dict[tuple[str, str], dict] = {}
 _fonts: dict[str, str] = {}  # fonts of some texts, by role
 _captured: list | None = None  # figures kept by the worker instead of being written
+_changes: dict = {}  # asked by the script with `change` and `add`
+_wanted_width: float | None = None  # of this figure, in inches, in place of the one of its style
 
 
 def _settings() -> dict:
@@ -80,7 +87,9 @@ def _drawing_mark() -> str:
 
 
 def width() -> float:
-    """Final width set by the template, in inches."""
+    """Final width of the figure, in inches: the one of its style unless it has its own."""
+    if _wanted_width and not _settings().get("drawn_as"):
+        return _wanted_width
     widths = _template()["widths_in"]
     return widths.get(_settings()["width"], widths["full"])
 
@@ -180,13 +189,27 @@ def result(key: str, value: float, unit: str = "", group: str = "") -> None:
 # --- layout -------------------------------------------------------------------
 
 
+LOOKS = (
+    "colors", "ink", "background", "line_width", "marker_size", "axis_width", "frame", "ticks",
+    "grid", "grid_line", "grid_color", "legend_frame",
+)  # fmt: skip
+
+
 def style(fonts: dict | None = None, **kw) -> None:
-    """Apply the style of the chosen template (font, sizes, lines). `font="Name"` changes the font
-    of this figure only, and `fonts={"title": ..., "labels": ..., "ticks": ..., "legend": ...,
-    "annotations": ...}` that of some of its texts."""
+    """Apply the style of the figure (font, sizes, lines, colours). What is given here is for this
+    figure only: `size` of the text in points, `font="Name"`, `fonts={"title": ..., "labels": ...,
+    "ticks": ..., "legend": ..., "annotations": ...}`, `colors=[...]` (then fp.SERIES holds them),
+    `ink`, `background`, `line_width`, `marker_size`, `axis_width`, `frame` ("open", "closed",
+    "none"), `ticks` ("out", "in", "none"), `grid` ("none", "x", "y", "xy"), `grid_line`,
+    `grid_color`, `legend_frame`."""
     global _fonts
     g = _template()
-    look = _look()
+    own = {k: kw.pop(k) for k in LOOKS if k in kw}
+    look = _look() | own
+    if "colors" in own:
+        fp.use_colors(own["colors"])
+    if "ink" in own:
+        fp.INK = own["ink"]
     options = {
         "size": g["size"],
         "font": look.get("font") or t4style.kit_font(),
@@ -244,17 +267,68 @@ def _apply_look(look: dict) -> None:
         rc["legend.frameon"] = look["legend_frame"]
 
 
-def figure(rows: int = 1, cols: int = 1, height: float | None = None, **kw):
-    """Grid of panels at the width of the template. `height` in inches."""
-    return fp.figure(rows, cols, width=width(), height=height, **kw)
+def figure(
+    rows: int = 1, cols: int = 1, height: float | None = None, width: float | None = None, **kw
+):
+    """Grid of panels. `height` in inches. The width is the one of the style; give `width`, in
+    inches, only for a figure whose form needs another one."""
+    global _wanted_width
+    _wanted_width = width or _wanted_width
+    return fp.figure(rows, cols, width=globals()["width"](), height=height, **kw)
+
+
+# --- changes ------------------------------------------------------------------
+
+
+def change(target: str, /, **settings) -> None:
+    """Change the look of a part of the figure once it is drawn. `target`: "figure", "axes" (every
+    panel), "p1" (a panel), "p1.x" (an axis), "#2f6db5" (the series of this colour), "p1.curve2",
+    "p1.x_label", "legend1". The user's changes on the image are written with it."""
+    part = t4style.part_of(target)
+    known = t4style.SETTINGS[part].split()
+    if unknown := [k for k in settings if k not in known]:
+        raise TypeError(f"{target} has no setting {unknown[0]}, but {', '.join(known)}")
+    _record({part: settings if part in ("figure", "axes") else {target: settings}})
+
+
+def add(kind: str, /, **settings) -> None:
+    """Draw an annotation over the figure: "text", "arrow", "line", "bracket", "box", "ellipse",
+    "triangle", "diamond", "hexagon", "star", "band", "rule", "pen" or "object". A place is in the
+    units of the axes of `panel` (1 by default), from 0 to 1 in it with `units="panel"`, or from 0
+    to 1 over all the panels with `panel=0`. `at` and `text` (and `to`, what an arrow points at),
+    `start` and `end`, `x` or `y` for a rule (a value) and a band (two), `points`, or `at` and
+    `name`. Look: color, fill, width, line, opacity, head ("end", "both", "none"), bend, round,
+    size, bold, italic, font, rotation, order ("front", "back")."""
+    if kind not in t4marks.KINDS:
+        raise ValueError(f"unknown annotation: {kind}. Known: {', '.join(t4marks.KINDS)}")
+    # the application changes those whose values are constants, and says which lines they are on
+    lines = os.environ.get("T4_MARKS")
+    line = str(sys._getframe(1).f_lineno)
+    computed = _captured is not None or (lines is not None and line not in lines.split())
+    _record({"marks": [{"kind": kind} | settings | ({"computed": True} if computed else {})]})
+
+
+def _record(asked: dict) -> None:
+    global _changes, _wanted_width
+    _changes = t4style.merged(_changes, asked)
+    _wanted_width = (_changes.get("figure") or {}).get("width") or _wanted_width
 
 
 def _box(fig) -> Bbox:
     """Extent of the drawing in inches, including legends moved by hand."""
     renderer = fig.canvas.get_renderer()
     free = [leg.get_window_extent(renderer) for leg in t4style.moved_legends(fig)]
+    for artist in itertools.chain.from_iterable(_marks(fig)):
+        box = artist.get_window_extent(renderer)
+        if np.isfinite(box.get_points()).all():
+            free.append(box)
     in_inches = fig.dpi_scale_trans.inverted()
     return Bbox.union([fig.get_tightbbox(renderer), *(b.transformed(in_inches) for b in free)])
+
+
+def _marks(fig) -> list[list]:
+    """Annotations drawn over the figure."""
+    return getattr(fig, "_t4_marks", [])
 
 
 def _fit(fig) -> Bbox:
@@ -283,8 +357,9 @@ def export(fig) -> None:
         _captured.append(fig)
         return
     prepare(fig)  # same starting point as in the worker, for an identical drawing
-    file = FOLDER / "style.json"
-    write(fig, json.loads(file.read_text(encoding="utf-8")) if file.exists() else {})
+    file = FOLDER / "style.json"  # changes of the versions before 0.6.1, now in the script
+    former = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    write(fig, t4style.merged(former, _changes))
 
 
 def capture(run):
@@ -304,29 +379,49 @@ def prepare(fig) -> None:
     fig.set_layout_engine(layout)
 
 
+def recorded() -> dict:
+    """Changes that the script computes, which the application leaves to it."""
+    return _changes
+
+
 def write(fig, edits: dict, *, full: bool = True) -> None:
-    """Apply the style edits, then write the preview and, if `full`, the exports."""
+    """Apply the changes, then write the preview and, if `full`, the exports."""
+    global _wanted_width
     out = FOLDER / "out"
     out.mkdir(exist_ok=True)
+    _wanted_width = (edits.get("figure") or {}).get("width") or _wanted_width
     elements = t4style.apply(fig, edits, _fonts)
+    marks = edits.get("marks") or []
+    fig._t4_marks = t4marks.draw(
+        fig, marks, lambda: t4style.plot_area(fig), lambda name: t4style.font_family(name)
+    )
     frame = _fit(fig)
     report = _check(fig, frame)
-    description = t4style.describe(fig, elements, frame) | {"fonts": _fonts}
+    drawn = zip(marks, _marks(fig), strict=True)
+    own = [artists for mark, artists in drawn if not mark.get("computed")]
+    description = t4style.describe(fig, elements, frame) | {
+        "fonts": _fonts,
+        "marks": _describe_marks(fig, frame, own),
+    }
     (out / "elements.json").write_text(
         json.dumps(description, ensure_ascii=False), encoding="utf-8"
     )
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
     t4style.tag(fig, elements)
+    for rank, artists in enumerate(own, 1):
+        for artist in artists:
+            artist.set_gid(f"{t4style.PREFIX}mark{rank}")
+    paper = (edits.get("figure") or {}).get("background") or "white"
     with plt.rc_context({"svg.fonttype": "path"}):  # same drawing on every screen
         fig.savefig(
-            out / "preview.svg", bbox_inches=frame, facecolor="white", metadata={"Date": None}
+            out / "preview.svg", bbox_inches=frame, facecolor=paper, metadata={"Date": None}
         )
     if not full:
         return
     undated = {"pdf": {"CreationDate": None}, "svg": {"Date": None}, "png": {}}
     for ext, meta in undated.items():
         fig.savefig(
-            out / f"figure.{ext}", bbox_inches=frame, facecolor="white", dpi=300, metadata=meta
+            out / f"figure.{ext}", bbox_inches=frame, facecolor=paper, dpi=300, metadata=meta
         )
     (out / "data.json").write_text(
         json.dumps(sorted(_read_files), ensure_ascii=False), encoding="utf-8"
@@ -334,6 +429,21 @@ def write(fig, edits: dict, *, full: bool = True) -> None:
     (out / "results.json").write_text(
         json.dumps(list(_results.values()), ensure_ascii=False), encoding="utf-8"
     )
+
+
+def _describe_marks(fig, frame: Bbox, marks: list[list]) -> list[dict]:
+    """Box of each annotation that the application can change, in points from the top left."""
+    found = []
+    scale = fig.dpi / 72
+    for rank, artists in enumerate(marks, 1):
+        boxes = [a.get_window_extent() for a in artists]
+        boxes = [b for b in boxes if np.isfinite(b.get_points()).all()]
+        if boxes:
+            b = Bbox.union(boxes)
+            x, y = b.x0 / scale - frame.x0 * 72, frame.y1 * 72 - b.y1 / scale
+            box = [round(v, 2) for v in (x, y, b.width / scale, b.height / scale)]
+            found.append({"id": f"mark{rank}", "box": box})
+    return found
 
 
 # --- checks -------------------------------------------------------------------
@@ -370,6 +480,13 @@ def _texts(fig):
         yield from (("figure text", 0, t) for t in sub.texts)
         for legend in sub.legends:
             yield from (("legend", 0, t) for t in legend.get_texts())
+    placed = {id(t) for ax in fig.axes for t in ax.texts} | {
+        id(t) for sub in _subfigures(fig) for t in sub.texts
+    }
+    for artists in _marks(fig):
+        for artist in artists:
+            if isinstance(artist, Text) and id(artist) not in placed:
+                yield "annotation", 0, artist
 
 
 def _points(ax) -> np.ndarray:

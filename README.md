@@ -13,14 +13,14 @@ Download a package from the [releases page](https://github.com/menraromial/t4-sc
 On Ubuntu and Debian:
 
 ```bash
-sudo apt install ./t4-science-0.6.0-amd64.deb
+sudo apt install ./t4-science-0.6.1-amd64.deb
 ```
 
 Elsewhere, install `bubblewrap` and `fontconfig` with your package manager, then run the AppImage:
 
 ```bash
-chmod +x t4-science-0.6.0-x86_64.AppImage
-./t4-science-0.6.0-x86_64.AppImage
+chmod +x t4-science-0.6.1-x86_64.AppImage
+./t4-science-0.6.1-x86_64.AppImage
 ```
 
 Ubuntu 24.04 blocks `bubblewrap` by default. If a figure fails with `setting up uid map: Permission denied`, load the profile that Ubuntu ships:
@@ -70,20 +70,24 @@ A project needs no folder to begin with, since a diagram or a report does withou
 
 The sidebar shows every project with its conversations. Several agents can work at the same time, in one project or in several. Removing a project from the list deletes nothing on the disk.
 
+**Ctrl+K** opens a project, a conversation, a figure, a document, a data file or a setting from its name. **Ctrl+B** hides the sidebar.
+
 The settings of a project hold its folders, what the agent can see, the style of new figures and instructions sent with each message.
 
 ## Choose the AI provider, the model and the effort
 
 Under the message box, pick the provider, one of its models and how long it thinks, for each message. The list of models comes from the provider; you can also type an identifier. Open **Settings** to add, test, turn off or remove a provider.
 
+New models appear by themselves: the list is read again when the agent changes version, and every twelve hours otherwise. **Settings > Providers** tells when Claude Code, Codex, Antigravity, Kimi Code, Copilot CLI or Auggie has a newer version, with a button to install it. The agent then updates itself with its own command.
+
 There are four kinds of provider:
 
 - Claude Code, with the account of this machine or another one;
 - Codex, with the account of this machine or another one;
-- any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (Antigravity, OpenCode, GitHub Copilot CLI and others are prefilled), or your own command;
+- any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (Antigravity, Kimi Code, Mistral Vibe, OpenCode, GitHub Copilot CLI and others are prefilled), or your own command;
 - any server that offers `/chat/completions` in the OpenAI format, online (OpenAI, Mistral, DeepSeek, OpenRouter) or on your machine (Ollama, LM Studio, vLLM), or your own address.
 
-**Sign in** opens the page of the provider in your browser, and the application follows when you are done. It works with Claude Code, Codex, OpenRouter and the ACP agents that offer it, such as Antigravity and Auggie. The installed command does the sign-in and keeps it in a folder of its own under `~/.local/share/t4-science/accounts`; OpenRouter gives a key to the application instead. The sign-in of your terminal can be used too, and T4 Science never changes it. Removing a provider deletes the sign-in made for it. The same command can be added several times, each with its own account. You can also fill in a key, a command or environment variables by hand. This is the only way for the other APIs, whose form has a link to the page where keys are created, and for GitHub Copilot CLI, which needs a token in `COPILOT_GITHUB_TOKEN`: its own sign-in goes to the system keyring, which the sandbox hides.
+**Sign in** opens the page of the provider in your browser, and the application follows when you are done. It works with Claude Code, Codex, OpenRouter and the ACP agents that offer it, such as Antigravity, Kimi Code, Mistral Vibe and Auggie. When an agent is missing, its page shows the line that installs it. The installed command does the sign-in and keeps it in a folder of its own under `~/.local/share/t4-science/accounts`; OpenRouter gives a key to the application instead. The sign-in of your terminal can be used too, and T4 Science never changes it. Removing a provider deletes the sign-in made for it. The same command can be added several times, each with its own account. You can also fill in a key, a command or environment variables by hand. This is the only way for the other APIs, whose form has a link to the page where keys are created, and for GitHub Copilot CLI, which needs a token in `COPILOT_GITHUB_TOKEN`: its own sign-in goes to the system keyring, which the sandbox hides.
 
 Anthropic [does not let other applications offer a claude.ai sign-in](https://code.claude.com/docs/en/legal-and-compliance) as their own. T4 Science starts the unmodified `claude auth login` command and never receives its result. Use the Anthropic Console or an API key if your use goes beyond a personal one.
 
@@ -125,9 +129,11 @@ File names, field names, the documents you let it read and whatever you type in 
 
 ## Figure styles
 
-A style sets the widths, the fonts, the colours, the lines, the axes and the grid of a figure. Three are general (article, thesis or report, slides) and four follow the instructions of a publication (SIGMETRICS, ACM, OSDI, Nature). The general sizes are only a starting point, and a new project uses the article style.
+You do not choose a style to begin with. In the **Automatic** style, which a new project uses, the agent picks the form, the size and the look from your question, your data and the place where the figure will go, and you change what you want afterwards.
 
-You can make your own in three ways:
+The other styles set the widths, the fonts, the colours, the lines, the axes and the grid. Three are general (article, thesis or report, slides) and four follow the instructions of a publication (SIGMETRICS, ACM, OSDI, Nature). The general sizes are only a starting point.
+
+You can make your own in four ways:
 
 - in the settings, under **Figure styles**, from a general style or a copy of any other;
 - above a figure, with **Make a style from this figure**, which keeps the changes you made with the mouse;
@@ -144,7 +150,14 @@ A style also has a field for what no setting can say, for instance "one message 
 
 A text under each figure describes the axes, the data, the transformations with their formulas, and what the figure shows. Its numbers come from the script, which records them with `t4.result("median", value, "ms", group="A")`. The application says when the code has changed since the explanation was written.
 
-Click a curve, an axis, a text or the legend to change its colour, line, marker, font or position. These edits go to `style.json` and are applied after the script, so they survive a new version of it.
+You change a plot on its image, in an editor that works as the one of the diagrams:
+
+- click a curve, bars, an axis, a text or the legend to change its colour, line, marker, font or place, and drag a text or the legend to move it;
+- give a curve another form (straight, smooth, in steps), a surface below it, hollow markers or fewer of them;
+- drag the edges of the sheet to change the size of the figure, and set the limits, the scale (linear or logarithmic) and the numbers of each axis;
+- write on the figure, draw arrows, lines, brackets, boxes, ellipses, stars, bands and reference lines, draw by hand, or bring in any of the drawn objects of the diagrams.
+
+Each change is written at once in the script, as a line `t4.change(...)` or `t4.add(...)` at its end, and the figure is drawn again in less than a second. You can edit, move or delete these lines in the **Code** tab. The agent leaves them in place when it writes the script again, unless you ask it to start afresh. They never change the data: a smoothed curve still goes through every point.
 
 ## Diagrams
 
@@ -152,7 +165,7 @@ A diagram shows how something works: the architecture of a system, a pipeline, a
 
 A diagram is a figure like the others. It takes the font, the text sizes, the colours and the width of its style, keeps its former versions, has an explanation, and can go into a report, slides or an article. It is exported as PDF, SVG and PNG. The application finds the lines that go through a text, the texts that overlap or are hidden, and those too small for the publication.
 
-Each part is drawn as what it is: a server, a cache, a processor, a queue, a cloud, a router, a battery, a neural network, people. The library has 51 of these objects, and the agent draws others when a subject needs them.
+Each part is drawn as what it is. The library has 240 objects in 20 families: computers, network, software and security, and also energy, the body and medicine, sciences, space, nature, farming, the home, tools, industry, transport, places, money, teaching. The agent draws others when a subject needs them.
 
 You then change the image by hand, without the agent: drag an element, double-click to write in it, choose its drawing and its colour, drag its corner to resize it, drag an object from the palette, connect two elements, bring the end of an arrow to another block, delete. The work plane keeps its size whatever that of the diagram. **Ctrl** and the wheel enlarge the image on the screen, and a button opens the editor in the whole window. Each change is written at once in the TikZ source, and the diagram is drawn again in about two seconds. The blocks next to the one you move stay in place; hold **Alt** to take along those that are placed from it. The arrow keys move a block by half a millimetre, and **Ctrl+Z** undoes.
 
@@ -198,7 +211,7 @@ Fonts also come from your machine. When a style names one that is not installed,
 
 ## Files written to disk
 
-The application creates a `t4-figures` folder inside the main folder of the project and writes nothing else in your folders. Conversations are kept there too, in `conversations/`. Each figure has its own folder with `figure.py` (`figure.tex` for a diagram), `style.json`, the previous versions, the explanations and the exports in `out/`. Each document has its own in `documents/`, with its sources, its former versions and its PDF.
+The application creates a `t4-figures` folder inside the main folder of the project and writes nothing else in your folders. Conversations are kept there too, in `conversations/`. Each figure has its own folder with `figure.py` (`figure.tex` for a diagram), the previous versions, the explanations and the exports in `out/`. Each document has its own in `documents/`, with its sources, its former versions and its PDF.
 
 A script runs without the application:
 

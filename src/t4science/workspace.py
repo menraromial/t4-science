@@ -21,7 +21,7 @@ from t4science.agents.base import AgentConnector, Catalog
 from t4science.agents.providers import connector
 from t4science.catalogs import Catalogs
 from t4science.chat import Choice, Conversations, first_words
-from t4science.errors import InvalidInputError, NotFoundError, T4Error
+from t4science.errors import BusyError, InvalidInputError, NotFoundError, T4Error
 from t4science.figures.live import LiveFigures
 from t4science.figures.models import ModelLibrary
 from t4science.figures.store import FigureStore
@@ -37,6 +37,7 @@ from t4science.project import Project, checked_folder, named_folders, slug
 from t4science.settings import Provider, Secrets, SettingsStore
 from t4science.signin import SignIns
 from t4science.styles import StyleLibrary
+from t4science.upgrades import Upgrades, Versions
 from t4science.voice import Transcriber
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ class Workspace:
         self.voice = Transcriber(data_dir / "voice")
         self.tectonic = Tectonic(data_dir / "latex")
         self.catalogs = Catalogs(data_dir / "catalogs.json")
+        self._upgrades = Upgrades(data_dir / "agent")
         self._file = config_dir / "projects.json"
         self._former_file = config_dir / "recents.json"
         self._agent_dir = data_dir / "agent"
@@ -429,6 +431,21 @@ class Workspace:
         """Models of a provider, kept between two runs of the application."""
         provider = self.settings.provider(provider_id)
         return await self.catalogs.get(provider, self.agent(provider), refresh=refresh)
+
+    async def agent_versions(self, provider_id: str) -> Versions:
+        """Version of the command of a provider, and the latest one."""
+        return await self._upgrades.versions(self._program(provider_id))
+
+    async def update_agent(self, provider_id: str) -> Versions:
+        """Update the command of a provider, when no agent is at work."""
+        sessions = self._sessions.values()
+        if any(c["running"] for s in sessions for c in s.conversations.summaries()):
+            raise BusyError("An agent is still answering. Update it when it has finished.")
+        name = self.settings.provider(provider_id).name
+        return await self._upgrades.update(self._program(provider_id), name)
+
+    def _program(self, provider_id: str) -> str | None:
+        return self.agent(self.settings.provider(provider_id)).program()
 
     async def close(self) -> None:
         """Stop everything that runs."""

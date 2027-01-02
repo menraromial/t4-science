@@ -62,6 +62,12 @@ def own_objects(source: str) -> list[str]:
     return [name for name in dict.fromkeys(OBJECT.findall(source)) if name not in objects()]
 
 
+def _objects_of(source: str) -> frozenset[str]:
+    """Names that draw an object in this source: a style of its own takes the place of one."""
+    own = own_objects(source)
+    return frozenset(own).union(n for n in objects() if f"{n}/.style" not in source)
+
+
 @dataclass
 class Option:
     """One item between the brackets, `key=value`, at these positions of the source."""
@@ -99,7 +105,7 @@ class _Reader:
         # comments are blanked: the positions stay those of the source
         self.text = re.sub(r"(?<!\\)%[^\n]*", lambda m: " " * len(m.group(0)), source)
         self.parts: list[Part] = []
-        self.drawn = frozenset((*objects(), *own_objects(self.text)))
+        self.drawn = _objects_of(self.text)
         self._read(0, len(self.text), 0)
 
     def _line(self, position: int) -> int:

@@ -138,10 +138,13 @@ class ClaudeConnector:
         self._environment = agent_environment(environment or {})
 
     def available(self) -> bool:
-        return find_program(self._program, self._environment) is not None
+        return self.program() is not None
+
+    def program(self) -> str | None:
+        return find_program(self._program, self._environment)
 
     def _base_command(self, tools: str = "") -> list[str]:
-        program = find_program(self._program, self._environment)
+        program = self.program()
         if program is None:
             raise InvalidInputError("{name} is not installed on this machine.", name=self.name)
         command = [program, "-p", "--tools", tools, "--strict-mcp-config", "--setting-sources", ""]

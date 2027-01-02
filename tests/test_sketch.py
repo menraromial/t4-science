@@ -387,9 +387,20 @@ def test_every_object_is_drawn(tmp_path: Path) -> None:
     )
     found = _drawn(SOURCE % body, tmp_path)
 
-    assert len(names) > 40
+    assert len(names) > 200
     assert all(s.drawing and s.drawing[0] > 4 and s.drawing[1] > 4 for s in found.shapes)
     assert json.loads((tmp_path / "report.json").read_text())["defects"] == []
+
+
+def test_style_of_a_diagram_takes_the_place_of_an_object() -> None:
+    styled = SOURCE.replace(
+        r"\begin{document}", r"\tikzset{target/.style={block}}" + "\n" + r"\begin{document}"
+    ) % (r"\node[target] (a) {A}; \node[house] (b) at (2,0) {B};")
+
+    looks = {e.name: e.look for e in tikz.elements(styled)}
+
+    assert looks["a"] != "target"
+    assert looks["b"] == "house"
 
 
 def test_interface_has_a_picture_and_a_name_for_every_object() -> None:

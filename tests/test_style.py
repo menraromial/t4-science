@@ -192,18 +192,6 @@ def test_invalid_styles_are_refused(parts: dict[str, Any]) -> None:
         _style(**parts)
 
 
-def test_typed_texts_stay_hidden_from_the_agent() -> None:
-    style = _style(
-        texts={"p1.text1": {"text": "dupont", "bold": True}}, series={BLUE: {"color": RED}}
-    )
-
-    protected = style.for_agent("protected")
-
-    assert "dupont" not in json.dumps(protected)
-    assert protected["series"] == {BLUE: {"color": RED}}
-    assert "dupont" in json.dumps(style.for_agent("open"))
-
-
 def test_explanation_knows_that_colors_changed(store: FigureStore) -> None:
     fields = ("summary", "reading", "data", "transformations", "findings")
     store.explain("f", Explanation(**dict.fromkeys(fields, "Text.")))

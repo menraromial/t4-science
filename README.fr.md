@@ -13,14 +13,14 @@ Télécharge un paquet depuis la [page des versions](https://github.com/menrarom
 Sous Ubuntu et Debian :
 
 ```bash
-sudo apt install ./t4-science-0.6.0-amd64.deb
+sudo apt install ./t4-science-0.6.1-amd64.deb
 ```
 
 Ailleurs, installe `bubblewrap` et `fontconfig` avec ton gestionnaire de paquets, puis lance l'AppImage :
 
 ```bash
-chmod +x t4-science-0.6.0-x86_64.AppImage
-./t4-science-0.6.0-x86_64.AppImage
+chmod +x t4-science-0.6.1-x86_64.AppImage
+./t4-science-0.6.1-x86_64.AppImage
 ```
 
 Ubuntu 24.04 bloque `bubblewrap` par défaut. Si une figure échoue avec `setting up uid map: Permission denied`, charge le profil fourni par Ubuntu :
@@ -70,20 +70,24 @@ Un projet n'a pas besoin de dossier au départ, car un schéma ou un rapport se 
 
 La barre latérale montre tous les projets avec leurs conversations. Plusieurs agents peuvent travailler en même temps, dans un projet ou dans plusieurs. Retirer un projet de la liste n'efface rien sur le disque.
 
+**Ctrl+K** ouvre un projet, une conversation, une figure, un document, un fichier de données ou un réglage à partir de son nom. **Ctrl+B** masque la barre latérale.
+
 Les réglages d'un projet contiennent ses dossiers, ce que l'agent peut voir, le style des nouvelles figures et des consignes jointes à chaque message.
 
 ## Choisir le fournisseur d'IA, le modèle et l'effort
 
 Sous la zone de message, choisis pour chaque message le fournisseur, l'un de ses modèles et son temps de réflexion. La liste des modèles vient du fournisseur ; on peut aussi saisir un identifiant. Ouvre **Réglages** pour ajouter, tester, désactiver ou retirer un fournisseur.
 
+Les nouveaux modèles apparaissent tout seuls : la liste est relue quand l'agent change de version, et sinon toutes les douze heures. **Réglages > Fournisseurs** signale une nouvelle version de Claude Code, Codex, Antigravity, Kimi Code, Copilot CLI ou Auggie, avec un bouton pour l'installer. L'agent se met alors à jour avec sa propre commande.
+
 Il y a quatre sortes de fournisseurs :
 
 - Claude Code, avec le compte de cette machine ou un autre ;
 - Codex, avec le compte de cette machine ou un autre ;
-- tout agent qui parle l'[Agent Client Protocol](https://agentclientprotocol.com) (Antigravity, OpenCode, GitHub Copilot CLI et d'autres sont préremplis), ou ta propre commande ;
+- tout agent qui parle l'[Agent Client Protocol](https://agentclientprotocol.com) (Antigravity, Kimi Code, Mistral Vibe, OpenCode, GitHub Copilot CLI et d'autres sont préremplis), ou ta propre commande ;
 - tout serveur qui propose `/chat/completions` au format d'OpenAI, en ligne (OpenAI, Mistral, DeepSeek, OpenRouter) ou sur ta machine (Ollama, LM Studio, vLLM), ou ta propre adresse.
 
-**Se connecter** ouvre la page du fournisseur dans ton navigateur, et l'application suit quand tu as terminé. Cela marche avec Claude Code, Codex, OpenRouter et les agents ACP qui le proposent, comme Antigravity et Auggie. La commande installée fait la connexion et la garde dans un dossier à part, sous `~/.local/share/t4-science/accounts` ; OpenRouter, lui, donne une clé à l'application. La connexion de ton terminal peut aussi servir, et T4 Science ne la modifie jamais. Supprimer un fournisseur efface la connexion faite pour lui. La même commande peut être ajoutée plusieurs fois, chacune avec son compte. Tu peux aussi saisir toi-même une clé, une commande ou des variables d'environnement. C'est la seule façon pour les autres API, dont le formulaire contient un lien vers la page de création des clés, et pour GitHub Copilot CLI, qui demande un jeton dans `COPILOT_GITHUB_TOKEN`, car sa propre connexion va dans le trousseau du système, masqué par le bac à sable.
+**Se connecter** ouvre la page du fournisseur dans ton navigateur, et l'application suit quand tu as terminé. Cela marche avec Claude Code, Codex, OpenRouter et les agents ACP qui le proposent, comme Antigravity, Kimi Code, Mistral Vibe et Auggie. Si un agent manque, sa page donne la ligne qui l'installe. La commande installée fait la connexion et la garde dans un dossier à part, sous `~/.local/share/t4-science/accounts` ; OpenRouter, lui, donne une clé à l'application. La connexion de ton terminal peut aussi servir, et T4 Science ne la modifie jamais. Supprimer un fournisseur efface la connexion faite pour lui. La même commande peut être ajoutée plusieurs fois, chacune avec son compte. Tu peux aussi saisir toi-même une clé, une commande ou des variables d'environnement. C'est la seule façon pour les autres API, dont le formulaire contient un lien vers la page de création des clés, et pour GitHub Copilot CLI, qui demande un jeton dans `COPILOT_GITHUB_TOKEN`, car sa propre connexion va dans le trousseau du système, masqué par le bac à sable.
 
 Anthropic [n'autorise pas une autre application à proposer la connexion claude.ai](https://code.claude.com/docs/en/legal-and-compliance) comme la sienne. T4 Science lance la commande `claude auth login` telle quelle et n'en reçoit jamais le résultat. Si ton usage dépasse l'usage personnel, passe par la Console Anthropic ou par une clé d'API.
 
@@ -125,9 +129,11 @@ Les noms de fichiers et de champs, les documents que tu lui laisses lire et ce q
 
 ## Les styles de figure
 
-Un style fixe les largeurs, les polices, les couleurs, les traits, les axes et la grille d'une figure. Trois styles sont généraux (article, thèse ou rapport, présentation) et quatre suivent les consignes d'une publication (SIGMETRICS, ACM, OSDI, Nature). Les dimensions des styles généraux ne sont qu'un point de départ, et un nouveau projet utilise le style article.
+Tu n'as pas de style à choisir avant de commencer. Avec le style **Automatique**, celui d'un nouveau projet, l'agent décide de la forme, de la taille et de l'aspect d'après ta question, tes données et l'endroit où ira la figure. Tu changes ensuite ce que tu veux.
 
-Il y a trois façons de créer le tien :
+Les autres styles fixent les largeurs, les polices, les couleurs, les traits, les axes et la grille. Trois sont généraux (article, thèse ou rapport, présentation) et quatre suivent les consignes d'une publication (SIGMETRICS, ACM, OSDI, Nature). Les dimensions des styles généraux ne sont qu'un point de départ.
+
+Il y a quatre façons de créer le tien :
 
 - dans les réglages, à la rubrique **Styles de figure**, à partir d'un style général ou d'une copie de n'importe quel autre ;
 - au-dessus d'une figure, avec **Faire un style de cette figure**, qui reprend tes retouches à la souris ;
@@ -144,7 +150,14 @@ Un style a aussi un champ pour ce qu'aucun réglage ne permet de dire, par exemp
 
 Sous chaque figure, un texte décrit les axes, les données, les transformations avec leurs formules, et ce que la figure montre. Ses nombres viennent du script, qui les enregistre avec `t4.result("median", valeur, "ms", group="A")`. L'application signale quand le code a changé depuis la rédaction de l'explication.
 
-Un clic sur une courbe, un axe, un texte ou la légende permet d'en changer la couleur, le trait, le marqueur, la police ou la position. Ces retouches sont écrites dans `style.json` et appliquées après le script, si bien qu'elles restent quand le script change.
+Tu modifies une courbe sur son image, dans un éditeur qui fonctionne comme celui des schémas. Tu peux :
+
+- cliquer sur une courbe, des barres, un axe, un texte ou la légende pour en changer la couleur, le trait, le marqueur, la police ou la place, et faire glisser un texte ou la légende ;
+- donner une autre forme à une courbe (droite, lissée, en escalier), une surface en dessous, des marqueurs vides ou moins nombreux ;
+- tirer les bords de la feuille pour changer la taille de la figure, et régler les limites, l'échelle (linéaire ou logarithmique) et les nombres de chaque axe ;
+- écrire sur la figure, tracer des flèches, des lignes, des accolades, des cadres, des ellipses, des étoiles, des bandes et des lignes de repère, dessiner à main levée, ou ajouter n'importe quel objet dessiné des schémas.
+
+Chaque modification s'écrit aussitôt à la fin du script, sur une ligne `t4.change(...)` ou `t4.add(...)`, et la figure est redessinée en moins d'une seconde. Ces lignes se modifient, se déplacent ou s'effacent dans l'onglet **Code**. L'agent les laisse en place quand il réécrit le script, sauf si tu lui demandes de repartir de zéro. Elles ne changent jamais les données, et une courbe lissée passe toujours par tous ses points.
 
 ## Les schémas
 
@@ -152,7 +165,7 @@ Un schéma montre comment une chose fonctionne (architecture d'un système, cha�
 
 Un schéma est une figure comme les autres. Il prend la police, les tailles de texte, les couleurs et la largeur de son style, garde ses versions précédentes, a une explication, et peut aller dans un rapport, une présentation ou un article. Il s'exporte en PDF, SVG et PNG. L'application repère les traits qui traversent un texte, les textes qui se chevauchent ou sont cachés, et ceux qui sont trop petits pour la publication.
 
-Chaque partie est dessinée comme l'objet qu'elle représente (serveur, cache, processeur, file d'attente, nuage, routeur, batterie, réseau de neurones, personnes). La bibliothèque contient 51 de ces objets, et l'agent en dessine d'autres quand un sujet le demande.
+Chaque partie est dessinée comme l'objet qu'elle représente. La bibliothèque contient 240 objets en 20 familles (ordinateurs, réseau, logiciels et sécurité, mais aussi énergie, corps et médecine, sciences, espace, nature, agriculture, maison, outils, industrie, transports, lieux, argent, enseignement). L'agent en dessine d'autres quand un sujet le demande.
 
 Ensuite, tu modifies l'image à la main, sans l'agent. Tu peux faire glisser un élément, double-cliquer pour y écrire, choisir son dessin et sa couleur, tirer son coin pour changer sa taille, amener un objet depuis la palette, relier deux éléments, amener le bout d'une flèche sur un autre bloc, supprimer. Le plan de travail garde sa taille quelle que soit celle du schéma. **Ctrl** et la molette agrandissent l'image à l'écran, et un bouton ouvre l'éditeur dans toute la fenêtre. Chaque modification s'écrit aussitôt dans la source TikZ, et le schéma est redessiné en deux secondes environ. Les voisins du bloc déplacé restent en place ; **Alt** emmène ceux qui sont placés par rapport à lui. Les flèches du clavier déplacent un bloc d'un demi-millimètre et **Ctrl+Z** annule.
 
@@ -198,7 +211,7 @@ Les polices viennent aussi de ta machine. Quand un style en nomme une qui n'est 
 
 ## Ce qui est écrit sur le disque
 
-L'application crée un dossier `t4-figures` dans le dossier principal du projet et n'écrit nulle part ailleurs dans tes dossiers. Les conversations y sont aussi, dans `conversations/`. Chaque figure y a son dossier, avec `figure.py` (`figure.tex` pour un schéma), `style.json`, les versions précédentes, les explications et les exports dans `out/`. Chaque document a le sien dans `documents/`, avec ses sources, ses versions précédentes et son PDF.
+L'application crée un dossier `t4-figures` dans le dossier principal du projet et n'écrit nulle part ailleurs dans tes dossiers. Les conversations y sont aussi, dans `conversations/`. Chaque figure y a son dossier, avec `figure.py` (`figure.tex` pour un schéma), les versions précédentes, les explications et les exports dans `out/`. Chaque document a le sien dans `documents/`, avec ses sources, ses versions précédentes et son PDF.
 
 Un script se relance sans l'application :
 

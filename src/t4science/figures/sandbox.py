@@ -13,6 +13,7 @@ from typing import Final
 
 from t4science import fonts
 from t4science.children import CHILDREN
+from t4science.figures import changes
 from t4science.machine import bubblewrap
 from t4science.project import Project
 
@@ -37,8 +38,12 @@ def python_prefixes() -> list[str]:
     return [p for p in dict.fromkeys(prefixes) if not Path(p).is_relative_to("/usr")]
 
 
-def _command(project: Project, figure_dir: Path, staging: Path, *program: Path) -> list[str]:
-    """Command that starts a Python program in the sandbox."""
+def _command(
+    project: Project, figure_dir: Path, staging: Path, *program: Path, marks: str | None = None
+) -> list[str]:
+    """Command that starts a Python program in the sandbox.
+
+    `marks` holds the lines of the annotations that the application can change."""
     cache = project.app_dir / ".cache"
     cache.mkdir(exist_ok=True)
     fonts.write_index(cache)
@@ -68,6 +73,8 @@ def _command(project: Project, figure_dir: Path, staging: Path, *program: Path) 
         "PYTHONPATH": str(project.app_dir / "kit"),
         "OPENBLAS_NUM_THREADS": "4",
     }
+    if marks is not None:
+        environment["T4_MARKS"] = marks
     for name, value in environment.items():
         command += ["--setenv", name, value]
     return [*command, "--chdir", str(figure_dir), sys.executable, *map(str, program)]
@@ -81,8 +88,10 @@ def live_command(project: Project, figure_dir: Path, staging: Path) -> list[str]
 
 def run_script(project: Project, figure_dir: Path, staging: Path) -> Completed:
     """Run figure.py. `staging` receives the files it writes."""
+    script = figure_dir / "figure.py"
+    marks = " ".join(map(str, changes.mark_lines(script.read_text(encoding="utf-8"))))
     code, output = CHILDREN.run(
-        _command(project, figure_dir, staging, figure_dir / "figure.py"), TIMEOUT_SECONDS
+        _command(project, figure_dir, staging, script, marks=marks), TIMEOUT_SECONDS
     )
     if code is None:
         return Completed(124, f"{output}\nStopped after {TIMEOUT_SECONDS} s (TimeoutError).")

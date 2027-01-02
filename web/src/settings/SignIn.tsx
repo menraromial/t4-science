@@ -1,4 +1,4 @@
-import { CircleCheck, ExternalLink } from "lucide-react";
+import { Check, CircleCheck, Copy, ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, message, type Access, type SignInTarget, type SignInView } from "../api";
 import { t, type TextKey } from "../i18n";
@@ -19,24 +19,56 @@ const WAYS: Record<string, [TextKey, TextKey?]> = {
   chatgpt: ["Sign in with ChatGPT"],
   "oauth-personal": ["Sign in with Google"],
   openrouter: ["Sign in with OpenRouter"],
+  "kimi-global": ["Sign in with Kimi", "With an international account, on kimi.ai."],
+  "kimi-china": ["Sign in with Kimi in China", "With an account of mainland China, on kimi.com."],
+  "Sign in through Mistral AI Studio": ["Sign in with Mistral"],
 };
 
 /** Ways to sign in. An agent has to start to tell its own, which takes a few seconds. */
-export function useAccess(target: SignInTarget, wanted: boolean) {
+export function useAccess(target: SignInTarget, wanted: boolean): [Access | "asking", () => void] {
   const [access, setAccess] = useState<Access | "asking">(wanted ? "asking" : NOTHING);
+  const [asked, setAsked] = useState(0);
   const key = JSON.stringify(target);
   useEffect(() => {
     if (!wanted) return;
     let current = true;
     api.access(JSON.parse(key) as SignInTarget).then(
       (found) => current && setAccess(found),
-      () => current && setAccess(NOTHING),
+      () => current && setAccess({ ...NOTHING, installed: true }),
     );
     return () => {
       current = false;
     };
-  }, [key, wanted]);
-  return access;
+  }, [key, wanted, asked]);
+  const again = () => {
+    setAccess("asking");
+    setAsked((n) => n + 1);
+  };
+  return [access, again];
+}
+
+/** An agent that this machine does not have: how to install it. */
+export function Install({ name, line, onInstalled }: { name: string; line: string; onInstalled: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="sign-in">
+      <p>{t("{name} is not installed on this machine. Run this line in a terminal, then come back here.", { name })}</p>
+      <code className="install-line">{line}</code>
+      <div className="form-actions">
+        <button type="button" className="button primary" onClick={onInstalled}>
+          {t("It is installed")}
+        </button>
+        <button
+          type="button"
+          className="button"
+          onClick={() => void navigator.clipboard.writeText(line).then(() => setCopied(true), () => undefined)}
+        >
+          {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+          {copied ? t("Copied") : t("Copy")}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 interface Props {
@@ -126,7 +158,7 @@ export function SignIn({ access, target, onDone, onAdd }: Props) {
       {choosing && (
         <>
           {access.ways.map(({ id, name: given }, i) => {
-            const [label, hint] = WAYS[id] ?? [];
+            const [label, hint] = WAYS[id] ?? WAYS[given] ?? [];
             return (
               <div key={id}>
                 <button

@@ -13,11 +13,9 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import httpx
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ImageContent, TextContent
 
 from t4science.agents.base import (
     AgentEvent,
@@ -34,8 +32,10 @@ from t4science.agents.gate import Gate
 from t4science.agents.prompt import SYSTEM_PROMPT
 from t4science.errors import InvalidInputError
 from t4science.files import write_atomic
-from t4science.mcp_server import build_server
 from t4science.project import Project
+
+if TYPE_CHECKING:
+    from mcp.server.fastmcp import FastMCP
 
 Message = dict[str, Any]
 MAX_ROUNDS: Final = 60
@@ -170,6 +170,9 @@ class OpenAIConnector:
     def available(self) -> bool:
         return True
 
+    def program(self) -> str | None:
+        return None
+
     def _client(self) -> httpx.AsyncClient:
         headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         return httpx.AsyncClient(headers=headers, timeout=TIMEOUT, transport=self._transport)
@@ -250,6 +253,8 @@ class OpenAIConnector:
 
     async def run(self, request: AgentRequest) -> AsyncIterator[AgentEvent]:
         """Handle a request: the model answers, and calls tools until it has finished."""
+        from t4science.mcp_server import build_server  # the tools take time to load
+
         session = request.session or ""
         messages = self._load(session) if session else None
         text = request.prompt
@@ -359,6 +364,8 @@ def _call_tool(
     server: FastMCP, name: str, arguments: dict[str, Any]
 ) -> tuple[bool, str, str | None]:
     """Success, text and image (base64 PNG) of a tool call."""
+    from mcp.types import ImageContent, TextContent
+
     try:
         result: Any = asyncio.run(server.call_tool(name, arguments))
     except Exception as error:  # the model reads the reason and corrects its call

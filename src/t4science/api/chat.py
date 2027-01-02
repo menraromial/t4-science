@@ -14,7 +14,6 @@ from t4science.api.streams import event_stream
 from t4science.chat import Conversation
 from t4science.data import documents
 from t4science.errors import InvalidInputError, T4Error
-from t4science.mcp_server import shrink_png
 from t4science.settings import ANSWER_LANGUAGES
 from t4science.workspace import Workspace
 
@@ -27,7 +26,7 @@ def router(workspace: Workspace) -> APIRouter:
         session = workspace.session(pid)
         image = None
         if body.figure and body.attach_image:
-            image = shrink_png(session.figures.export(body.figure, "figure.png"))
+            image = documents.shrink_png(session.figures.export(body.figure, "figure.png"))
         given = ((f.name, f.data) for f in body.files)
         files = attachments.checked(given, conversation.files())
         settings = workspace.settings.load()

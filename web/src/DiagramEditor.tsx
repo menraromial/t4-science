@@ -1,13 +1,15 @@
-import { ChevronDown, Code, CornerDownRight, Maximize, Minimize, Minus, MousePointer2, Plus, Redo2, Shapes, Spline, Trash2, Undo2, X } from "lucide-react";
+import { ChevronDown, Code, CornerDownRight, MousePointer2, Shapes, Spline, Trash2, X } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { CONNECTORS, deletion, LINES, LOOKS, shownText, solid, typedText, type DiagramEdit, type DiagramElement, type SketchEditor } from "./diagram";
 import { DiagramPalette, LookPicture, SHAPE_NAMES } from "./DiagramPalette";
 import { count, t, type TextKey } from "./i18n";
 import { isObject } from "./objects";
 import { SketchCanvas, type Tool } from "./SketchCanvas";
 import { ArrowSymbol, RouteSymbol, ShapeSymbol } from "./symbols";
-import { IconButton, Spinner, Tip } from "./ui";
+import { IconButton, Tip } from "./ui";
+import { PIXELS } from "./Rulers";
+import { TextArea, ToolButton, WorkPlane } from "./WorkPlane";
 
 const ARROWS: Record<(typeof LINES)[number], TextKey> = {
   flow: "Arrow",
@@ -26,15 +28,11 @@ const INSIDE = ["white", ...EIGHT.map((n) => `tint${n}`), "container", ...EIGHT.
 const DARK = ["ink", "grey", ...EIGHT.map((n) => `deep${n}`)];
 const TEXTS = new Set(["note", "strong note"]);
 const HINTS: Record<Tool, TextKey> = {
-  select: "Click on an element to change it, drag to move it, double-click to write.",
+  select: "Click to change, drag to move, double-click to write.",
   add: "Click where it goes, then type its text.",
   connect: "Drag from an element to another one.",
 };
 
-const PIXELS = 96 / 25.4; // of the screen in a millimetre
-const AROUND = 48; // pixels between the drawing and the edges of the work plane
-const LARGEST_FIT = 2.4;
-const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 6, 8];
 const PRINTED = 300 / 96; // pixels of the PNG image in one of the screen, at its real size
 
 interface Props {
@@ -59,16 +57,7 @@ export function DiagramEditor({ editor, name, printed, src, vector, busy, onLine
   const [adding, setAdding] = useState("server");
   const [palette, setPalette] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
-  const [whole, setWhole] = useState(false);
   const plane = useRef<HTMLDivElement>(null);
-  const { zoom, fitted, change, fit } = useZoom(plane, printed, (printed * sketch.height) / sketch.width);
-
-  useEffect(() => {
-    if (!whole) return;
-    const leave = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setWhole(false);
-    window.addEventListener("keydown", leave);
-    return () => window.removeEventListener("keydown", leave);
-  }, [whole]);
 
   const choose = (next: Tool) => {
     setTool(next);
@@ -83,134 +72,90 @@ export function DiagramEditor({ editor, name, printed, src, vector, busy, onLine
       : t(HINTS[tool]);
 
   return (
-    <section className="diagram-editor" data-whole={whole || undefined} aria-label={t("Editor of the diagram")} aria-busy={busy}>
-      <div className="editor-tools">
-        <div className="tool-group" role="group" aria-label={t("Tools")}>
-          <ToolButton label={t("Select and move")} on={tool === "select"} disabled={!ready} onClick={() => choose("select")}>
-            <MousePointer2 size={17} aria-hidden="true" />
-          </ToolButton>
-          <ToolButton label={t("Connect two elements")} on={tool === "connect"} disabled={!ready} onClick={() => choose("connect")}>
-            <Spline size={17} aria-hidden="true" />
-          </ToolButton>
-        </div>
-        <button
-          type="button"
-          className="button small"
-          aria-pressed={palette}
-          aria-expanded={palette}
-          onClick={() => {
-            setPalette(!palette);
-            if (palette && tool === "add") setTool("select");
-          }}
-        >
-          <Shapes size={15} aria-hidden="true" />
-          {t("Add")}
-        </button>
-        <span className="space" />
-        <div className="tool-group">
-          <IconButton icon={Undo2} label={t("Undo (Ctrl+Z)")} disabled={!editor.canUndo} onClick={editor.undo} />
-          <IconButton icon={Redo2} label={t("Redo (Ctrl+Shift+Z)")} disabled={!editor.canRedo} onClick={editor.redo} />
-        </div>
-        <div className="tool-group">
-          <IconButton icon={Minus} label={t("Smaller on the screen")} disabled={zoom <= ZOOMS[0]!} onClick={() => change(-1)} />
-          <Tip text={t("Fit to the work plane")}>
-            <button type="button" className="zoom-value" aria-pressed={fitted} onClick={fit}>
-              {Math.round(zoom * 100)} %
-            </button>
-          </Tip>
-          <IconButton icon={Plus} label={t("Larger on the screen")} disabled={zoom >= ZOOMS.at(-1)!} onClick={() => change(1)} />
-        </div>
-        <IconButton
-          icon={whole ? Minimize : Maximize}
-          label={whole ? t("Leave the whole window (Escape)") : t("Edit in the whole window")}
-          onClick={() => setWhole(!whole)}
-        />
-      </div>
-      <div className="editor-body">
-        {palette && (
-          <div className="editor-palette">
-            <DiagramPalette
-              own={sketch.objects}
-              value={tool === "add" ? adding : ""}
-              draggable={ready}
-              onPick={(look) => {
-                setAdding(look);
-                setTool("add");
-              }}
-            />
+    <WorkPlane
+      label={t("Editor of the diagram")}
+      width={printed}
+      height={(printed * sketch.height) / sketch.width}
+      busy={busy}
+      drawing={drawing}
+      error={editor.error}
+      history={editor}
+      plane={plane}
+      selecting={selected.length > 0}
+      onOutside={() => setSelected([])}
+      tools={
+        <>
+          <div className="tool-group" role="group" aria-label={t("Tools")}>
+            <ToolButton label={t("Select and move")} on={tool === "select"} disabled={!ready} onClick={() => choose("select")}>
+              <MousePointer2 size={17} aria-hidden="true" />
+            </ToolButton>
+            <ToolButton label={t("Connect two elements")} on={tool === "connect"} disabled={!ready} onClick={() => choose("connect")}>
+              <Spline size={17} aria-hidden="true" />
+            </ToolButton>
           </div>
-        )}
-        <div className="plane-frame">
-          <div
-            ref={plane}
-            className="plane"
-            onPointerDown={(e) => {
-              // next to the sheet, which answers for itself
-              if (!(e.target as Element).closest(".sketch")) setSelected([]);
+          <button
+            type="button"
+            className="button small"
+            aria-pressed={palette}
+            aria-expanded={palette}
+            onClick={() => {
+              setPalette(!palette);
+              if (palette && tool === "add") setTool("select");
             }}
           >
-            <div className="stage">
-              <div className="sheet">
-                <SketchCanvas
-                  src={vector && zoom * window.devicePixelRatio > PRINTED ? vector : src}
-                  alt={t("Figure {name}", { name })}
-                  width={printed * PIXELS * zoom}
-                  adding={adding}
-                  editor={editor}
-                  tool={tool}
-                  onTool={choose}
-                  selected={selected}
-                  onSelect={setSelected}
-                  onLine={onLine}
-                />
-              </div>
-            </div>
-          </div>
-          {(drawing || busy) && (
-            <span className="drawing" role="status">
-              <Spinner size={13} />
-              {t("Drawing…")}
-            </span>
-          )}
-          {found.length > 0 && tool === "select" ? (
-            <Settings
-              key={found.map((e) => e.id).join()}
-              editor={editor}
-              found={found}
-              high={low}
-              onLine={onLine}
-              onDelete={() => {
-                apply(deletion(sketch, selected));
-                setSelected([]);
-              }}
-              onClose={() => setSelected([])}
-            />
-          ) : (
-            <p className="editor-hint" aria-live="polite">{hint}</p>
-          )}
-          {editor.error && <p className="editor-error" role="alert">{editor.error}</p>}
-        </div>
-      </div>
-    </section>
+            <Shapes size={15} aria-hidden="true" />
+            {t("Add")}
+          </button>
+        </>
+      }
+      palette={
+        palette && (
+          <DiagramPalette
+            own={sketch.objects}
+            value={tool === "add" ? adding : ""}
+            draggable={ready}
+            onPick={(look) => {
+              setAdding(look);
+              setTool("add");
+            }}
+          />
+        )
+      }
+      hint={hint}
+      over={
+        found.length > 0 && tool === "select" && (
+          <Settings
+            key={found.map((e) => e.id).join()}
+            editor={editor}
+            found={found}
+            high={low}
+            onLine={onLine}
+            onDelete={() => {
+              apply(deletion(sketch, selected));
+              setSelected([]);
+            }}
+            onClose={() => setSelected([])}
+          />
+        )
+      }
+    >
+      {(zoom) => (
+        <SketchCanvas
+          src={vector && zoom * window.devicePixelRatio > PRINTED ? vector : src}
+          alt={t("Figure {name}", { name })}
+          width={printed * PIXELS * zoom}
+          adding={adding}
+          editor={editor}
+          tool={tool}
+          onTool={choose}
+          selected={selected}
+          onSelect={setSelected}
+          onLine={onLine}
+        />
+      )}
+    </WorkPlane>
   );
 }
-
-interface ToolProps {
-  label: string;
-  on: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}
-
-/** Choice shown by a symbol. Its name is in the tooltip and read aloud. */
-const ToolButton = ({ label, on, disabled, onClick, children }: ToolProps) => (
-  <Tip text={label}>
-    <button type="button" className="symbol-button" aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  </Tip>
-);
 
 interface SettingsProps {
   editor: SketchEditor;
@@ -349,32 +294,6 @@ function FormChoice({ look, own, onPick }: { look: string; own: string[]; onPick
   );
 }
 
-function TextArea({ text, label, onDone }: { text: string; label: string; onDone: (text: string) => void }) {
-  const [value, setValue] = useState(text);
-  useEffect(() => setValue(text), [text]);
-  const finish = () => value !== text && onDone(value);
-  return (
-    <textarea
-      rows={2}
-      value={value}
-      aria-label={label}
-      placeholder={label}
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={finish}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          setValue(text);
-        }
-        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-          e.preventDefault();
-          finish();
-        }
-      }}
-    />
-  );
-}
-
 /** Whether what is selected is where the settings usually go. */
 function isLow(plane: HTMLDivElement | null, { sketch }: SketchEditor, selected: number[]) {
   const surface = plane?.querySelector(".sketch")?.getBoundingClientRect();
@@ -383,66 +302,4 @@ function isLow(plane: HTMLDivElement | null, { sketch }: SketchEditor, selected:
   const bottom = shape.box ? solid(shape)[1] + shape.box[3] : Math.max(...shape.routes.flat().map(([, y]) => y));
   const frame = plane.getBoundingClientRect();
   return surface.top + (bottom / sketch!.height) * surface.height > frame.bottom - 110;
-}
-
-/** Size of the image on the screen. 1 is its size on paper; it fits the plane until the user chooses. */
-function useZoom(plane: React.RefObject<HTMLDivElement | null>, width: number, height: number) {
-  const [asked, setAsked] = useState<number | null>(null);
-  const [room, setRoom] = useState<[number, number]>([0, 0]);
-  const centre = useRef<{ x: number; y: number; share: [number, number] } | null>(null);
-  useLayoutEffect(() => {
-    const box = plane.current!;
-    const measure = () => setRoom([box.offsetWidth, box.offsetHeight]);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(box);
-    return () => watch.disconnect();
-  }, [plane]);
-  const free = room.map((v) => Math.max(120, v - 2 * AROUND)) as [number, number];
-  const best = Math.min(free[0] / (width * PIXELS), free[1] / (height * PIXELS), LARGEST_FIT);
-  const zoom = asked ?? best;
-
-  /** Zoom around a point of the screen, or around the middle of the plane. */
-  const go = useCallback(
-    (next: number, at?: { clientX: number; clientY: number }) => {
-      const image = plane.current!.querySelector(".sketch")!.getBoundingClientRect();
-      const frame = plane.current!.getBoundingClientRect();
-      const x = at?.clientX ?? frame.left + frame.width / 2;
-      const y = at?.clientY ?? frame.top + frame.height / 2;
-      centre.current = { x, y, share: [(x - image.left) / image.width, (y - image.top) / image.height] };
-      setAsked(Math.min(ZOOMS.at(-1)!, Math.max(ZOOMS[0]!, next)));
-    },
-    [plane],
-  );
-  useLayoutEffect(() => {
-    const kept = centre.current;
-    if (!kept) return;
-    centre.current = null;
-    const image = plane.current!.querySelector(".sketch")!.getBoundingClientRect();
-    plane.current!.scrollLeft += image.left + kept.share[0] * image.width - kept.x;
-    plane.current!.scrollTop += image.top + kept.share[1] * image.height - kept.y;
-  }, [zoom, plane]);
-
-  const latest = useRef(zoom);
-  latest.current = zoom;
-  useEffect(() => {
-    const box = plane.current!;
-    const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault(); // the page would grow with it
-      go(latest.current * Math.exp(-e.deltaY * 0.0022), e);
-    };
-    box.addEventListener("wheel", wheel, { passive: false });
-    return () => box.removeEventListener("wheel", wheel);
-  }, [go, plane]);
-
-  return {
-    zoom,
-    fitted: asked === null,
-    fit: () => setAsked(null),
-    change: (way: 1 | -1) => {
-      const next = way > 0 ? ZOOMS.find((z) => z > zoom + 0.01) : ZOOMS.findLast((z) => z < zoom - 0.01);
-      if (next) go(next);
-    },
-  };
 }

@@ -130,12 +130,15 @@ class CodexConnector:
         self._environment = agent_environment(environment or {})
 
     def available(self) -> bool:
-        return find_program(self._program, self._environment) is not None
+        return self.program() is not None
+
+    def program(self) -> str | None:
+        return find_program(self._program, self._environment)
 
     def _command(
         self, session: str | None, *, tools: bool, image: bool, search: bool = False
     ) -> list[str]:
-        program = find_program(self._program, self._environment)
+        program = self.program()
         if program is None:
             raise InvalidInputError("{name} is not installed on this machine.", name=self.name)
         options = ["--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check"]
@@ -208,7 +211,7 @@ class CodexConnector:
 
     async def catalog(self) -> Catalog:
         """Models listed by the command for the signed-in account."""
-        program = find_program(self._program, self._environment)
+        program = self.program()
         if program is None:
             raise InvalidInputError("{name} is not installed on this machine.", name=self.name)
         models = parse_models(await self._output([program, "debug", "models"]))

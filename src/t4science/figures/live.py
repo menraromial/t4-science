@@ -19,7 +19,7 @@ from t4science.figures.sandbox import MAX_OUTPUT_CHARS, TIMEOUT_SECONDS, live_co
 from t4science.project import Project
 
 RENDER_SECONDS: Final = 60
-IDLE_SECONDS: Final = 600
+IDLE_SECONDS: Final = 180
 LOG: Final = "log.txt"
 
 Key = tuple[Path, str, str]
@@ -27,11 +27,12 @@ Key = tuple[Path, str, str]
 
 @dataclass(frozen=True)
 class Request:
-    """A style edit to draw. `key` identifies the script and its settings."""
+    """Changes to draw. `code` is the script without them, `key` is its state and its settings."""
 
     project: Project
     directory: Path
     key: Key
+    code: str
     style: dict[str, Any]
     full: bool
     collect: Callable[[Path], None]
@@ -59,18 +60,23 @@ class _Process:
     def alive(self) -> bool:
         return self._popen.poll() is None
 
-    def wait_ready(self) -> None:
+    def start(self, code: str) -> None:
+        """Run the script, whose figure then waits for its changes."""
+        self._send({"code": code})
         self._read(TIMEOUT_SECONDS)
 
     def render(self, style: dict[str, Any], *, full: bool) -> None:
+        self._send({"style": style, "full": full})
+        self._read(RENDER_SECONDS)
+
+    def _send(self, request: dict[str, Any]) -> None:
         if self._popen.stdin is None:
             raise RuntimeError("Missing subprocess input")
         try:
-            self._popen.stdin.write(json.dumps({"style": style, "full": full}).encode() + b"\n")
+            self._popen.stdin.write(json.dumps(request).encode() + b"\n")
             self._popen.stdin.flush()
         except BrokenPipeError as error:
             raise LiveError("The drawing process stopped.") from error
-        self._read(RENDER_SECONDS)
 
     def _read(self, timeout: float) -> None:
         if self._popen.stdout is None:
@@ -132,7 +138,7 @@ class LiveFigures:
         if current is None or current.key != request.key or not current.alive:
             self._close()
             current = self._current = _Process(request.project, request.directory, request.key)
-            current.wait_ready()
+            current.start(request.code)
         current.render(request.style, full=request.full)
         # in this thread: another request could otherwise delete the folder during the collection
         request.collect(current.out)

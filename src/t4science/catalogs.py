@@ -12,12 +12,16 @@ from t4science.agents.base import AgentConnector, Catalog, Model
 from t4science.errors import InvalidInputError
 from t4science.files import write_atomic
 from t4science.settings import Provider
+from t4science.upgrades import stamp
 
 MAX_AGE_SECONDS: Final = 12 * 3600
 
 
 class Catalogs:
-    """One catalog per provider, asked again after half a day or a change of its settings."""
+    """One catalog per provider.
+
+    It is asked again after half a day, a change of its settings or a new version of the agent.
+    """
 
     def __init__(self, file: Path) -> None:
         self._file = file
@@ -31,7 +35,8 @@ class Catalogs:
         self, provider: Provider, agent: AgentConnector, *, refresh: bool = False
     ) -> Catalog:
         """Saved catalog, or a fresh one. A failure gives the saved one when there is one."""
-        source = f"{provider.kind} {provider.command} {provider.base_url} {provider.account}"
+        settings = f"{provider.kind} {provider.command} {provider.base_url} {provider.account}"
+        source = f"{settings} {stamp(agent.program())}"
         saved = self._saved.get(provider.id)
         if saved is not None and saved.get("source") != source:
             saved = None

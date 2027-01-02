@@ -161,8 +161,8 @@ def test_a_deleted_style_stays_where_it_is_used(project: Project) -> None:
 def test_the_first_figure_follows_no_publication(project: Project) -> None:
     store = FigureStore(project)
     store.write_script("f", "")
-    assert store.get("f").template == "article"
-    assert shipped()["article"].text_pt is None
+    assert store.get("f").template == "auto"
+    assert shipped()["auto"].text_pt is None
 
 
 # --- agent ------------------------------------------------------------------------

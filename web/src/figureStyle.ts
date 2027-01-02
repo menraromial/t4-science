@@ -109,6 +109,7 @@ export const toMm = (inches: number) => Number((inches * MM).toFixed(1));
 export const toInches = (mm: number) => Number((mm / MM).toFixed(4));
 
 const GENERAL: Record<string, TextKey> = {
+  auto: "Automatic",
   article: "Article",
   thesis: "Thesis or report",
   slides: "Slides (16:9)",
@@ -152,6 +153,7 @@ export function withEdits(draft: FigureStyleDraft, edits: Style, preview: Previe
     delete look.fonts;
   }
   if (figure.fonts) look.fonts = { ...look.fonts, ...figure.fonts };
+  if (figure.background) look.background = figure.background;
   if (figure.lines) look.line_width = Number((before.line_width * figure.lines).toFixed(1));
   for (const key of ["frame", "ticks", "grid", "grid_line", "grid_color"] as const) {
     if (axes[key] !== undefined) Object.assign(look, { [key]: axes[key] });
@@ -167,7 +169,8 @@ export function withEdits(draft: FigureStyleDraft, edits: Style, preview: Previe
   return { ...draft, size, look };
 }
 
-/** Edits left to the figure once its style holds the others. Colours stay: a script may fix its own. */
+/** Edits left to the figure once its style holds the others. Colours stay, since a script may fix its own. */
 export function withoutEdits({ figure, axes: _axes, ...rest }: Style): Style {
-  return { ...rest, ...(figure?.height && { figure: { height: figure.height } }) };
+  const { width, height } = figure ?? {};
+  return { ...rest, ...((width || height) && { figure: { ...(width && { width }), ...(height && { height }) } }) };
 }

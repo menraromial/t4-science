@@ -1,8 +1,9 @@
 import { ArrowDown, Eye, FolderPlus, PanelLeft, PanelRight, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { follow, type ChatItem, type ChatUpdate, type Choice, type Project, type ProjectApi, type Settings } from "./api";
+import { follow, type ChatItem, type ChatUpdate, type Choice, type Project, type ProjectApi } from "./api";
 import type { SidebarState } from "./App";
 import { givenFiles, type Attachment } from "./Attachments";
+import { usable, usual, withChoice } from "./choice";
 import { Composer } from "./Composer";
 import { count, t, type TextKey } from "./i18n";
 import { Messages } from "./Messages";
@@ -178,24 +179,6 @@ export function Conversation(props: Props) {
   );
 }
 
-type Providers = ReturnType<typeof useShared>["settings"]["providers"];
-
-/** The provider of a former message may have been removed or turned off since. */
-export const usable = (choice: Choice | null, providers: Providers) =>
-  choice && providers.some((p) => p.id === choice.provider && p.enabled) ? choice : null;
-
-/** Choice of the last message. */
-export function usual({ provider, providers }: { provider: string; providers: Providers }): Choice {
-  const found = providers.find((p) => p.id === provider);
-  return { provider, model: found?.model ?? "", effort: found?.effort ?? "" };
-}
-
-export const withChoice = (settings: Settings, { provider, model, effort }: Choice): Settings => ({
-  ...settings,
-  provider,
-  providers: settings.providers.map((p) => (p.id === provider ? { ...p, model, effort } : p)),
-});
-
 /** Messages of a conversation, followed as they are written. */
 function useMessages(
   api: ProjectApi,
@@ -269,6 +252,7 @@ function Start({ files, project, onPick }: StartProps) {
             <li key={text}>
               <button type="button" onClick={() => onPick(t(text))}>
                 {t(text)}
+                <ArrowDown size={15} aria-hidden="true" />
               </button>
             </li>
           ))}

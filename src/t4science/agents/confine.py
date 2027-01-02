@@ -94,6 +94,20 @@ def _home_binds(home: Path, program: str) -> list[str]:
     return binds
 
 
+def _program_binds(program: Path, writable: Iterable[Path]) -> list[str]:
+    """Program installed in a folder that the agent writes, as Kimi Code is.
+
+    It stays there when another folder takes the place of this one, and the agent cannot change it.
+    """
+    binds = []
+    for path in dict.fromkeys((program, program.resolve())):
+        for folder in writable:
+            if path.is_relative_to(folder):
+                shown = path if path.parent == folder else path.parent
+                binds += ["--ro-bind", str(shown), str(shown)]
+    return binds
+
+
 def confined(
     command: list[str],
     *,
@@ -110,7 +124,7 @@ def confined(
     `shown` gives the files to show, by their path in the sandbox.
     """
     home = home or Path.home()
-    hidden = list(hidden)
+    hidden, writable = list(hidden), list(writable)
     line = [bubblewrap(), "--unshare-pid", "--unshare-ipc", "--unshare-uts", "--die-with-parent"]
     line += ["--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
     # no session bus, no container socket: they would allow commands outside the sandbox
@@ -131,6 +145,7 @@ def confined(
         path.mkdir(parents=True, exist_ok=True)
         source.mkdir(parents=True, exist_ok=True)
         line += ["--bind", str(source), str(path)]
+    line += _program_binds(Path(command[0]), writable)
     if socket is not None:
         line += ["--bind", str(socket), INNER_SOCKET, "--ro-bind", str(BRIDGE), INNER_BRIDGE]
     line += ["--dir", INNER_DIR]

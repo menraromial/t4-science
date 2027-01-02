@@ -89,6 +89,14 @@ class Attempt:
     error: T4Error | None = None
 
 
+def _delete(folder: Path) -> None:
+    """Delete a folder, with the parts that an agent has made read-only, as Mistral Vibe does."""
+    for place, _, _ in folder.walk():
+        with suppress(OSError):
+            place.chmod(0o700)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 class SignIns:
     """Runs one sign-in at a time."""
 
@@ -147,7 +155,7 @@ class SignIns:
     def _drop(self, provider: Provider) -> None:
         """Delete the folder of a sign-in made here."""
         if folder := self._folder(provider):
-            shutil.rmtree(folder, ignore_errors=True)
+            _delete(folder)
 
     async def forget(self, provider: Provider, secrets: Secrets) -> None:
         """End the sign-in made for a provider that is being removed."""
@@ -276,9 +284,16 @@ class SignIns:
             watch = asyncio.create_task(self._watch(attempt, opener))
             try:
                 if isinstance(agent, AcpConnector):
-                    await agent.sign_in(way, opener)
+                    command, environment = agent.sign_in_command(way, opener)
+                    if command:
+                        line = [*MERGED, *command]
+                        await self._run_command(attempt, provider, secrets, line, environment)
+                    else:
+                        await agent.sign_in(way, opener)
                 elif way in COMMANDS.get(provider.kind, {}):
-                    await self._run_command(attempt, provider, secrets, way, opener)
+                    environment = opener.environment(self._environment(provider, secrets))
+                    line = self._command(provider, environment, COMMANDS[provider.kind][way])
+                    await self._run_command(attempt, provider, secrets, line, environment)
                 else:
                     raise InvalidInputError("{name} has no such sign-in.", name=provider.name)
             finally:
@@ -305,11 +320,10 @@ class SignIns:
         attempt: Attempt,
         provider: Provider,
         secrets: Secrets,
-        way: str,
-        opener: browser.Opener,
+        command: list[str],
+        environment: dict[str, str],
     ) -> None:
-        environment = opener.environment(self._environment(provider, secrets))
-        command = self._command(provider, environment, COMMANDS[provider.kind][way])
+        """Follow the command of a sign-in: its page, its code and what it says."""
         said: list[str] = []
         async with spawn(command, self._work_dir, environment) as process:
 
@@ -332,7 +346,8 @@ class SignIns:
             finally:
                 typing.cancel()
         attempt.asks_code = False
-        signed_in, _ = await self._status(provider, secrets)
+        known = provider.kind in STATUS
+        signed_in = (await self._status(provider, secrets))[0] if known else None
         if status != 0 or signed_in is False:
             raise InvalidInputError(
                 "{name} answered: {detail}",

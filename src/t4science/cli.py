@@ -92,6 +92,7 @@ def main() -> None:
     parser.add_argument("--version", action="version", version=f"T4 Science {__version__}")
     options = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # it tells each request
 
     config_dir = _directory("XDG_CONFIG_HOME", ".config")
     workspace = Workspace(config_dir, _directory("XDG_DATA_HOME", ".local/share"))

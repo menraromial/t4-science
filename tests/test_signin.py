@@ -175,6 +175,10 @@ def test_removing_a_provider_deletes_its_account_only(
     client.put("/api/providers/codex", json=DRAFT | {"command": str(tmp_path / "agent")})
     assert access() == (True, True)  # the form does not know the account, and keeps it
 
+    (own,) = (tmp_path / "data" / "accounts").iterdir()
+    (own / "locked").mkdir()
+    (own / "locked" / "file").touch()
+    (own / "locked").chmod(0o500)  # Mistral Vibe protects some of its folders
     client.delete("/api/providers/codex")
     assert list((tmp_path / "data" / "accounts").iterdir()) == []
     assert machine.exists()
@@ -237,6 +241,51 @@ def test_agent_opens_its_page_from_the_sandbox(
     assert pages == ["https://example.org/web", "https://example.org/next"]
     access = client.get("/api/sign-in/access", params={"provider": added.id}).json()
     assert (access["signed_in"], access["own"]) == (True, True)
+
+
+# like Kimi Code: a command of its own, installed in the folder where it keeps its sign-in
+KIMI = f"""#!{sys.executable}
+import subprocess, sys, time
+from pathlib import Path
+
+state = Path.home() / ".kimi-code"
+if sys.argv[1:] != ["login", "--region", "global"]:
+    sys.exit("unexpected words")
+page = "https://example.org/device?user_code=AB12-CD34"
+print("Opening browser:", page, file=sys.stderr)
+print("or enter code: AB12-CD34", file=sys.stderr, flush=True)
+subprocess.run(["xdg-open", page])
+time.sleep(1)
+try:
+    (state / "bin" / "kimi").write_text("changed")
+except OSError:
+    (state / "token").write_text("signed in")
+"""
+
+
+def test_command_of_an_agent_signs_in_with_a_code(
+    client: TestClient, pages: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    target = {"preset": "Kimi Code"}
+    assert not client.get("/api/sign-in/access", params=target).json()["installed"]
+    program = home / ".kimi-code" / "bin" / "kimi"  # its installer leaves the PATH as it is
+    program.parent.mkdir(parents=True)
+    program.write_text(KIMI, encoding="utf-8")
+    program.chmod(0o700)
+
+    access = client.get("/api/sign-in/access", params=target).json()
+    assert [way["id"] for way in access["ways"]] == ["kimi-global", "kimi-china"]
+    _start(client, "kimi-global", **target)
+    _wait(client, "device_code", "AB12-CD34")
+    _wait(client)
+
+    assert pages == ["https://example.org/device?user_code=AB12-CD34"]
+    (token,) = (tmp_path / "data" / "accounts").glob("*/.kimi-code/token")
+    assert token.read_text(encoding="utf-8") == "signed in"
+    assert not (home / ".kimi-code" / "token").exists()
+    assert program.read_text(encoding="utf-8") == KIMI
 
 
 def test_only_browser_methods_are_offered() -> None:

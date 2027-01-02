@@ -17,7 +17,7 @@ from typing import Any, Final, Literal
 from pydantic import ValidationError
 
 from t4science.errors import InvalidInputError, NotFoundError
-from t4science.figures import diagram, sketch, tikz
+from t4science.figures import changes, diagram, sketch, tikz
 from t4science.figures import explanation as explanations
 from t4science.figures.explanation import Explanation, Result, Saved
 from t4science.figures.live import Key, LiveError, LiveFigures, Request
@@ -34,6 +34,8 @@ NAME: Final = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 RESERVED: Final = {"kit", "conversations", "documents"}
 EXPORTS: Final = ("figure.pdf", "figure.svg", "figure.png")
 PREVIEW: Final = ("preview.svg", "elements.json", "report.json")
+DESCRIPTION: Final = 2  # version of elements.json, as in t4style
+DRAWN: Final = "drawn.json"  # what the exports were made from
 BY_HAND: Final = ".by-hand.json"  # mark of the last source changed on the image
 MAX_SCRIPT_CHARS: Final = 200_000
 
@@ -148,7 +150,7 @@ class FigureStore:
             decimal_comma=bool(settings.get("decimal_comma", False)),
             versions=len(_versions(directory)),
             rendered_at=rendered_at,
-            stale=rendered_at is not None and source.stat().st_mtime > rendered_at,
+            stale=rendered_at is not None and not _is_drawn(directory, script, style),
             report=report,
             data=_read_data(directory / "out"),
             results=_read_results(directory / "out"),
@@ -188,11 +190,20 @@ class FigureStore:
             raise NotFoundError("File not found: {path}", path=filename)
         directory = self._existing(name)
         path = directory / "out" / filename
-        if path.is_file() and _is_newer(directory / "style.json", path):
+        if path.is_file() and _kind(directory) == "plot" and self._is_behind(directory, path):
             self.refresh(name)
         if not path.is_file():
             raise NotFoundError("This figure has not been produced yet.")
         return path
+
+    def _is_behind(self, directory: Path, export: Path) -> bool:
+        """True if the changes made on the image are not in the exports yet."""
+        drawn = _read_json(directory / "out" / DRAWN, None)
+        if not isinstance(drawn, dict):
+            return _is_newer(directory / "style.json", export)
+        script = (directory / "figure.py").read_text(encoding="utf-8")
+        mark = _drawn_mark(script, _read_style(directory, script))
+        return bool(drawn["code"] == mark["code"] and drawn["changes"] != mark["changes"])
 
     def write_script(
         self, name: str, source: str, kind: Kind | None = None, *, by_hand: bool = False
@@ -222,6 +233,11 @@ class FigureStore:
         write_atomic(script, source)
         if by_hand:
             write_atomic(directory / BY_HAND, json.dumps(_mark(source)))
+
+    def with_changes(self, name: str, script: str) -> str:
+        """A script of the agent, with the changes that the user made on the former figure."""
+        former = self._dir(name) / SOURCES["plot"]
+        return changes.kept(former.read_text("utf-8"), script) if former.is_file() else script
 
     def create_diagram(self, title: str, source: str) -> str:
         """New diagram made from the source of a model. Gives its name."""
@@ -276,26 +292,38 @@ class FigureStore:
     # --- style --------------------------------------------------------------
 
     def preview(self, name: str) -> Preview | None:
-        """Latest drawing, or None if the figure has to be drawn again to be edited."""
+        """Latest drawing, or None if the figure has to be drawn again to be edited.
+
+        That is also the case of a drawing described by a former version of the application.
+        """
         out = self._existing(name) / "out"
         description = _read_json(out / "elements.json", None)
         try:
             svg = (out / "preview.svg").read_text(encoding="utf-8")
         except FileNotFoundError:
             return None
-        return Preview(svg, description) if isinstance(description, dict) else None
+        if not isinstance(description, dict) or description.get("version") != DESCRIPTION:
+            return None
+        return Preview(svg, description)
 
     def set_style(self, name: str, style: Style) -> RunResult:
-        """Redraw the preview with this style, which is saved only if it can be drawn."""
+        """Redraw the preview with these changes, which the script then holds if it can be drawn."""
         directory = self._existing(name)
         if _kind(directory) == "diagram":
             raise InvalidInputError("The look of a diagram is changed in its source or its style.")
+        source = directory / SOURCES["plot"]
+        changes.write(source.read_text(encoding="utf-8"), style)  # refused before it is drawn
         result = self._render_live(directory, style, full=False)
         if result.ok:
-            write_atomic(
-                directory / "style.json", json.dumps(style.as_json(), ensure_ascii=False, indent=1)
-            )
+            # read again: the agent may have written another script meanwhile
+            script = changes.write(source.read_text(encoding="utf-8"), style)
+            self.write_script(name, script, by_hand=True)
+            self.forget_style(name)  # now in the script
         return result
+
+    def forget_style(self, name: str) -> None:
+        """Remove the changes that a version before 0.6.1 kept beside the script."""
+        (self._dir(name) / "style.json").unlink(missing_ok=True)
 
     def refresh(self, name: str) -> RunResult:
         """Write the exports again with the saved style."""
@@ -308,11 +336,13 @@ class FigureStore:
         if self._live is None:
             raise RuntimeError("This figure store cannot draw style edits.")
         script = (directory / "figure.py").read_text(encoding="utf-8")
+        code = changes.blanked(script)
         settings = directory / "figure.json"
         context = settings.read_text("utf-8") if settings.exists() else ""
         template = self.current_template(directory.name)
         drawing = template.drawing() if template else ""
-        key: Key = (directory, script, f"{context}{self._project.folders()}{drawing}")
+        around = f"{context}{self._project.folders()}{drawing}"
+        key: Key = (directory, changes.content(script), around)
 
         def collect(produced: Path) -> None:
             with _lock(directory):
@@ -320,10 +350,13 @@ class FigureStore:
                     source = produced / name
                     if source.is_file() and not source.is_symlink():
                         source.replace(directory / "out" / name)
+                if full:
+                    mark = _drawn_mark(script, style)
+                    write_atomic(directory / "out" / DRAWN, json.dumps(mark))
 
         try:
             self._live.render(
-                Request(self._project, directory, key, style.as_json(), full, collect)
+                Request(self._project, directory, key, code, style.as_json(), full, collect)
             )
         except LiveError as error:
             return RunResult(ok=False, output=str(error))
@@ -362,6 +395,8 @@ class FigureStore:
             if not all((staging / f).is_file() for f in EXPORTS):
                 missing = "The script ended without calling t4.export(fig)."
                 return RunResult(ok=False, output=f"{completed.output}\n{missing}")
+            mark = _drawn_mark(script, _read_style(directory, script))
+            (staging / DRAWN).write_text(json.dumps(mark), encoding="utf-8")
             _replace_dir(staging, directory / "out")
         return RunResult(
             ok=True,
@@ -421,7 +456,26 @@ def _mark(source: str) -> str:
 
 def _explained(source: str, kind: Kind) -> str:
     """What an explanation depends on. A block moved by hand is still the same block."""
-    return tikz.content(source) if kind == "diagram" else source
+    if kind == "diagram":
+        return tikz.content(source)
+    return changes.without(source)
+
+
+def _drawn_mark(script: str, style: Style) -> dict[str, str]:
+    """Tells apart the code of a figure and the changes made on its image."""
+    return {
+        "code": _mark(changes.content(script)),
+        "changes": _mark(json.dumps(style.as_json(), sort_keys=True)),
+    }
+
+
+def _is_drawn(directory: Path, script: str, style: Style) -> bool:
+    """True if the last image comes from this source."""
+    drawn = _read_json(directory / "out" / DRAWN, None)
+    if _kind(directory) == "diagram" or not isinstance(drawn, dict):
+        source = directory / SOURCES[_kind(directory)]
+        return source.stat().st_mtime <= (directory / "out" / "figure.pdf").stat().st_mtime
+    return bool(drawn["code"] == _drawn_mark(script, style)["code"])
 
 
 def _result_of(drawn: diagram.Drawn, out: Path, source: str) -> RunResult:
@@ -484,11 +538,17 @@ def _read_results(out: Path) -> list[Result]:
     return explanations.parse_results(_read_json(out / "results.json", []))
 
 
-def _read_style(directory: Path) -> Style:
+def _read_style(directory: Path, script: str | None = None) -> Style:
+    """Changes made on the image: those of the script, over the file of those before 0.6.1."""
+    if script is None:
+        source = directory / SOURCES["plot"]
+        script = source.read_text(encoding="utf-8") if source.is_file() else ""
+    found = changes.read(script)
     try:
-        return Style.model_validate(_read_json(directory / "style.json", {}))
+        former = Style.model_validate(_read_json(directory / "style.json", {}))
     except ValidationError:
-        return Style()
+        return found
+    return Style.model_validate(changes.merged(former.as_json(), found.as_json()))
 
 
 def _is_newer(path: Path, reference: Path) -> bool:

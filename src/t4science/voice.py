@@ -8,13 +8,15 @@ import os
 import wave
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import httpx
-import numpy as np
 
 from t4science.downloads import TIMEOUT, Download, Remote
 from t4science.errors import InvalidInputError, T4Error
+
+if TYPE_CHECKING:
+    import numpy as np
 
 RATE: Final = 16_000
 MAX_SECONDS: Final = 600
@@ -54,6 +56,8 @@ MODELS: Final = {
 
 def read_wav(data: bytes) -> np.ndarray[Any, np.dtype[np.float32]]:
     """Samples of a recording made by the interface (16 kHz, one channel, 16 bits)."""
+    import numpy as np  # loaded by the first recording
+
     try:
         with wave.open(io.BytesIO(data)) as sound:
             if (sound.getframerate(), sound.getnchannels(), sound.getsampwidth()) != (RATE, 1, 2):

@@ -1,9 +1,10 @@
-import { Search, Shapes } from "lucide-react";
-import { useState, type DragEvent } from "react";
+import { ChevronDown, Search, Shapes } from "lucide-react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { LOOKS } from "./diagram";
 import { t, type TextKey } from "./i18n";
 import { FAMILIES, objectName, pictureOf } from "./objects";
 import { ShapeSymbol } from "./symbols";
+import { Menu, MenuItem } from "./ui";
 
 export const SHAPE_NAMES: Record<(typeof LOOKS)[number], TextKey> = {
   block: "Rounded block",
@@ -18,26 +19,49 @@ export const SHAPE_NAMES: Record<(typeof LOOKS)[number], TextKey> = {
 /** What is dragged from the palette to the image. */
 export const DRAGGED = "application/x-t4-look";
 const nameOf = (look: string) => (look in SHAPE_NAMES ? t(SHAPE_NAMES[look as keyof typeof SHAPE_NAMES]) : objectName(look));
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("œ", "oe");
 
-interface Props {
-  /** Objects that the source draws itself. */
-  own: string[];
+interface ListProps {
   value: string;
   onPick: (look: string) => void;
   /** The items can be dragged to the image. */
   draggable?: boolean;
 }
+interface Props extends ListProps {
+  /** Objects that the source draws itself. */
+  own: string[];
+}
 
 /** Everything that a diagram can hold, shown by its drawing. */
-export function DiagramPalette({ own, value, onPick, draggable }: Props) {
+export const DiagramPalette = ({ own, ...list }: Props) => (
+  <Palette
+    {...list}
+    first={[
+      { title: t("Shapes"), looks: [...LOOKS] },
+      { title: t("Of this diagram"), looks: own },
+    ]}
+    nameOf={nameOf}
+    picture={(look) => <LookPicture look={look} />}
+  />
+);
+
+interface PaletteProps extends ListProps {
+  /** Before the drawn objects. */
+  first: { title: string; looks: string[] }[];
+  nameOf: (look: string) => string;
+  picture: (look: string) => ReactNode;
+}
+
+/** What can be added to a figure, by family, with a search in every one. */
+export function Palette({ first, nameOf, picture, value, onPick, draggable }: PaletteProps) {
   const [search, setSearch] = useState("");
-  const families = [
-    { title: t("Shapes"), looks: [...LOOKS] as string[] },
-    { title: t("Of this diagram"), looks: own },
-    ...FAMILIES.map(({ title, objects }) => ({ title: t(title), looks: Object.keys(objects) })),
-  ];
+  const list = useRef<HTMLDivElement>(null);
+  const families = [...first, ...FAMILIES.map(({ title, objects }) => ({ title: t(title), looks: Object.keys(objects) }))];
   const wanted = plain(search.trim());
+  const goTo = (title: string) => {
+    setSearch("");
+    requestAnimationFrame(() => list.current?.querySelector(`[data-family="${CSS.escape(title)}"]`)?.scrollIntoView({ block: "start" }));
+  };
   const shown = families
     .map(({ title, looks }) => ({ title, looks: looks.filter((look) => plain(`${nameOf(look)} ${look}`).includes(wanted)) }))
     .filter(({ looks }) => looks.length > 0);
@@ -48,14 +72,30 @@ export function DiagramPalette({ own, value, onPick, draggable }: Props) {
         <input
           type="text"
           value={search}
-          placeholder={t("Server, cache, cloud…")}
+          placeholder={t("House, server…")}
           aria-label={t("Search an object")}
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
-      <div className="palette-list">
+      <Menu
+        align="start"
+        trigger={
+          <button type="button" className="palette-families">
+            {t("Families")} <ChevronDown size={14} aria-hidden="true" />
+          </button>
+        }
+      >
+        {families
+          .filter(({ looks }) => looks.length > 0)
+          .map(({ title }) => (
+            <MenuItem key={title} onSelect={() => goTo(title)}>
+              {title}
+            </MenuItem>
+          ))}
+      </Menu>
+      <div className="palette-list" ref={list}>
         {shown.map(({ title, looks }) => (
-          <section key={title}>
+          <section key={title} data-family={title}>
             <h3>{title}</h3>
             <div className="palette-grid">
               {looks.map((look) => (
@@ -70,7 +110,7 @@ export function DiagramPalette({ own, value, onPick, draggable }: Props) {
                   }}
                   onClick={() => onPick(look)}
                 >
-                  <LookPicture look={look} />
+                  {picture(look)}
                   <small>{nameOf(look)}</small>
                 </button>
               ))}

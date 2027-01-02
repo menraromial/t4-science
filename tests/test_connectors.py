@@ -149,6 +149,35 @@ def test_acp_agent_uses_the_tools_from_its_sandbox(project: Project, tmp_path: P
     assert _text(events) == "n|b|text,image|True|True"
 
 
+CLOSING_AGENT = r"""
+import json, sys
+from pathlib import Path
+held = Path.home() / ".agent" / "held"
+for line in sys.stdin:
+    m = json.loads(line)
+    result = {}
+    if m["method"] == "initialize":
+        result = {"agentCapabilities": {"loadSession": True, "sessionCapabilities": {"close": {}}}}
+    elif m["method"] == "session/new":
+        held.touch()
+        result = {"sessionId": "s1"}
+    elif m["method"] == "session/close":
+        held.unlink()
+    print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": result}), flush=True)
+"""
+
+
+def test_acp_session_is_closed_for_the_next_message(
+    project: Project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    agent = _acp(tmp_path, CLOSING_AGENT, writable=["~/.agent"])
+
+    assert _run(agent, AgentRequest("hi", str(project.root), None)) == [SessionStarted("s1")]
+    assert (tmp_path / "home" / ".agent").is_dir()
+    assert not (tmp_path / "home" / ".agent" / "held").exists()
+
+
 def test_acp_session_is_resumed_or_told_again(project: Project, tmp_path: Path) -> None:
     agent = _acp(tmp_path, model="b")
     root = str(project.root)
@@ -526,6 +555,9 @@ def test_models_without_tools_are_left_out() -> None:
 def test_catalog_is_kept_and_survives_a_failure(tmp_path: Path) -> None:
     class Agent:
         calls = 0
+
+        def program(self) -> str | None:
+            return None
 
         async def catalog(self) -> Catalog:
             self.calls += 1

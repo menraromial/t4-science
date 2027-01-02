@@ -154,6 +154,9 @@ export interface StyleState {
   /** False for a diagram, whose look is in its source. */
   editable: boolean;
   style: Style;
+  /** Code with the changes in it, and the line of each target. */
+  script: string;
+  lines: Record<string, number>;
   preview: FigurePreview | null;
 }
 
@@ -204,6 +207,8 @@ export interface Preset {
   command?: string;
   base_url?: string;
   writable?: string[];
+  /** Line that installs the agent, in a terminal. */
+  install?: string;
   model?: string;
   needs_key?: boolean;
   /** Page where the user creates a key. */
@@ -244,6 +249,13 @@ export interface Model {
 }
 
 /** What a provider tells about itself. */
+/** Version of an agent on this machine, and the latest one. Empty when it is not known. */
+export interface Versions {
+  installed: string;
+  latest: string;
+  newer: boolean;
+}
+
 export interface Catalog {
   models: Model[];
   version: string;
@@ -427,6 +439,8 @@ export const api = {
   removeProvider: (id: string) => request<void>("DELETE", `/api/providers/${id}`),
   catalog: (id: string, refresh: boolean) =>
     request<Catalog>("GET", `/api/providers/${id}/catalog?${query({ refresh: String(refresh) })}`),
+  versions: (id: string) => request<Versions>("GET", `/api/providers/${id}/versions`),
+  updateAgent: (id: string) => request<Versions>("POST", `/api/providers/${id}/update`),
   checkProvider: (id: string, draft: ProviderDraft) =>
     request<Catalog>("POST", "/api/providers/check", { ...draft, id }),
 

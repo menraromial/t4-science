@@ -23,6 +23,7 @@ import { Documents } from "./Documents";
 import type { DocumentList } from "./documents";
 import { DocumentView } from "./DocumentView";
 import { FigureView } from "./FigureView";
+import { Guard } from "./Guard";
 import { fileSize, formatNumber, t } from "./i18n";
 import { useShared } from "./shared";
 import type { StyleEditor } from "./style";
@@ -52,8 +53,6 @@ interface Props {
   onChanged: () => Promise<unknown>;
   onAsk: (text: string) => void;
   editor: StyleEditor;
-  styling: boolean;
-  onStyling: (on: boolean) => void;
   selected: string;
   onSelect: (id: string) => void;
   wide: boolean;
@@ -121,19 +120,19 @@ export function Bench(props: Props) {
           {figures && figures.length > 1 && <Strip {...props} figures={figures} />}
           <div className="bench-body" key={figure}>
             {figure && (
-              <FigureView
-                api={api}
-                name={figure}
-                revision={props.revision}
-                onChanged={props.onChanged}
-                onAsk={onAsk}
-                editor={props.editor}
-                styling={props.styling}
-                onStyling={props.onStyling}
-                selected={props.selected}
-                onSelect={props.onSelect}
-                onDocument={(kind) => setBeginning({ kind })}
-              />
+              <Guard of={`${figure}/${props.revision}`}>
+                <FigureView
+                  api={api}
+                  name={figure}
+                  revision={props.revision}
+                  onChanged={props.onChanged}
+                  onAsk={onAsk}
+                  editor={props.editor}
+                  selected={props.selected}
+                  onSelect={props.onSelect}
+                  onDocument={(kind) => setBeginning({ kind })}
+                />
+              </Guard>
             )}
             {figures?.length === 0 && (
               <div className="nothing-yet">

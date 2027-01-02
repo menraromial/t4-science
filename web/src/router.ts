@@ -25,3 +25,19 @@ export function go(project = "", conversation = "", replace = false) {
   if (replace) window.location.replace(target);
   else window.location.hash = target;
 }
+
+/** Figure that the next screen of a project opens on. */
+let wanted = { project: "", figure: "" };
+
+export function goToFigure(project: string, conversation: string, figure: string) {
+  wanted = { project, figure };
+  go(project, conversation);
+}
+
+/** Read once, by the screen of the project. */
+export function wantedFigure(project: string) {
+  if (wanted.project !== project) return "";
+  const { figure } = wanted;
+  wanted = { project: "", figure: "" };
+  return figure;
+}

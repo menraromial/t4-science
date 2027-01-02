@@ -1,7 +1,7 @@
 """Figure styles: the width, text and look a figure is drawn with.
 
 Those shipped with the kit follow the rules of a publication, or are general. Users add their own.
-In the files they keep their first name, "template", as opposed to the edits of style.json.
+In the files they keep their first name, "template", as opposed to the changes of a script.
 """
 
 from __future__ import annotations
@@ -28,13 +28,15 @@ TEMPLATES_FILE: Final = "templates.json"
 KIT_FILES = (
     "t4fig.py",
     "t4style.py",
+    "t4marks.py",
+    "t4objects.json",
     "t4worker.py",
     "paperfig.py",
     "t4diagram.sty",
     "t4objects.tex",
     "figpapier.py",
 )
-GENERAL: Final = "article"  # style of a figure for which nothing was chosen
+GENERAL: Final = "auto"  # style of a figure for which nothing was chosen: the agent decides
 OWN_PREFIX: Final = "my-"  # a later version can ship a style without taking the name of a user's
 
 Color = Annotated[

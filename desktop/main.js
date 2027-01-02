@@ -4,17 +4,14 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, session, shell } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { spawn } = require("node:child_process");
+const { readFileSync, writeFileSync } = require("node:fs");
+const { connect } = require("node:net");
 const path = require("node:path");
 const { serverEnvironment } = require("./environment");
 const { followUpdates } = require("./updates");
 
 const START_TIMEOUT = 60_000;
 const ADDRESS = /(http:\/\/127\.0\.0\.1:\d+)\/api\/login\?token=[\w-]+/;
-
-const WAITING = `data:text/html,${encodeURIComponent(
-  '<title>T4 Science</title><style>html{color-scheme:light dark}body{font:15px sans-serif;' +
-    "color:#7d8492;display:grid;place-items:center;height:90vh}</style>T4 Science",
-)}`;
 
 let server = null;
 let window = null;
@@ -29,9 +26,12 @@ function pythonPath() {
   return path.join(root, "bin", "python3");
 }
 
+/** File of this application in the folder of the user. */
+const inData = (name) => path.join(app.getPath("userData"), name);
+
 /** Start the server and give the address it prints. */
 async function startServer() {
-  const environment = await serverEnvironment();
+  const environment = await serverEnvironment(process.env, inData("terminal-path.json"));
   return new Promise((resolve, reject) => {
     server = spawn(pythonPath(), ["-m", "t4science.cli", "--no-browser", "--stop-with-input"], {
       env: environment,
@@ -74,17 +74,23 @@ function fail(error) {
   app.quit();
 }
 
-/** The address is known a little before the server listens. */
-async function load(target) {
-  for (let attempt = 0; window; attempt += 1) {
-    try {
-      return await window.loadURL(target);
-    } catch (error) {
-      if (!window) return;
-      if (attempt >= 40 || error.code !== "ERR_CONNECTION_REFUSED") throw error;
-      await new Promise((done) => setTimeout(done, 250));
-    }
+/** The address is known a little before the server listens. A page that fails to open would
+ * take the place of the drawing: the port is tried first. */
+async function listening(address) {
+  const { hostname, port } = new URL(address);
+  for (const end = Date.now() + START_TIMEOUT; Date.now() < end; ) {
+    const open = await new Promise((resolve) => {
+      const probe = connect({ host: hostname, port: Number(port) });
+      probe.once("error", () => resolve(false));
+      probe.once("connect", () => {
+        probe.destroy();
+        resolve(true);
+      });
+    });
+    if (open) return;
+    await new Promise((done) => setTimeout(done, 40));
   }
+  throw new Error("The server does not answer.");
 }
 
 /** The interface keeps the chosen theme in a cookie: the window and its menus follow it. */
@@ -130,6 +136,26 @@ function offerUpdates() {
   answer("install", (it) => it.install());
 }
 
+/** After an update, a page that was kept would be that of the former version. */
+async function forgetFormerVersion() {
+  const file = inData("last-version");
+  let last = "";
+  try {
+    last = readFileSync(file, "utf8");
+  } catch {
+    // first start
+  }
+  if (last === app.getVersion()) return;
+  await session.defaultSession.clearCache();
+  writeFileSync(file, app.getVersion());
+}
+
+/** Drawing shown while the server starts. */
+const showSplash = () =>
+  window.loadFile(path.join(__dirname, "splash.html"), {
+    query: { version: app.getVersion(), language: app.getLocale().slice(0, 2) },
+  });
+
 function openWindow() {
   window = new BrowserWindow({
     width: 1500,
@@ -138,7 +164,7 @@ function openWindow() {
     minHeight: 600,
     autoHideMenuBar: true,
     title: "T4 Science",
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#15171b" : "#ffffff",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0b0c0e" : "#eef0f3",
     icon: path.join(__dirname, "resources", "icons", "512x512.png"),
     webPreferences: {
       contextIsolation: true,
@@ -197,14 +223,14 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(async () => {
       await followTheme();
-      // the page comes from this machine: a kept one could only be that of a former version
-      await session.defaultSession.clearCache();
+      await forgetFormerVersion();
       offerUpdates();
       openWindow();
-      // the server takes a few seconds: the window is shown at once
-      const [found] = await Promise.all([startServer(), window.loadURL(WAITING)]);
+      // the server takes a moment: the window is shown at once
+      const [found] = await Promise.all([startServer(), showSplash()]);
       origin = found.origin;
-      await load(found.login);
+      await listening(found.origin);
+      await window?.loadURL(found.login);
     })
     .catch(fail);
 }

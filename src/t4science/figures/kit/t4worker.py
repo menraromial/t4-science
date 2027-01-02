@@ -3,18 +3,27 @@
 The script runs once. Each request is then handled in a copy of the process (fork), so the original
 figure stays intact and the data are neither read nor computed again.
 
-One request per line on standard input: {"style": {...}, "full": false}. One {"ok": ...} answer per
-line on standard output. Whatever the script prints goes to out/log.txt.
+The first line on standard input holds the code to run: the script without the changes that the
+application makes, in {"code": "..."}. Then one request per line: {"style": {...}, "full": false}.
+One {"ok": ...} answer per line on standard output. Whatever the script prints goes to out/log.txt.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import runpy
 import sys
 import traceback
+import types
 from pathlib import Path
+
+
+def _run(code: str, script: Path) -> None:
+    """Run the code as if it were the script."""
+    module = types.ModuleType("__main__")
+    module.__file__ = str(script)
+    sys.modules["__main__"] = module
+    exec(compile(code, str(script), "exec"), module.__dict__)  # noqa: S102
 
 
 def main() -> None:
@@ -30,9 +39,11 @@ def main() -> None:
             answers.flush()
 
         import t4fig as t4
+        import t4style
 
         try:
-            figure = t4.capture(lambda: runpy.run_path(str(script), run_name="__main__"))
+            code = json.loads(sys.stdin.readline())["code"]
+            figure = t4.capture(lambda: _run(code, script))
         except BaseException:
             traceback.print_exc()
             answer(False)
@@ -47,7 +58,8 @@ def main() -> None:
             if child == 0:
                 code = 1
                 try:
-                    t4.write(figure, request["style"], full=request["full"])
+                    changes = t4style.merged(t4.recorded(), request["style"])
+                    t4.write(figure, changes, full=request["full"])
                     code = 0
                 except BaseException:
                     traceback.print_exc()

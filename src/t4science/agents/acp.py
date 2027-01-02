@@ -11,7 +11,7 @@ import json
 import re
 import shlex
 from collections.abc import AsyncIterator, Iterable, Mapping
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from pathlib import Path
 from typing import Any, Final
 
@@ -36,6 +36,7 @@ PROTOCOL_VERSION: Final = 1
 AUTHENTICATION_REQUIRED: Final = -32000
 START_SECONDS: Final = 90
 SIGN_IN_SECONDS: Final = 3600  # the caller gives up before
+CLOSE_SECONDS: Final = 5
 # since June 2026, Gemini CLI only works with a company account or a paid key
 CLOSED_SIGN_IN: Final = "no longer supported for Gemini Code Assist for individuals"
 EFFORT: Final = "thought_level"
@@ -300,6 +301,15 @@ def key_method(started: Mapping[str, Any], environment: Mapping[str, str]) -> st
     return next((i for i in known if environment.get(i.upper().replace("-", "_"))), "")
 
 
+# sign-ins that an agent leaves to a command of its own, which prints a page and a code to confirm
+OWN_SIGN_INS: Final[dict[str, dict[str, tuple[str, ...]]]] = {
+    "kimi": {
+        "kimi-global": ("login", "--region", "global"),
+        "kimi-china": ("login", "--region", "mainland-cn"),
+    },
+}
+
+
 class AcpConnector:
     """Starts the command of the agent for each request and loads the same session."""
 
@@ -328,7 +338,7 @@ class AcpConnector:
         self._account = account  # holds the folders of the agent in place of the home folder
         self._environment = agent_environment(environment or {})
 
-    def _program(self) -> list[str] | None:
+    def _line(self) -> list[str] | None:
         try:
             words = shlex.split(self._command)
         except ValueError:
@@ -337,12 +347,25 @@ class AcpConnector:
         return [found, *words[1:]] if found else None
 
     def available(self) -> bool:
-        return self._program() is not None
+        return self._line() is not None
 
-    def _confined(self, hidden: Iterable[Path], socket: Path | None, *shared: Path) -> list[str]:
-        command = self._program()
+    def program(self) -> str | None:
+        line = self._line()
+        return line[0] if line else None
+
+    def _confined(
+        self,
+        hidden: Iterable[Path],
+        socket: Path | None,
+        *shared: Path,
+        arguments: Iterable[str] | None = None,
+    ) -> list[str]:
+        """Command of the agent in its sandbox, with other `arguments` if they are given."""
+        command = self._line()
         if command is None:
             raise InvalidInputError("{name} is not installed on this machine.", name=self.name)
+        if arguments is not None:
+            command = [command[0], *arguments]
         folders = [Path(p).expanduser() for p in self._writable]
         home = Path.home()
         for folder in folders:
@@ -392,9 +415,22 @@ class AcpConnector:
 
     async def sign_in_methods(self) -> list[tuple[str, str]]:
         """Ways to sign in that the agent offers."""
+        if own := self._own_sign_ins():
+            return [(identifier, "") for identifier in own]
         line = self._confined([self._work_dir], None)
         async with spawn(line, self._work_dir, self._environment) as process:
             return sign_in_methods(await self._start(_Link(self.name, process)))
+
+    def _own_sign_ins(self) -> dict[str, tuple[str, ...]]:
+        return OWN_SIGN_INS.get(Path(self.program() or "").name, {})
+
+    def sign_in_command(self, method: str, browser: Opener) -> tuple[list[str], dict[str, str]]:
+        """Command that signs in and its environment. Empty when the protocol does it."""
+        arguments = self._own_sign_ins().get(method)
+        if arguments is None:
+            return [], {}
+        line = self._confined([self._work_dir], None, browser.folder, arguments=arguments)
+        return line, browser.environment(self._environment)
 
     async def sign_in(self, method: str, browser: Opener) -> None:
         """Let the agent open its page and wait for the user."""
@@ -491,10 +527,19 @@ class AcpConnector:
                     prompt.append({"type": "image", "mimeType": "image/png", "data": encoded})
                 new_block = True
                 call = link.call("session/prompt", {"sessionId": session, "prompt": prompt})
-                async with aclosing(call) as messages:  # type: ignore[type-var]
-                    async for message in messages:
-                        if isinstance(message, tuple):
-                            break
-                        for event in parse_update(message, new_block=new_block):
-                            new_block = not isinstance(event, TextDelta)
-                            yield event
+                try:
+                    async with aclosing(call) as messages:  # type: ignore[type-var]
+                        async for message in messages:
+                            if isinstance(message, tuple):
+                                break
+                            for event in parse_update(message, new_block=new_block):
+                                new_block = not isinstance(event, TextDelta)
+                                yield event
+                finally:
+                    if "close" in (abilities.get("sessionCapabilities") or {}):
+                        await self._close(link, session)
+
+    async def _close(self, link: _Link, session: str) -> None:
+        """Let go of a session: Kimi Code refuses to load one that was not closed."""
+        with suppress(T4Error, OSError):
+            await link.result("session/close", {"sessionId": session}, CLOSE_SECONDS)

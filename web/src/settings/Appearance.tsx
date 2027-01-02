@@ -46,6 +46,6 @@ const Sample = () => (
     <rect className="s-back" width="120" height="72" />
     <rect className="s-side" width="30" height="72" />
     <path className="s-text" d="M6 12H22M6 20H18M6 28H20M40 14H74M40 22H66" />
-    <rect className="s-accent" x="40" y="54" width="72" height="10" rx="3" />
+    <rect className="s-accent" x="40" y="54" width="72" height="10" rx="1" />
   </svg>
 );

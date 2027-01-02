@@ -28,10 +28,19 @@ export function count(n: number, one: TextKey, many: TextKey) {
   return t(n === 1 || (n === 0 && current === "fr") ? one : many, { n: formatNumber(n) });
 }
 
+/** Making one takes longer than writing a hundred numbers with it. */
+const formats = new Map<string, Intl.NumberFormat>();
+
 export function formatNumber(value: number, options: Intl.NumberFormatOptions = {}) {
-  const locale = current === "fr" ? "fr-FR" : "en-US";
-  return new Intl.NumberFormat(locale, { maximumSignificantDigits: 6, ...options }).format(value);
+  const key = `${current} ${JSON.stringify(options)}`;
+  let format = formats.get(key);
+  if (!format) formats.set(key, (format = new Intl.NumberFormat(locale(), { maximumSignificantDigits: 6, ...options })));
+  return format.format(value);
 }
+
+/** Measure with one decimal: 12.3. */
+export const formatTenth = (value: number) =>
+  formatNumber(Math.round(value * 10) / 10 || 0, { maximumSignificantDigits: 21, minimumFractionDigits: 1, maximumFractionDigits: 1, roundingPriority: "lessPrecision" });
 
 /** Day written as 2027-01-31, in words. */
 export const formatDay = (day: string) =>

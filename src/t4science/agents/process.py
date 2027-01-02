@@ -15,6 +15,8 @@ from t4science.errors import InvalidInputError
 
 LINE_LIMIT: Final = 32 * 1024 * 1024
 ERROR_TAIL: Final = 600
+# an installer adds its folder to the PATH of the next terminals, not to the one of this application
+INSTALLED_IN: Final = ("~/.local/bin", "~/.kimi-code/bin")
 
 
 def agent_environment(extra: Mapping[str, str]) -> dict[str, str]:
@@ -24,8 +26,9 @@ def agent_environment(extra: Mapping[str, str]) -> dict[str, str]:
 
 
 def find_program(name: str, environment: Mapping[str, str]) -> str | None:
-    """Path of a program, in the PATH given to the agent."""
-    return shutil.which(os.path.expanduser(name), path=environment.get("PATH"))
+    """Path of a program, in the PATH given to the agent or where an installer has just put it."""
+    places = [environment.get("PATH", os.defpath), *map(os.path.expanduser, INSTALLED_IN)]
+    return shutil.which(os.path.expanduser(name), path=os.pathsep.join(places))
 
 
 class AgentProcess:

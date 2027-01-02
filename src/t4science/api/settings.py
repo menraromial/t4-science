@@ -74,6 +74,16 @@ def router(workspace: Workspace) -> APIRouter:
         """Models offered by a provider, its version and the plan of the account."""
         return asdict(await workspace.catalog(provider_id, refresh=refresh))
 
+    @routes.get("/providers/{provider_id}/versions")
+    async def versions(provider_id: str) -> dict[str, Any]:
+        """Version of the agent on this machine, and the latest one of its publisher."""
+        return asdict(await workspace.agent_versions(provider_id))
+
+    @routes.post("/providers/{provider_id}/update")
+    async def update(provider_id: str) -> dict[str, Any]:
+        """Let the agent update itself. The answer comes when it has finished."""
+        return asdict(await workspace.update_agent(provider_id))
+
     @routes.post("/providers/check")
     async def check_provider(body: CheckProvider) -> dict[str, Any]:
         """Test the connection with what is typed, before it is saved."""

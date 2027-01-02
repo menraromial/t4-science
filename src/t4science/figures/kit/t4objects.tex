@@ -130,6 +130,22 @@
       \draw[fine, fill=lit] (\x-.6,\y-.2) rectangle (\x+.6,\y+.2);
       \fill[deep] (\x-.35,\y) circle[radius=.09];}}
   \draw[filled=dim] (-2.85,1.55) -- (-2.2,2.15) -- (2.2,2.15) -- (2.85,1.55) -- cycle;}
+\newobject{supercomputer}{tint6}{6}{4.2}{
+  \foreach \x in {-2.1,-.7,.7,2.1} {
+    \draw[filled] (\x-.66,-1.9) rectangle (\x+.66,1.5);
+    \draw[filled=dim] (\x-.66,1.5) -- (\x-.3,1.95) -- (\x+.66,1.95) -- (\x+.66,1.5) -- cycle;
+    \draw[filled=white] (\x-.46,-.9) rectangle (\x+.46,1.15);
+    \foreach \y in {.85,.45,.05,-.35} \draw[fine, fill=lit] (\x-.34,\y-.13) rectangle (\x+.34,\y+.13);
+    \fill[deep] (\x-.3,-1.35) circle[radius=.12] (\x+.05,-1.35) circle[radius=.12];}}
+\newobject{quantum computer}{tint2}{4.2}{4.8}{
+  \foreach \x in {-1.3,-.45,.45,1.3} \draw[line width=.8pt, draw=ink] (\x,1.9) -- (\x,.6);
+  \foreach \x in {-.8,0,.8} \draw[line width=.8pt, draw=ink] (\x,.5) -- (\x,-.8);
+  \foreach \x in {-.3,.3} \draw[line width=.8pt, draw=ink] (\x,-.8) -- (\x,-1.7);
+  \draw[filled=dim] (-2,1.75) rectangle (2,2.25);
+  \draw[filled] (-1.6,.4) rectangle (1.6,.8);
+  \draw[filled=lit] (-1.15,-.85) rectangle (1.15,-.5);
+  \draw[filled=deep] (-.62,-2.3) rectangle (.62,-1.55);
+  \draw[fine] (-.85,1.75) .. controls (-.85,1.1) and (-.05,1.4) .. (-.05,.8) (.85,1.75) .. controls (.85,1.1) and (.05,1.5) .. (.05,.8);}
 \newobject{computer}{tint8}{5}{4.3}{
   \draw[filled=white, rounded corners=.16em] (-2.4,-1.05) rectangle (2.4,2.1);
   \fill[face] (-2.1,-.72) rectangle (2.1,1.8);
@@ -142,11 +158,53 @@
   \fill[lit] (-1.62,1.48) -- (.35,1.48) -- (-.95,-.75) -- (-1.62,-.75) -- cycle;
   \draw[filled=dim, rounded corners=.1em] (-2.65,-1.65) -- (2.65,-1.65) -- (2.1,-1) -- (-2.1,-1) -- cycle;
   \draw[fine] (-.55,-1.38) -- (.55,-1.38);}
+\newobject{tablet}{tint8}{3.6}{4.4}{
+  \draw[filled=white, rounded corners=.24em] (-1.7,-2.1) rectangle (1.7,2.1);
+  \fill[face] (-1.42,-1.6) rectangle (1.42,1.75);
+  \fill[lit] (-1.42,1.75) -- (.6,1.75) -- (-.8,-1.6) -- (-1.42,-1.6) -- cycle;
+  \draw[fine] (0,-1.85) circle[radius=.13];}
 \newobject{phone}{tint8}{2.5}{4.4}{
   \draw[filled=white, rounded corners=.28em] (-1.2,-2.15) rectangle (1.2,2.15);
   \fill[face] (-.95,-1.5) rectangle (.95,1.6);
   \fill[lit] (-.95,1.6) -- (.5,1.6) -- (-.5,-1.5) -- (-.95,-1.5) -- cycle;
   \draw[fine] (-.25,1.87) -- (.25,1.87) (0,-1.83) circle[radius=.16];}
+\newobject{smartwatch}{tint8}{2.8}{4.6}{
+  \draw[filled=dim] (-.85,1.2) -- (-.65,2.2) -- (.65,2.2) -- (.85,1.2) -- cycle
+    (-.85,-1.2) -- (-.65,-2.2) -- (.65,-2.2) -- (.85,-1.2) -- cycle;
+  \draw[filled=white] (1.2,-.3) rectangle (1.36,.3);
+  \draw[filled=white, rounded corners=.34em] (-1.25,-1.35) rectangle (1.25,1.35);
+  \draw[fine, fill=face, rounded corners=.2em] (-1,-1.1) rectangle (1,1.1);
+  \draw[line width=.9pt, draw=ink] (-.8,0) -- (-.35,0) -- (-.1,.6) -- (.2,-.6) -- (.4,0) -- (.8,0);}
+\newobject{virtual headset}{tint6}{5.2}{3.4}{
+  \draw[line width=1.6pt, draw=ink] (-2.1,.3) .. controls (-1.9,1.9) and (1.9,1.9) .. (2.1,.3);
+  \draw[filled, rounded corners=.5em] (-2.45,-1.5) -- (-2.45,.7) -- (2.45,.7) -- (2.45,-1.5) -- (.8,-1.5) -- (0,-.75) -- (-.8,-1.5) -- cycle;
+  \draw[fine, fill=dim, rounded corners=.34em] (-2.05,-1.05) rectangle (2.05,.35);
+  \fill[lit] (-1.7,.1) -- (-.7,.1) -- (-1.3,-.8) -- (-1.7,-.8) -- cycle;}
+\newobject{game controller}{tint6}{5.2}{3.4}{
+  \draw[filled] (-1.3,1.1) .. controls (-.7,1.35) and (.7,1.35) .. (1.3,1.1) .. controls (2.3,1.2) and (2.7,-1.5) .. (2.1,-1.55)
+    .. controls (1.5,-1.6) and (1.3,-.6) .. (.7,-.6) -- (-.7,-.6) .. controls (-1.3,-.6) and (-1.5,-1.6) .. (-2.1,-1.55)
+    .. controls (-2.7,-1.5) and (-2.3,1.2) .. cycle;
+  \draw[filled=white] (-1.75,.45) -- (-1.45,.45) -- (-1.45,.75) -- (-1.1,.75) -- (-1.1,.45) -- (-.8,.45) -- (-.8,.1) -- (-1.1,.1)
+    -- (-1.1,-.2) -- (-1.45,-.2) -- (-1.45,.1) -- (-1.75,.1) -- cycle;
+  \foreach \x/\y in {1.3/.65,1.3/-.1,.92/.27,1.68/.27} \draw[fine, fill=deep] (\x,\y) circle[radius=.18];}
+\newobject{keyboard}{tint8}{6}{2.6}{
+  \draw[filled=white, rounded corners=.18em] (-2.9,-1.2) rectangle (2.9,1.2);
+  \foreach \y/\c in {.72/face,.12/lit} \foreach \x in {-2.4,-1.8,...,2.41}
+    \draw[fine, fill=\c, rounded corners=.05em] (\x-.23,\y-.22) rectangle (\x+.23,\y+.22);
+  \draw[fine, fill=dim, rounded corners=.05em] (-2.63,-.9) rectangle (-1.57,-.42) (1.57,-.9) rectangle (2.63,-.42);
+  \draw[fine, fill=face, rounded corners=.05em] (-1.43,-.9) rectangle (1.43,-.42);}
+\newobject{mouse}{tint8}{2.8}{4.2}{
+  \draw[filled, rounded corners=1.15em] (-1.25,-2) rectangle (1.25,1.6);
+  \draw[drawn] (-1.25,.25) -- (1.25,.25) (0,.25) -- (0,1.6);
+  \draw[filled=white, rounded corners=.16em] (-.2,.55) rectangle (.2,1.25);
+  \draw[drawn] (0,1.6) -- (0,2.05);}
+\newobject{printer}{tint8}{4.8}{4.3}{
+  \draw[filled=white] (-1.35,.5) rectangle (1.35,2.05);
+  \draw[filled, rounded corners=.18em] (-2.3,-1.15) rectangle (2.3,.95);
+  \draw[filled=dim] (-1.65,-.55) rectangle (1.65,-.2);
+  \draw[filled=white] (-1.35,-.4) -- (-1.5,-2.05) -- (1.5,-2.05) -- (1.35,-.4) -- cycle;
+  \draw[fine] (-1,-.95) -- (1,-.95) (-1.05,-1.35) -- (1.05,-1.35) (-1.1,-1.75) -- (.3,-1.75);
+  \fill[deep] (1.8,.45) circle[radius=.15];}
 \newobject{cpu}{tint4}{4.4}{4.4}{
   \foreach \p in {-1.05,-.35,.35,1.05} {
     \draw[line width=.9pt, draw=ink] (\p,1.6) -- (\p,2.1) (\p,-1.6) -- (\p,-2.1)
@@ -182,6 +240,13 @@
     \draw[fine, fill=\c] (\x-.4,\y-.34) rectangle (\x+.4,\y+.34);
   \draw[filled=white] (1.35,-1.1) circle[radius=1.02];
   \fill[deep] (1.62,-.28) -- (.78,-1.26) -- (1.28,-1.26) -- (1.06,-1.94) -- (1.94,-.9) -- (1.42,-.9) -- cycle;}
+\newobject{circuit board}{tint1}{5}{4}{
+  \draw[filled, rounded corners=.16em] (-2.4,-1.9) rectangle (2.4,1.9);
+  \draw[draw=deep, line width=.7pt] (-.3,.8) -- (-.3,1.45) -- (1.4,1.45) (.9,.1) -- (1.9,.1) -- (1.9,-1.4)
+    (-.9,-.2) -- (-1.8,-.2) -- (-1.8,.9) (0,-.8) -- (0,-1.45) -- (-1.6,-1.45) (.5,-.8) -- (.5,-1.3) -- (1.2,-1.3);
+  \draw[drawn, fill=deep] (-.9,-.8) rectangle (.9,.8);
+  \draw[draw=lit, line width=.5pt] (-.5,.3) -- (.2,.3);
+  \foreach \x/\y in {1.5/1.45,1.9/-1.45,-1.8/1,-1.7/-1.45,1.3/-1.3} \draw[filled=white] (\x,\y) circle[radius=.2];}
 \newobject{storage}{tint2}{4}{4.4}{
   \foreach \y in {-1.5,-.35,.8} {
     \draw[filled] (-1.9,\y) -- (-1.9,\y+.85) arc[start angle=180, end angle=0, x radius=1.9, y radius=.5]
@@ -196,7 +261,19 @@
   \draw[filled=dim] (1.28,-1.55) -- (.24,-.28) -- (.02,-.42) -- (.92,-1.82) -- cycle;
   \draw[filled=white] (1.05,-1.55) circle[radius=.3];
   \draw[fine] (-1.3,-1.5) -- (-.3,-1.5) (-1.3,-1.75) -- (-.6,-1.75);}
-% ---- network -----------------------------------------------------------------------
+\newobject{tape}{tint8}{5}{3.4}{
+  \draw[filled, rounded corners=.2em] (-2.4,-1.6) rectangle (2.4,1.6);
+  \draw[filled=white] (-1.95,-.45) rectangle (1.95,1.15);
+  \foreach \x in {-1,1} {\draw[filled=dim] (\x,.35) circle[radius=.6]; \draw[filled=white] (\x,.35) circle[radius=.25];}
+  \draw[fine] (-.4,-.1) -- (.4,-.1);
+  \draw[filled=dim] (-1.3,-1.6) -- (-1.05,-.85) -- (1.05,-.85) -- (1.3,-1.6) -- cycle;}
+\newobject{usb stick}{tint8}{5.2}{2.2}{
+  \draw[filled=white] (1,-.6) rectangle (2.45,.6);
+  \draw[fine, fill=deep] (1.55,.12) rectangle (1.95,.38) (1.55,-.38) rectangle (1.95,-.12);
+  \draw[filled, rounded corners=.26em] (-2.45,-.95) rectangle (1,.95);
+  \draw[fine] (-1.9,0) -- (.35,0) (-1.1,0) -- (-.7,.45) -- (-.2,.45) (-1,0) -- (-.6,-.45) -- (-.1,-.45);
+  \fill[deep] (-1.9,0) circle[radius=.2] (-.05,.45) circle[radius=.13] (-.05,-.45) circle[radius=.13];}
+% ---- network ---------------------------------------------------------------------
 \newobject{cloud}{tint8}{6}{3.9}{
   \draw[filled] (-1.75,-1.7) .. controls (-3.2,-1.7) and (-3.3,.2) .. (-2.05,.3)
     .. controls (-2.1,1.5) and (-.7,1.95) .. (-.1,1.2) .. controls (.6,2.2) and (2.2,1.6) .. (1.95,.35)
@@ -221,12 +298,33 @@
   \foreach \x in {-2.35,-1.65,-.95,-.25,.45,1.15} \draw[fine, fill=deep] (\x-.24,-.85) rectangle (\x+.24,-.35);
   \foreach \x in {-2.35,-1.65,-.95,-.25,.45,1.15} \fill[deep] (\x,0) circle[radius=.09];
   \fill[deep] (1.85,-.6) circle[radius=.17];}
+\newobject{wifi}{tint8}{4.6}{3.6}{
+  \foreach \r in {.95,1.75,2.55} \draw[line width=2pt, draw=ink] (0,-1.15) ++(45:\r) arc[start angle=45, end angle=135, radius=\r];
+  \foreach \r in {.95,1.75,2.55} \draw[line width=1pt, draw=face] (0,-1.15) ++(45:\r) arc[start angle=45, end angle=135, radius=\r];
+  \draw[filled] (0,-1.15) circle[radius=.36];}
 \newobject{antenna}{tint8}{4}{4.4}{
   \draw[filled] (0,.9) -- (1.15,-2.1) -- (.75,-2.1) -- (0,-.1) -- (-.75,-2.1) -- (-1.15,-2.1) -- cycle;
   \draw[drawn] (-.5,-1.35) -- (.5,-1.35) (-.28,-.72) -- (.28,-.72);
   \draw[filled=deep] (0,1.1) circle[radius=.27];
   \foreach \r in {.85,1.4} \draw[line width=.9pt, draw=ink] (0,1.1) ++(-38:\r) arc[start angle=-38, end angle=38, radius=\r]
     (0,1.1) ++(142:\r) arc[start angle=142, end angle=218, radius=\r];}
+\newobject{satellite dish}{tint8}{4.4}{4.4}{
+  \draw[filled=dim] (-.5,-.6) -- (-1.1,-2) -- (1.1,-2) -- (.4,-.5) -- cycle;
+  \draw[filled, rotate=45] (-1.95,.25) .. controls (-1.6,-1.5) and (1.6,-1.5) .. (1.95,.25) -- cycle;
+  \draw[filled=lit, rotate=45] (0,.25) ellipse[x radius=1.95, y radius=.45];
+  \draw[line width=.9pt, draw=ink, rotate=45] (0,.2) -- (0,1.6);
+  \draw[filled=deep, rotate=45] (0,1.6) circle[radius=.22];
+  \draw[line width=.8pt, draw=ink, rotate=45] (.55,1.8) arc[start angle=20, end angle=70, radius=.65] ;}
+\newobject{firewall}{tint3}{4.8}{4.2}{
+  \draw[filled=white] (-2.3,-1.9) rectangle (2.3,.9);
+  \foreach \y/\s in {-1.9/0,-1.2/.58,-.5/0,.2/.58} \foreach \x in {-2.3,-1.15,0,1.15}
+    \draw[fine, fill=face] ({max(-2.3,\x-\s)},\y) rectangle ({min(2.3,\x+1.15-\s)},\y+.7);
+  \draw[fine, fill=face] (1.72,-1.2) rectangle (2.3,-.5) (1.72,.2) rectangle (2.3,.9);
+  \draw[drawn] (-2.3,-1.9) rectangle (2.3,.9);
+  \draw[filled=tint4] (0,2.05) .. controls (.2,1.3) and (1.25,1) .. (1.1,-.1) .. controls (1,-.95) and (-1,-.95) .. (-1.1,-.1)
+    .. controls (-1.15,.45) and (-.75,.7) .. (-.65,1) .. controls (-.45,.8) and (-.35,.65) .. (-.3,.45) .. controls (.05,.9) and (.1,1.5) .. cycle;
+  \draw[fine, fill=tint2] (.1,.65) .. controls (.2,.3) and (.6,.2) .. (.5,-.2) .. controls (.4,-.65) and (-.45,-.65) .. (-.5,-.2)
+    .. controls (-.5,.1) and (0,.2) .. cycle;}
 \newobject{balancer}{tint1}{5}{3.8}{
   \draw[filled=lit] (-1.55,0) -- (1.3,1.35) (-1.55,0) -- (1.3,0) (-1.55,0) -- (1.3,-1.35);
   \foreach \y in {1.35,0,-1.35} \draw[line width=.9pt, draw=ink] (-1.5,0) -- (1.3,\y);
@@ -242,7 +340,21 @@
   \draw[filled, rounded corners=.1em] (-2.3,-1.6) rectangle (2.3,1.6);
   \draw[filled=lit] (-2.25,1.55) -- (0,-.25) -- (2.25,1.55) -- cycle;
   \draw[fine] (-2.25,-1.5) -- (-.65,.28) (2.25,-1.5) -- (.65,.28);}
-% ---- work and methods ------------------------------------------------------------------
+\newobject{packet}{tint4}{4.8}{2.8}{
+  \draw[filled=white, rounded corners=.12em] (-2.3,-1.3) rectangle (2.3,1.3);
+  \draw[filled=dim, rounded corners=.12em] (-2.3,-1.3) rectangle (-1.1,1.3);
+  \draw[fine, fill=face] (-1.1,-1.3) rectangle (-.3,1.3);
+  \foreach \y in {.6,.1,-.4} \draw[fine] (.15,\y) -- (1.9,\y);
+  \draw[fine] (.15,-.85) -- (1.1,-.85) (-1.95,.5) -- (-1.45,.5) (-1.95,0) -- (-1.45,0);}
+\newobject{blockchain}{tint6}{6}{2.2}{
+  \foreach \x in {-2.1,0,2.1} {
+    \draw[filled] (\x-.75,-.85) rectangle (\x+.75,.55);
+    \draw[filled=lit] (\x-.75,.55) -- (\x-.5,.9) -- (\x+.9,.9) -- (\x+.75,.55) -- cycle;
+    \draw[fine] (\x-.45,.15) -- (\x+.45,.15) (\x-.45,-.15) -- (\x+.45,-.15) (\x-.45,-.45) -- (\x+.1,-.45);}
+  \foreach \x in {-1.05,1.05} {
+    \draw[line width=1.6pt, draw=ink] (\x-.42,-.15) -- (\x+.42,-.15);
+    \draw[line width=.5pt, draw=white] (\x-.38,-.15) -- (\x+.38,-.15);}}
+% ---- work and methods ------------------------------------------------------------
 \newobject{scheduler}{tint1}{5.4}{4.4}{
   \draw[filled=white, rounded corners=.16em] (-2.55,-1.75) rectangle (2.1,1.75);
   \draw[filled=dim, rounded corners=.16em] (-2.55,1.05) rectangle (2.1,1.75);
@@ -257,6 +369,27 @@
   \draw[filled=white] (0,0) circle[radius=1.6];
   \foreach \a in {0,30,...,330} \draw[fine] (\a:1.36) -- (\a:1.5);
   \draw[line width=1pt, draw=ink] (0,1.1) -- (0,0) -- (.75,-.45);}
+\newobject{hourglass}{tint2}{3}{4.4}{
+  \draw[filled=white] (-1.05,1.8) .. controls (-1.05,.6) and (-.15,.4) .. (-.15,0) .. controls (-.15,-.4) and (-1.05,-.6) .. (-1.05,-1.8)
+    -- (1.05,-1.8) .. controls (1.05,-.6) and (.15,-.4) .. (.15,0) .. controls (.15,.4) and (1.05,.6) .. (1.05,1.8) -- cycle;
+  \fill[face] (-.86,1) .. controls (-.7,.55) and (-.1,.35) .. (0,0) .. controls (.1,.35) and (.7,.55) .. (.86,1) -- cycle;
+  \fill[face] (-.96,-1.74) .. controls (-.8,-1.3) and (-.3,-1.1) .. (0,-.85) .. controls (.3,-1.1) and (.8,-1.3) .. (.96,-1.74) -- cycle;
+  \draw[fine, draw=dim] (0,0) -- (0,-.9);
+  \draw[filled=dim, rounded corners=.08em] (-1.35,1.75) rectangle (1.35,2.1) (-1.35,-2.1) rectangle (1.35,-1.75);}
+\newobject{calendar}{tint3}{4.2}{4.2}{
+  \draw[filled=white, rounded corners=.18em] (-2,-2) rectangle (2,1.65);
+  \draw[filled, rounded corners=.18em] (-2,.75) rectangle (2,1.65);
+  \foreach \x in {-1.1,1.1} \draw[filled=white, rounded corners=.08em] (\x-.14,1.3) rectangle (\x+.14,2.05);
+  \foreach \x in {-1.35,-.45,.45,1.35} \foreach \y in {.2,-.6,-1.4} \draw[fine, fill=white] (\x-.28,\y-.25) rectangle (\x+.28,\y+.25);
+  \draw[fine, fill=deep] (.17,-.85) rectangle (.73,-.35);}
+\newobject{checklist}{tint1}{3.8}{4.6}{
+  \draw[filled=dim, rounded corners=.18em] (-1.75,-2.2) rectangle (1.75,1.9);
+  \draw[filled=white] (-1.45,-1.9) rectangle (1.45,1.5);
+  \draw[filled=lit, rounded corners=.12em] (-.75,1.45) rectangle (.75,2.2);
+  \foreach \y in {.85,-.15,-1.15} {
+    \draw[fine, fill=face] (-1.2,\y-.25) rectangle (-.7,\y+.25);
+    \draw[line width=.8pt, draw=ink] (-1.1,\y+.02) -- (-.95,\y-.14) -- (-.68,\y+.3);
+    \draw[fine] (-.35,\y) -- (1.1,\y);}}
 \newobject{gears}{tint4}{5}{4.3}{
   \foreach \x/\y/\r/\n/\o in {-.75/.4/1.25/8/0,1.35/-1.05/.78/8/22} {
     \foreach \k in {1,...,\n} \draw[filled, rotate around={\o+\k*360/\n:(\x,\y)}]
@@ -271,6 +404,22 @@
   \foreach \a in {1.5,0,-1.5} \draw[filled=lit] (-2.15,\a) circle[radius=.36];
   \foreach \b in {1.8,.62,-.62,-1.8} \draw[filled] (0,\b) circle[radius=.36];
   \foreach \c in {.8,-.8} \draw[filled=dim] (2.15,\c) circle[radius=.36];}
+\newobject{decision tree}{tint1}{5}{4.2}{
+  \draw[drawn] (0,1.5) -- (-1.3,0) -- (-2,-1.5) (-1.3,0) -- (-.6,-1.5) (0,1.5) -- (1.3,0) -- (.6,-1.5) (1.3,0) -- (2,-1.5);
+  \draw[filled] (0,2.05) -- (.62,1.45) -- (0,.85) -- (-.62,1.45) -- cycle;
+  \foreach \x in {-1.3,1.3} \draw[filled=lit] (\x,.55) -- (\x+.56,0) -- (\x,-.55) -- (\x-.56,0) -- cycle;
+  \foreach \x/\c in {-2/dim,-.66/white,.66/dim,2/white} \draw[filled=\c, rounded corners=.1em] (\x-.42,-2) rectangle (\x+.42,-1.3);}
+\newobject{linked nodes}{tint6}{4.8}{4.2}{
+  \draw[drawn] (-1.8,.9) -- (-.2,1.6) -- (1.7,.8) -- (.3,-.2) -- (-1.8,.9) (-1.4,-1.4) -- (.3,-.2) -- (1.6,-1.5) -- (-1.4,-1.4) -- (-1.8,.9) (1.7,.8) -- (1.6,-1.5) (-.2,1.6) -- (.3,-.2);
+  \foreach \x/\y/\r/\c in {-1.8/.9/.42/face,-.2/1.6/.36/lit,1.7/.8/.48/dim,.3/-.2/.55/face,-1.4/-1.4/.48/dim,1.6/-1.5/.4/lit}
+    \draw[filled=\c] (\x,\y) circle[radius=\r];}
+\newobject{tensor}{tint8}{4.4}{4.2}{
+  \foreach \x/\y/\c in {-1.2/1.2/dim,0/1.2/lit,1.2/1.2/white,-1.2/0/lit,0/0/face,1.2/0/lit,-1.2/-1.2/white,0/-1.2/face,1.2/-1.2/dim}
+    \draw[fine, fill=\c] (\x-.5,\y-.5) rectangle (\x+.5,\y+.5);
+  \draw[line width=1pt, draw=ink] (-1.7,1.95) -- (-2.05,1.95) -- (-2.05,-1.95) -- (-1.7,-1.95) (1.7,1.95) -- (2.05,1.95) -- (2.05,-1.95) -- (1.7,-1.95);}
+\newobject{layers}{tint8}{5}{4.2}{
+  \foreach \y/\c in {-.95/dim,0/face,.95/lit}
+    \draw[filled=\c] (-2.35,\y) -- (0,\y-1) -- (2.35,\y) -- (0,\y+1) -- cycle;}
 \newobject{forecast}{tint3}{5.2}{4.3}{
   \fill[lit] (.5,.55) -- (2.35,2.05) -- (2.35,.45) -- cycle;
   \draw[line width=.9pt, draw=ink, {Latex[length=.45em, width=.4em]}-{Latex[length=.45em, width=.4em]}]
@@ -284,6 +433,11 @@
   \foreach \x/\h/\c in {-1.5/1.3/lit,-.4/2.3/face,.7/1.75/dim,1.8/3.1/face}
     \draw[drawn, fill=\c] (\x-.38,-1.8) rectangle (\x+.38,-1.8+\h);
   \draw[line width=.9pt, draw=ink] (-2.3,2) -- (-2.3,-1.8) -- (2.35,-1.8);}
+\newobject{pie chart}{tint8}{4.2}{4.2}{
+  \draw[filled=lit] (0,0) -- (90:1.95) arc[start angle=90, end angle=-60, radius=1.95] -- cycle; \draw[filled=dim] (0,0) -- (-60:1.95) arc[start angle=-60, end angle=-150, radius=1.95] -- cycle; \draw[filled] (0,0) -- (210:1.95) arc[start angle=210, end angle=90, radius=1.95] -- cycle;}
+\newobject{trend}{tint1}{5}{4}{
+  \draw[line width=.9pt, draw=ink] (-2.3,1.8) -- (-2.3,-1.75) -- (2.35,-1.75); \fill[lit] (-2,-1.6) -- (-2,-1) -- (-.9,-.2) -- (.1,-.6) -- (1.9,1.3) -- (1.9,-1.6) -- cycle;
+  \draw[line width=1.5pt, draw=deep, line join=round, -{Latex[length=.6em, width=.6em]}] (-2,-1) -- (-.9,-.2) -- (.1,-.6) -- (2.2,1.6);}
 \newobject{gauge}{tint2}{4.8}{3.2}{
   \draw[filled=white] (-2.3,-1.05) arc[start angle=180, end angle=0, radius=2.3] -- cycle;
   \fill[lit] (-2,-1.05) arc[start angle=180, end angle=120, radius=2] -- ++(-60:.75) arc[start angle=120, end angle=180, radius=1.25] -- cycle;
@@ -291,6 +445,9 @@
   \fill[dim] (0,-1.05) ++(60:2) arc[start angle=60, end angle=0, radius=2] -- ++(180:.75) arc[start angle=0, end angle=60, radius=1.25] -- cycle;
   \draw[line width=1.1pt, draw=ink] (0,-1.05) -- ++(48:1.65);
   \draw[filled=ink] (0,-1.05) circle[radius=.24];}
+\newobject{speedometer}{tint8}{4.4}{4.4}{
+  \draw[filled=white] (0,0) circle[radius=2.05]; \draw[line width=2.2pt, draw=face] (0,0) ++(215:1.55) arc[start angle=215, end angle=60, radius=1.55]; \draw[line width=2.2pt, draw=series3] (0,0) ++(50:1.55) arc[start angle=50, end angle=-35, radius=1.55];
+  \draw[line width=1.2pt, draw=ink] (0,0) -- (65:1.2); \fill[ink] (0,0) circle[radius=.24]; \draw[fine] (-.6,-1.2) rectangle (.6,-.7);}
 \newobject{funnel}{tint4}{4.2}{4.2}{
   \draw[filled] (-2,1.6) -- (-.5,-.3) -- (-.5,-2) -- (.5,-1.45) -- (.5,-.3) -- (2,1.6) -- cycle;
   \draw[filled=lit] (0,1.6) ellipse[x radius=2, y radius=.42];}
@@ -298,20 +455,23 @@
   \draw[line width=2.6pt, draw=ink] (.72,-.72) -- (1.75,-1.75);
   \draw[filled=face, line width=1pt] (-.45,.45) circle[radius=1.5];
   \draw[draw=white, line width=1pt] (-.45,.45) ++(155:1.05) arc[start angle=155, end angle=100, radius=1.05];}
-\newobject{flask}{tint1}{3.6}{4.4}{
-  \draw[filled=white] (-.5,2) -- (-.5,.55) -- (-1.65,-1.55) .. controls (-1.8,-1.95) and (-1.6,-2.1) .. (-1.3,-2.1)
-    -- (1.3,-2.1) .. controls (1.6,-2.1) and (1.8,-1.95) .. (1.65,-1.55) -- (.5,.55) -- (.5,2);
-  \fill[face] (-.98,-.45) -- (-1.55,-1.52) .. controls (-1.68,-1.85) and (-1.5,-2.02) .. (-1.27,-2.02)
-    -- (1.27,-2.02) .. controls (1.5,-2.02) and (1.68,-1.85) .. (1.55,-1.52) -- (.98,-.45) -- cycle;
-  \draw[fine] (-1,-.45) -- (1,-.45);
-  \draw[line width=1pt, draw=ink] (-.75,2.05) -- (.75,2.05);
-  \draw[fine, fill=white] (-.3,-1.2) circle[radius=.22] (.45,-.9) circle[radius=.15] (.3,-1.6) circle[radius=.14];}
+\newobject{target}{tint3}{4.4}{4.4}{
+  \draw[filled] (0,0) circle[radius=2.05];
+  \draw[filled=white] (0,0) circle[radius=1.5];
+  \draw[filled] (0,0) circle[radius=.95];
+  \draw[filled=white] (0,0) circle[radius=.4];
+  \draw[line width=1pt, draw=ink, -{Latex[length=.55em, width=.5em]}] (2,2) -- (.12,.12);}
+\newobject{puzzle}{tint4}{4.4}{4.4}{
+  \draw[filled] (-1.9,-1.9) -- (-1.9,-.6) .. controls (-1.1,-1.1) and (-1.1,.6) .. (-1.9,.1) -- (-1.9,1.3) -- (-.6,1.3)
+    .. controls (-1.1,2.35) and (.8,2.35) .. (.3,1.3) -- (1.3,1.3) -- (1.3,.1) .. controls (2.35,.6) and (2.35,-1.2) .. (1.3,-.7)
+    -- (1.3,-1.9) -- cycle;
+  \draw[draw=white, line width=.8pt] (-1.6,.55) -- (-1.6,1) -- (-1.1,1);}
 \newobject{bulb}{tint2}{3.4}{4.4}{
   \draw[filled] (-.62,-.85) .. controls (-.65,-.3) and (-1.5,-.1) .. (-1.5,.7)
     .. controls (-1.5,2.65) and (1.5,2.65) .. (1.5,.7) .. controls (1.5,-.1) and (.65,-.3) .. (.62,-.85) -- cycle;
   \draw[fine] (-.3,-.85) -- (-.5,.5) -- (0,.15) -- (.5,.5) -- (.3,-.85);
   \foreach \y in {-1.05,-1.4,-1.75} \draw[filled=white, rounded corners=.07em] (-.62,\y-.17) rectangle (.62,\y+.17);}
-% ---- data ------------------------------------------------------------------------------
+% ---- data and software -----------------------------------------------------------
 \newobject{document}{white}{3.4}{4.4}{
   \draw[filled] (-1.55,-2.05) -- (-1.55,2.05) -- (.6,2.05) -- (1.55,1.1) -- (1.55,-2.05) -- cycle;
   \draw[filled=dim] (.6,2.05) -- (.6,1.1) -- (1.55,1.1) -- cycle;
@@ -336,6 +496,28 @@
   \foreach \x in {-2.1,-1.65,-1.2} \draw[fine, fill=white] (\x,1.5) circle[radius=.15];
   \draw[line width=1pt, draw=deep] (-1.95,.55) -- (-1.5,.2) -- (-1.95,-.15);
   \draw[line width=1pt, draw=deep] (-1.1,-.15) -- (.2,-.15) (-1.95,-.75) -- (.9,-.75) (-1.95,-1.3) -- (-.2,-1.3);}
+\newobject{window}{tint8}{5}{4}{
+  \draw[filled=white, rounded corners=.16em] (-2.4,-1.9) rectangle (2.4,1.9);
+  \draw[filled, rounded corners=.16em] (-2.4,1.15) rectangle (2.4,1.9);
+  \foreach \x in {-2.05,-1.65,-1.25} \draw[fine, fill=white] (\x,1.53) circle[radius=.13];
+  \draw[fine, fill=lit] (-2.05,-1.5) rectangle (-.9,.75);
+  \draw[fine] (-.5,.45) -- (2,.45) (-.5,0) -- (2,0) (-.5,-.45) -- (1.2,-.45);
+  \draw[fine, fill=dim, rounded corners=.06em] (1,-1.5) rectangle (2.05,-1.05);}
+\newobject{terminal}{tint8}{5}{4}{
+  \draw[drawn, fill=deep, rounded corners=.16em] (-2.4,-1.9) rectangle (2.4,1.9);
+  \draw[filled, rounded corners=.16em] (-2.4,1.25) rectangle (2.4,1.9);
+  \foreach \x in {-2.05,-1.65,-1.25} \draw[fine, fill=white] (\x,1.58) circle[radius=.13];
+  \draw[line width=1pt, draw=white] (-1.8,.6) -- (-1.2,.15) -- (-1.8,-.3) (-.8,-.35) -- (.3,-.35);}
+\newobject{branch}{tint4}{4}{4.4}{
+  \draw[line width=1.2pt, draw=ink] (-1.1,-1.6) -- (-1.1,1.6) (-1.1,-.9) .. controls (-1.1,.1) and (1.2,-.3) .. (1.2,1);
+  \foreach \x/\y/\c in {-1.1/-1.55/dim,-1.1/1.55/face,1.2/1.1/lit} \draw[filled=\c] (\x,\y) circle[radius=.5];}
+\newobject{bug}{tint3}{4.4}{4.2}{
+  \draw[line width=.9pt, draw=ink] (-1.1,.5) -- (-2,1) (-1.2,-.3) -- (-2.1,-.3) (-1.05,-1) -- (-1.9,-1.6)
+    (1.1,.5) -- (2,1) (1.2,-.3) -- (2.1,-.3) (1.05,-1) -- (1.9,-1.6) (-.35,1.5) -- (-.75,2) (.35,1.5) -- (.75,2);
+  \draw[filled=deep] (0,1.1) circle[radius=.62];
+  \draw[filled] (0,-.5) ellipse[x radius=1.25, y radius=1.5];
+  \draw[drawn] (0,1) -- (0,-2);
+  \foreach \x/\y in {-.6/.15,-.55/-1,.6/.15,.55/-1} \fill[deep] (\x,\y) circle[radius=.2];}
 \newobject{container}{tint8}{4.2}{4.4}{
   \draw[filled=lit] (0,2.05) -- (1.85,1.05) -- (0,.05) -- (-1.85,1.05) -- cycle;
   \draw[filled] (-1.85,1.05) -- (0,.05) -- (0,-2.05) -- (-1.85,-1.05) -- cycle;
@@ -352,7 +534,56 @@
   \fill[face] (-2.25,-1.75) -- (-2.25,-.55) -- (-.9,.85) -- (1.2,-1.75) -- cycle;
   \fill[dim] (-.35,-1.75) -- (1.05,-.15) -- (2.25,-1.35) -- (2.25,-1.75) -- cycle;
   \draw[drawn] (-2.25,-1.75) rectangle (2.25,1.75);}
-% ---- energy, sensors, people -------------------------------------------------------------
+\newobject{chat}{tint8}{5}{4}{
+  \draw[filled, rounded corners=.34em] (-2.4,-.5) rectangle (1.1,1.9);
+  \draw[filled] (-1.75,-.5) -- (-1.75,-1.25) -- (-.95,-.5);
+  \fill[face] (-1.72,-.42) rectangle (-.97,-.56);
+  \draw[filled=white, rounded corners=.34em] (-.6,-1.25) rectangle (2.4,.6);
+  \draw[filled=white] (1,-1.25) -- (1.75,-1.9) -- (1.75,-1.25);
+  \fill[white] (1.03,-1.17) rectangle (1.72,-1.31);
+  \foreach \x in {.2,.9,1.6} \fill[deep] (\x,-.32) circle[radius=.16];}
+\newobject{download}{tint8}{4}{4}{
+  \draw[filled] (-.55,1.9) -- (.55,1.9) -- (.55,.3) -- (1.35,.3) -- (0,-1.05) -- (-1.35,.3) -- (-.55,.3) -- cycle;
+  \draw[filled=white] (-1.9,-.6) -- (-1.9,-1.85) -- (1.9,-1.85) -- (1.9,-.6) -- (1.4,-.6) -- (1.4,-1.35) -- (-1.4,-1.35) -- (-1.4,-.6) -- cycle;}
+% ---- security and signs ----------------------------------------------------------
+\newobject{lock}{tint2}{3.4}{4.4}{
+  \draw[line width=1.7pt, draw=ink] (-.9,.2) -- (-.9,.95) arc[start angle=180, end angle=0, radius=.9] -- (.9,.2);
+  \draw[filled, rounded corners=.16em] (-1.55,-2.05) rectangle (1.55,.35);
+  \fill[ink] (0,-.65) circle[radius=.3];
+  \draw[line width=1.3pt, draw=ink] (0,-.7) -- (0,-1.3);}
+\newobject{key}{tint2}{5}{2.6}{
+  \draw[filled] (-.35,.3) -- (2.35,.3) -- (2.35,-.3) -- (2.05,-.3) -- (2.05,-.95) -- (1.6,-.95) -- (1.6,-.3) -- (1.2,-.3) -- (1.2,-.75)
+    -- (.75,-.75) -- (.75,-.3) -- (-.35,-.3) -- cycle;
+  \draw[filled] (-1.3,0) circle[radius=1.15];
+  \draw[filled=white] (-1.5,0) circle[radius=.45];}
+\newobject{shield}{tint1}{3.8}{4.4}{
+  \draw[filled] (0,2.1) .. controls (.6,1.6) and (1.2,1.4) .. (1.75,1.35) .. controls (1.85,-.6) and (1.1,-1.6) .. (0,-2.1)
+    .. controls (-1.1,-1.6) and (-1.85,-.6) .. (-1.75,1.35) .. controls (-1.2,1.4) and (-.6,1.6) .. cycle;
+  \fill[lit] (0,1.7) .. controls (-.5,1.3) and (-.95,1.1) .. (-1.4,1.05) .. controls (-1.45,-.5) and (-.9,-1.25) .. (0,-1.68) -- cycle;
+  \draw[line width=1.5pt, draw=ink] (-.75,0) -- (-.2,-.6) -- (.8,.65);}
+\newobject{fingerprint}{tint3}{3.6}{4.4}{
+  \draw[filled=white] (0,0) ellipse[x radius=1.7, y radius=2.1];
+  \foreach \r/\d in {.35/-1.3,.7/-1.5,1.05/-1.5,1.38/-1.1}
+    \draw[line width=1pt, draw=deep] (-\r,\d) -- (-\r,.1) arc[start angle=180, end angle=0, x radius=\r, y radius=1.15*\r] -- (\r,\d+.35);
+  \draw[line width=1pt, draw=deep] (0,-1.75) -- (0,.1);}
+\newobject{warning}{tint3}{4.6}{4.2}{
+  \draw[filled, rounded corners=.2em] (0,1.95) -- (2.2,-1.85) -- (-2.2,-1.85) -- cycle;
+  \draw[line width=1.6pt, draw=ink] (0,.65) -- (0,-.5);
+  \fill[ink] (0,-1.15) circle[radius=.2];}
+\newobject{success}{tint1}{4.2}{4.2}{
+  \draw[filled] (0,0) circle[radius=1.95]; \draw[line width=2.2pt, draw=ink, line join=round] (-.95,.05) -- (-.3,-.7) -- (1,.8);}
+\newobject{failure}{tint3}{4.2}{4.2}{
+  \draw[filled] (0,0) circle[radius=1.95]; \draw[line width=2.2pt, draw=ink] (-.75,-.75) -- (.75,.75) (-.75,.75) -- (.75,-.75);}
+\newobject{question}{tint8}{4.2}{4.2}{
+  \draw[filled] (0,0) circle[radius=1.95]; \draw[line width=1.9pt, draw=ink] (-.65,.5) .. controls (-.65,1.45) and (.75,1.4) .. (.7,.55) .. controls (.65,0) and (0,.05) .. (0,-.45); \fill[ink] (0,-1.1) circle[radius=.2];}
+\newobject{information}{tint8}{4.2}{4.2}{
+  \draw[filled] (0,0) circle[radius=1.95]; \fill[ink] (0,1) circle[radius=.24]; \draw[line width=1.9pt, draw=ink] (-.3,.3) -- (.05,.3) -- (.05,-1) (-.4,-1) -- (.5,-1);}
+\newobject{stop}{tint3}{4.2}{4.2}{
+  \draw[filled] (22.5:2.05) \foreach \a in {67.5,112.5,...,337.5} {-- (\a:2.05)} -- cycle; \draw[filled=white] (-1.25,-.35) rectangle (1.25,.35);}
+\newobject{bell}{tint2}{4}{4.4}{
+  \draw[filled=dim] (-.5,-1.55) arc[start angle=180, end angle=360, radius=.5] -- cycle; \draw[filled=white] (0,1.8) circle[radius=.26];
+  \draw[filled] (-1.85,-1.55) .. controls (-1.2,-1) and (-1.45,1.6) .. (0,1.65) .. controls (1.45,1.6) and (1.2,-1) .. (1.85,-1.55) -- cycle; \draw[draw=white, line width=1pt] (-.8,-.3) .. controls (-.75,.6) and (-.6,.9) .. (-.4,1.1);}
+% ---- energy and sensors ----------------------------------------------------------
 \newobject{energy}{tint2}{3.2}{4.4}{
   \draw[filled] (.55,2.1) -- (-1.45,-.3) -- (-.1,-.3) -- (-.6,-2.1) -- (1.45,.5) -- (.1,.5) -- cycle;}
 \newobject{battery}{tint1}{5}{2.8}{
@@ -364,12 +595,52 @@
   \draw[filled, rounded corners=.1em] (-1.35,1.15) -- (1.35,1.15) -- (1.35,.2) .. controls (1.35,-.75) and (.7,-1) .. (.32,-1.05)
     -- (-.32,-1.05) .. controls (-.7,-1) and (-1.35,-.75) .. (-1.35,.2) -- cycle;
   \draw[line width=1.5pt, draw=ink] (0,-1.1) -- (0,-2.1);}
-\newobject{thermometer}{tint3}{2.4}{4.4}{
-  \draw[filled=white] (-.48,-.75) -- (-.48,1.55) arc[start angle=180, end angle=0, radius=.48] -- (.48,-.75)
-    arc[start angle=57, end angle=-237, radius=.88];
-  \fill[deep] (0,-1.48) circle[radius=.58];
-  \draw[line width=1.6pt, draw=deep] (0,-1.4) -- (0,.75);
-  \foreach \y in {1.5,.95,.4,-.15} \draw[fine] (.48,\y) -- (.85,\y);}
+\newobject{solar panel}{tint8}{5.2}{4.2}{
+  \draw[filled=white] (-.2,-.9) -- (-.45,-1.95) -- (.45,-1.95) -- (.2,-.9) -- cycle;
+  \draw[filled=dim] (-1.2,-2.05) rectangle (1.2,-1.8);
+  \draw[filled] (-1.75,1.95) -- (1.75,1.95) -- (2.45,-.95) -- (-2.45,-.95) -- cycle;
+  \draw[draw=white, line width=.7pt] (-.6,1.95) -- (-.83,-.95) (.6,1.95) -- (.83,-.95) (-1.98,1) -- (1.98,1) (-2.22,0) -- (2.22,0);
+  \draw[drawn] (-1.75,1.95) -- (1.75,1.95) -- (2.45,-.95) -- (-2.45,-.95) -- cycle;}
+\newobject{wind turbine}{tint8}{4.4}{5.2}{
+  \draw[filled=white] (-.16,.75) -- (-.34,-2.45) -- (.34,-2.45) -- (.16,.75) -- cycle;
+  \foreach \a in {90,210,330} \draw[filled, rotate around={\a:(0,.75)}] (.2,.75) .. controls (.5,1.2) and (1.2,1) .. (1.85,.75) -- cycle;
+  \draw[filled=dim] (0,.75) circle[radius=.27];}
+\newobject{cooling tower}{tint8}{4.6}{4.6}{
+  \draw[filled=lit] (-.9,1.15) .. controls (-1.9,1.3) and (-1.5,2.2) .. (-.75,1.95) .. controls (-.5,2.4) and (.5,2.4) .. (.75,1.95)
+    .. controls (1.6,2.2) and (1.9,1.3) .. (.9,1.15) -- cycle;
+  \draw[filled] (-2,-2.1) .. controls (-.9,-.6) and (-.85,.2) .. (-1.15,1.1) -- (1.15,1.1) .. controls (.85,.2) and (.9,-.6) .. (2,-2.1) -- cycle;
+  \draw[filled=dim] (0,1.1) ellipse[x radius=1.15, y radius=.25];
+  \foreach \x in {-1.3,-.65,0,.65,1.3} \draw[fine] (\x,-2.1) -- (\x*.84,-1.55);
+  \draw[fine] (-1.63,-1.55) -- (1.63,-1.55);}
+\newobject{power line}{tint8}{4.4}{5}{
+  \draw[line width=1pt, draw=ink] (-1.2,-2.35) -- (-.3,1.1) -- (0,2.3) -- (.3,1.1) -- (1.2,-2.35);
+  \draw[drawn] (-.9,-1.2) -- (.68,-.35) (.9,-1.2) -- (-.68,-.35) (-.9,-1.2) -- (.9,-1.2) (-.68,-.35) -- (.68,-.35) -- (-.42,.6) (-.68,-.35) -- (.42,.6);
+  \draw[filled] (-2.05,.6) -- (2.05,.6) -- (.3,1.05) -- (-.3,1.05) -- cycle;
+  \draw[filled] (-1.5,1.45) -- (1.5,1.45) -- (.15,1.8) -- (-.15,1.8) -- cycle;
+  \foreach \x/\y in {-1.9/.6,1.9/.6,-1.35/1.45,1.35/1.45} {\draw[drawn] (\x,\y) -- (\x,\y-.45); \fill[deep] (\x,\y-.5) circle[radius=.13];}}
+\newobject{charging station}{tint1}{4.2}{4.4}{
+  \draw[line width=1.1pt, draw=ink] (.7,-.9) .. controls (2,-.9) and (1,.9) .. (1.75,1);
+  \draw[filled, rounded corners=.24em] (-1.7,-1.8) rectangle (.7,2.1);
+  \draw[filled=dim] (-1.95,-2.1) rectangle (.95,-1.75);
+  \draw[filled=white, rounded corners=.1em] (-1.3,.75) rectangle (.3,1.65);
+  \fill[deep] (-.25,.45) -- (-1.05,-.6) -- (-.55,-.6) -- (-.8,-1.4) -- (.1,-.3) -- (-.4,-.3) -- cycle;
+  \draw[filled=white, rounded corners=.08em] (1.45,.9) rectangle (2.05,1.55);
+  \draw[drawn] (1.62,1.55) -- (1.62,1.85) (1.88,1.55) -- (1.88,1.85);}
+\newobject{barrel}{tint5}{3.4}{4.4}{
+  \draw[filled] (-1.5,1.6) -- (-1.5,-1.6) arc[start angle=180, end angle=360, x radius=1.5, y radius=.45] -- (1.5,1.6);
+  \foreach \y in {.5,-.6} \draw[line width=1pt, draw=deep] (-1.5,\y) arc[start angle=180, end angle=360, x radius=1.5, y radius=.45];
+  \draw[filled=lit] (0,1.6) ellipse[x radius=1.5, y radius=.45];
+  \fill[deep] (.55,1.65) ellipse[x radius=.25, y radius=.1];}
+\newobject{flame}{tint4}{3.4}{4.4}{
+  \draw[filled] (.2,2.1) .. controls (.5,1) and (1.6,.5) .. (1.5,-.75) .. controls (1.4,-2.5) and (-1.4,-2.5) .. (-1.5,-.75)
+    .. controls (-1.55,0) and (-1,.4) .. (-.85,.9) .. controls (-.6,.6) and (-.45,.4) .. (-.4,0) .. controls (.1,.6) and (.35,1.2) .. cycle;
+  \draw[fine, fill=tint2] (.15,-.1) .. controls (.3,-.6) and (.85,-.8) .. (.75,-1.35) .. controls (.6,-2.05) and (-.65,-2.05) .. (-.75,-1.35)
+    .. controls (-.75,-.9) and (0,-.7) .. cycle;}
+\newobject{radiator}{tint3}{4.8}{3.8}{
+  \foreach \x in {-1.8,-.9,0,.9,1.8} \draw[filled, rounded corners=.3em] (\x-.38,-1.45) rectangle (\x+.38,1.2);
+  \foreach \y in {.75,-1} \draw[filled=dim] (-2.3,\y-.13) rectangle (2.3,\y+.13);
+  \draw[drawn] (-1.5,-1.45) -- (-1.5,-1.8) (1.5,-1.45) -- (1.5,-1.8);
+  \foreach \x in {-1,0,1} \draw[line width=.7pt, draw=deep] (\x,1.35) .. controls (\x-.25,1.55) and (\x+.25,1.65) .. (\x,1.85);}
 \newobject{fan}{tint8}{4.2}{4.2}{
   \draw[filled=white, rounded corners=.3em] (-2,-2) rectangle (2,2);
   \draw[fine, fill=lit] (0,0) circle[radius=1.72];
@@ -377,6 +648,12 @@
     .. controls (1.2,.7) and (.7,.2) .. cycle;
   \draw[filled=white] (0,0) circle[radius=.4];
   \foreach \x in {-1.72,1.72} \foreach \y in {-1.72,1.72} \fill[deep] (\x,\y) circle[radius=.1];}
+\newobject{thermometer}{tint3}{2.4}{4.4}{
+  \draw[filled=white] (-.48,-.75) -- (-.48,1.55) arc[start angle=180, end angle=0, radius=.48] -- (.48,-.75)
+    arc[start angle=57, end angle=-237, radius=.88];
+  \fill[deep] (0,-1.48) circle[radius=.58];
+  \draw[line width=1.6pt, draw=deep] (0,-1.4) -- (0,.75);
+  \foreach \y in {1.5,.95,.4,-.15} \draw[fine] (.48,\y) -- (.85,\y);}
 \newobject{sensor}{tint6}{4.4}{3.8}{
   \draw[filled, rounded corners=.14em] (-1.3,-1.75) rectangle (1.3,.25);
   \draw[filled=lit] (0,-.75) circle[radius=.62];
@@ -387,6 +664,7 @@
   \draw[filled, rounded corners=.18em] (-2.35,-1.5) rectangle (1.1,1.45);
   \draw[filled=lit] (-.65,0) circle[radius=.85];
   \draw[filled=deep] (-.65,0) circle[radius=.38];}
+% ---- people ----------------------------------------------------------------------
 \newobject{person}{tint8}{3.4}{4.4}{
   \draw[filled] (-1.6,-2.1) .. controls (-1.6,-.55) and (-.9,-.05) .. (0,-.05) .. controls (.9,-.05) and (1.6,-.55) .. (1.6,-2.1) -- cycle;
   \draw[filled=lit] (0,1.05) circle[radius=1];}
@@ -396,6 +674,30 @@
     \draw[filled=face] (\x,.6) circle[radius=.72];}
   \draw[filled] (-1.4,-2.1) .. controls (-1.4,-.55) and (-.8,-.05) .. (0,-.05) .. controls (.8,-.05) and (1.4,-.55) .. (1.4,-2.1) -- cycle;
   \draw[filled=lit] (0,1.05) circle[radius=.95];}
+\newobject{student}{tint8}{3.6}{4.8}{
+  \draw[filled] (-1.6,-2.3) .. controls (-1.6,-.75) and (-.9,-.25) .. (0,-.25) .. controls (.9,-.25) and (1.6,-.75) .. (1.6,-2.3) -- cycle;
+  \draw[filled=lit] (0,.75) circle[radius=.95];
+  \draw[filled=deep] (-.85,1.15) -- (-.85,1.7) -- (.85,1.7) -- (.85,1.15) .. controls (.4,1.35) and (-.4,1.35) .. cycle (0,2.3) -- (1.7,1.75) -- (0,1.2) -- (-1.7,1.75) -- cycle;
+  \draw[line width=.8pt, draw=ink] (1.45,1.75) -- (1.45,.9);}
+\newobject{presentation}{tint8}{5.6}{4.4}{
+  \draw[filled=white] (-1.3,-.9) rectangle (2.7,2); \foreach \x/\h in {0/.7,.65/1.2,1.3/.95,1.95/1.8} \draw[fine, fill=dim] (\x-.22,-.5) rectangle (\x+.22,-.5+\h);
+  \draw[drawn] (.7,-.9) -- (.1,-2.1) (.7,-.9) -- (1.3,-2.1);
+  \draw[filled] (-2.7,-2.1) .. controls (-2.7,-.8) and (-2.3,-.45) .. (-1.65,-.45) .. controls (-1,-.45) and (-.6,-.8) .. (-.6,-2.1) -- cycle; \draw[filled=lit] (-1.65,.4) circle[radius=.75];
+  \draw[line width=1.5pt, draw=ink] (-1,-.75) -- (-.35,.15);}
+\newobject{developer}{tint8}{4.4}{4.4}{
+  \draw[filled=lit] (0,1.15) circle[radius=.9]; \draw[filled] (-1.5,-1.9) .. controls (-1.5,-.3) and (-.9,.1) .. (0,.1) .. controls (.9,.1) and (1.5,-.3) .. (1.5,-1.9) -- cycle;
+  \draw[filled=white, rounded corners=.12em] (-1.35,-1.75) rectangle (1.35,-.35); \draw[line width=.9pt, draw=ink] (-.35,-.75) -- (-.7,-1.05) -- (-.35,-1.35) (.35,-.75) -- (.7,-1.05) -- (.35,-1.35);
+  \draw[filled=dim] (-2.1,-2.1) rectangle (2.1,-1.75);}
+\newobject{doctor}{tint8}{3.4}{4.4}{
+  \draw[filled=white] (-1.6,-2.1) .. controls (-1.6,-.55) and (-.9,-.05) .. (0,-.05) .. controls (.9,-.05) and (1.6,-.55) .. (1.6,-2.1) -- cycle;
+  \draw[filled] (-.5,-.1) -- (0,-1.1) -- (.5,-.1) .. controls (.2,-.02) and (-.2,-.02) .. cycle; \draw[fine] (0,-1.1) -- (0,-2.1);
+  \fill[series3] (.72,-1.35) rectangle (1.22,-1.17) (.88,-1.51) rectangle (1.06,-1.01);
+  \draw[filled=lit] (0,1.05) circle[radius=1]; \draw[filled] (-.97,1.3) .. controls (-.8,2.35) and (.8,2.35) .. (.97,1.3) -- cycle;}
+\newobject{worker}{tint4}{3.6}{4.6}{
+  \draw[filled] (-1.6,-2.2) .. controls (-1.6,-.65) and (-.9,-.15) .. (0,-.15) .. controls (.9,-.15) and (1.6,-.65) .. (1.6,-2.2) -- cycle;
+  \draw[fine, fill=tint2] (-.85,-2.2) -- (-.75,-.35) -- (-.4,-.22) -- (-.45,-2.2) -- cycle (.85,-2.2) -- (.75,-.35) -- (.4,-.22) -- (.45,-2.2) -- cycle;
+  \draw[filled=lit] (0,.9) circle[radius=.95];
+  \draw[filled=tint2] (-1.05,1.1) .. controls (-1,2.5) and (1,2.5) .. (1.05,1.1) -- cycle; \draw[filled=tint2, rounded corners=.08em] (-1.35,.95) rectangle (1.35,1.25);}
 \newobject{robot}{tint6}{4.4}{4.4}{
   \draw[line width=.9pt, draw=ink] (0,1.2) -- (0,1.75);
   \draw[filled=deep] (0,1.85) circle[radius=.24];
@@ -405,12 +707,677 @@
   \fill[deep] (-.72,.1) circle[radius=.17] (.72,.1) circle[radius=.17];
   \draw[filled=white, rounded corners=.08em] (-.85,-1.35) rectangle (.85,-.8);
   \draw[fine] (-.42,-1.35) -- (-.42,-.8) (0,-1.35) -- (0,-.8) (.42,-1.35) -- (.42,-.8);}
-\newobject{lock}{tint2}{3.4}{4.4}{
-  \draw[line width=1.7pt, draw=ink] (-.9,.2) -- (-.9,.95) arc[start angle=180, end angle=0, radius=.9] -- (.9,.2);
-  \draw[filled, rounded corners=.16em] (-1.55,-2.05) rectangle (1.55,.35);
-  \fill[ink] (0,-.65) circle[radius=.3];
-  \draw[line width=1.3pt, draw=ink] (0,-.7) -- (0,-1.3);}
-\newobject{warning}{tint3}{4.6}{4.2}{
-  \draw[filled, rounded corners=.2em] (0,1.95) -- (2.2,-1.85) -- (-2.2,-1.85) -- cycle;
-  \draw[line width=1.6pt, draw=ink] (0,.65) -- (0,-.5);
-  \fill[ink] (0,-1.15) circle[radius=.2];}
+% ---- body and medicine -----------------------------------------------------------
+\newobject{heart}{tint3}{4.4}{4}{
+  \draw[filled] (0,-1.85) .. controls (-1.2,-.9) and (-2.1,-.1) .. (-2.1,.75) .. controls (-2.1,2) and (-.6,2.2) .. (0,1.05)
+    .. controls (.6,2.2) and (2.1,2) .. (2.1,.75) .. controls (2.1,-.1) and (1.2,-.9) .. cycle;
+  \draw[draw=white, line width=1pt] (-1.65,.75) .. controls (-1.6,1.2) and (-1.35,1.4) .. (-1.05,1.4);}
+\newobject{heartbeat}{tint3}{5.2}{3.4}{
+  \draw[filled=white, rounded corners=.16em] (-2.5,-1.6) rectangle (2.5,1.6);
+  \foreach \x in {-1.5,-.5,.5,1.5} \draw[draw=dim, line width=.2pt] (\x,-1.6) -- (\x,1.6);
+  \foreach \y in {-.8,0,.8} \draw[draw=dim, line width=.2pt] (-2.5,\y) -- (2.5,\y);
+  \draw[line width=1.3pt, draw=series3, line join=round] (-2.2,0) -- (-1.1,0) -- (-.8,.35) -- (-.5,0) -- (-.2,0) -- (.1,1.25) -- (.45,-1.15) -- (.75,0) -- (1.1,0) -- (1.35,.4) -- (1.65,0) -- (2.2,0);}
+\newobject{brain}{tint7}{4.8}{4}{
+  \draw[filled=dim] (.3,-.9) -- (.5,-1.9) -- (1.05,-1.9) -- (1.15,-.8) -- cycle;
+  \draw[filled] (-1.7,-.75) .. controls (-2.6,-.6) and (-2.6,.5) .. (-1.95,.75) .. controls (-1.9,1.5) and (-1.1,1.8) .. (-.6,1.55) .. controls (-.1,2.05) and (.8,2) .. (1.1,1.5)
+    .. controls (1.9,1.6) and (2.4,.8) .. (2.05,.2) .. controls (2.5,-.4) and (2,-1.1) .. (1.35,-1) .. controls (.9,-1.3) and (.3,-1.2) .. (.1,-.85) .. controls (-.4,-1.2) and (-1.3,-1.2) .. cycle;
+  \draw[drawn] (-.6,1.55) .. controls (-.95,1.1) and (-.5,.75) .. (-.9,.4) (-1.95,.75) .. controls (-1.6,.8) and (-1.4,.6) .. (-1.4,.3)
+    (1.1,1.5) .. controls (.7,1.2) and (.9,.8) .. (.45,.7) .. controls (.1,.6) and (0,.2) .. (.3,0) (2.05,.2) .. controls (1.6,.35) and (1.3,.1) .. (1.2,-.2)
+    (-1.7,-.75) .. controls (-1.4,-.3) and (-.9,-.3) .. (-.5,-.45) (.1,-.85) .. controls (.3,-.5) and (.7,-.45) .. (.9,-.55);}
+\newobject{lungs}{tint3}{4.6}{4.2}{
+  \draw[line width=2.4pt, draw=ink] (0,2) -- (0,.6) -- (-.75,0) (0,.6) -- (.75,0);
+  \draw[line width=1.3pt, draw=white] (0,1.95) -- (0,.6) -- (-.75,0) (0,.6) -- (.75,0);
+  \foreach \s in {-1,1} {
+    \draw[filled] (\s*.4,-.1) .. controls (\s*.35,1) and (\s*.7,1.7) .. (\s*1.1,1.6) .. controls (\s*1.9,1.3) and (\s*2.3,-.6) .. (\s*2.1,-1.6)
+      .. controls (\s*1.9,-2.1) and (\s*.9,-1.7) .. (\s*.5,-1.3) .. controls (\s*.35,-1) and (\s*.45,-.6) .. cycle;
+    \draw[drawn] (\s*.5,.1) -- (\s*1.1,-.35) -- (\s*1.5,-.3) (\s*1.1,-.35) -- (\s*1.3,-1) (\s*.8,-.12) -- (\s*1.15,.5);}}
+\newobject{bone}{white}{4.6}{4.6}{
+  \draw[filled, rotate=45] (-1.3,-.38) .. controls (-1.5,-1.2) and (-2.6,-1) .. (-2.3,0) .. controls (-2.6,1) and (-1.5,1.2) .. (-1.3,.38) -- (1.3,.38)
+    .. controls (1.5,1.2) and (2.6,1) .. (2.3,0) .. controls (2.6,-1) and (1.5,-1.2) .. (1.3,-.38) -- cycle;
+  \draw[draw=black!25, line width=.8pt, rotate=45] (-1.2,-.12) -- (1,-.12);}
+\newobject{tooth}{white}{3.4}{4.2}{
+  \draw[filled] (-1.5,1) .. controls (-1.6,2.3) and (-.4,1.9) .. (0,1.6) .. controls (.4,1.9) and (1.6,2.3) .. (1.5,1) .. controls (1.5,.2) and (1.1,-.2) .. (1.05,-.9)
+    .. controls (1,-2.3) and (.5,-2.3) .. (.4,-1.2) .. controls (.3,-.5) and (-.3,-.5) .. (-.4,-1.2) .. controls (-.5,-2.3) and (-1,-2.3) .. (-1.05,-.9) .. controls (-1.1,-.2) and (-1.5,.2) .. cycle;
+  \draw[draw=black!25, line width=.9pt] (-1.1,.95) .. controls (-1.1,1.4) and (-.9,1.55) .. (-.6,1.5);}
+\newobject{eye}{tint8}{5}{3}{
+  \draw[filled=white] (-2.35,0) .. controls (-1.2,1.75) and (1.2,1.75) .. (2.35,0) .. controls (1.2,-1.75) and (-1.2,-1.75) .. cycle;
+  \draw[filled] (0,0) circle[radius=1.02]; \fill[ink] (0,0) circle[radius=.5]; \fill[white] (.28,.32) circle[radius=.2];}
+\newobject{hand}{tint4}{3.8}{4.4}{
+  \draw[filled] (-1.1,-2.05) .. controls (-1.6,-1.1) and (-1.5,-.3) .. (-1.45,1) arc[start angle=180, end angle=0, radius=.3] -- (-.8,.2) -- (-.8,1.55)
+    arc[start angle=180, end angle=0, radius=.31] -- (-.18,.25) -- (-.18,1.75) arc[start angle=180, end angle=0, radius=.31] -- (.44,.25) -- (.44,1.3)
+    arc[start angle=180, end angle=0, radius=.3] -- (1.04,-.45) .. controls (1.4,.1) and (1.9,.05) .. (1.75,-.35) .. controls (1.4,-1.2) and (1.1,-1.7) .. (.75,-2.05) -- cycle;}
+\newobject{ear}{tint4}{3}{4.4}{
+  \draw[filled] (-.9,-.2) .. controls (-1.7,1.2) and (-.9,2.1) .. (.1,2.1) .. controls (1.4,2.1) and (1.7,.7) .. (1,-.3) .. controls (.6,-.9) and (.8,-1.3) .. (.4,-1.8)
+    .. controls (-.1,-2.3) and (-.9,-1.9) .. (-.8,-1.2) .. controls (-.8,-.8) and (-.6,-.6) .. cycle;
+  \draw[drawn] (-.45,.5) .. controls (-.5,1.3) and (-.1,1.55) .. (.25,1.5) .. controls (.9,1.35) and (.9,.5) .. (.4,0) .. controls (0,-.4) and (.2,-.9) .. (-.1,-1.1) (-.1,.3) .. controls (.3,.4) and (.3,.8) .. (.1,.95);}
+\newobject{dna}{tint8}{3}{5}{
+  \foreach \y in {-2.05,-1.65,-.85,-.45,-.05,.35,1.15,1.55,1.95} \draw[line width=.8pt, draw=deep] ({1.05*sin(90*(\y+1.25))},\y) -- ({-1.05*sin(90*(\y+1.25))},\y);
+  \draw[line width=2.6pt, draw=ink] plot[domain=-2.35:2.35, samples=60] ({1.1*sin(90*(\x+1.25))},\x);
+  \draw[line width=1.6pt, draw=dim] plot[domain=-2.33:2.33, samples=60] ({1.1*sin(90*(\x+1.25))},\x);
+  \draw[line width=2.6pt, draw=ink] plot[domain=-2.35:2.35, samples=60] ({-1.1*sin(90*(\x+1.25))},\x);
+  \draw[line width=1.6pt, draw=face] plot[domain=-2.33:2.33, samples=60] ({-1.1*sin(90*(\x+1.25))},\x);}
+\newobject{living cell}{tint1}{5}{4}{
+  \draw[filled] (-2.3,0) .. controls (-2.4,1.7) and (-.7,1.9) .. (.3,1.75) .. controls (1.7,1.8) and (2.5,.9) .. (2.3,-.2) .. controls (2.3,-1.5) and (.8,-1.9) .. (-.2,-1.75) .. controls (-1.4,-1.9) and (-2.2,-1.1) .. cycle;
+  \draw[filled=lit] (.35,.1) circle[radius=.9]; \draw[filled=dim] (.45,.2) circle[radius=.38];
+  \draw[fine, fill=tint4, rotate around={35:(-1.35,.6)}] (-1.35,.6) ellipse[x radius=.55, y radius=.27]; \draw[fine, rotate around={35:(-1.35,.6)}] (-1.7,.6) -- (-1.55,.72) -- (-1.4,.5) -- (-1.2,.72) -- (-1,.55);
+  \draw[fine, fill=tint4, rotate around={-25:(-.9,-1.1)}] (-.9,-1.1) ellipse[x radius=.5, y radius=.25];
+  \foreach \x/\y in {1.6/.9,1.7/-.7,.9/-1.3,-.6/1.3,-1.7/-.4} \fill[deep] (\x,\y) circle[radius=.11];}
+\newobject{neuron}{tint6}{6}{4}{
+  \foreach \a/\l in {80/1.2,125/1.35,170/1.3,215/1.3,265/1.25} {
+    \draw[line width=1.6pt, draw=ink] (-1.5,0) -- ++(\a:\l) -- ++(\a+28:.42) (-1.5,0) ++(\a:\l) -- ++(\a-28:.42);}
+  \draw[line width=1.8pt, draw=ink] (-1.4,0) -- (2,0) (2,0) -- (2.6,.8) (2,0) -- (2.75,.05) (2,0) -- (2.6,-.8);
+  \foreach \x in {-.1,.65,1.4} \draw[filled=lit, rounded corners=.12em] (\x-.3,-.24) rectangle (\x+.3,.24);
+  \draw[filled] (-1.5,0) circle[radius=.72]; \draw[filled=deep] (-1.5,0) circle[radius=.26];
+  \foreach \x/\y in {2.6/.8,2.75/.05,2.6/-.8} \draw[filled=dim] (\x,\y) circle[radius=.16];}
+\newobject{virus}{tint1}{4.4}{4.4}{
+  \foreach \a in {0,45,...,315} {\draw[line width=1.1pt, draw=ink] (\a:1.1) -- (\a:1.85); \draw[filled=dim] (\a:1.85) circle[radius=.24];}
+  \draw[filled] (0,0) circle[radius=1.3];
+  \foreach \x/\y/\r in {-.45/.4/.28,.5/.15/.22,-.1/-.6/.25} \draw[fine, fill=dim] (\x,\y) circle[radius=\r];}
+\newobject{bacterium}{tint4}{5.6}{3.2}{
+  \foreach \x in {-1.3,-.65,0,.65} \draw[line width=.7pt, draw=ink] (\x,.9) -- (\x-.12,1.4) (\x,-.9) -- (\x-.12,-1.4);
+  \draw[line width=.9pt, draw=ink] (1.55,0) .. controls (1.9,.7) and (2.1,-.7) .. (2.65,.1);
+  \draw[filled, rounded corners=.9em] (-2.3,-.95) rectangle (1.6,.95);
+  \draw[fine] (-1.5,.1) .. controls (-1.2,.6) and (-.9,-.5) .. (-.5,.1) .. controls (-.2,.5) and (.1,-.5) .. (.5,.05);
+  \foreach \x/\y in {-1.6/-.35,.95/.4,.85/-.45,-.2/-.55} \fill[deep] (\x,\y) circle[radius=.1];}
+\newobject{syringe}{tint8}{4.4}{4.4}{
+  \begin{scope}[rotate=-45]
+    \draw[line width=.9pt, draw=ink] (0,-1.5) -- (0,-2.75);
+    \draw[filled=white] (-.5,-1.2) rectangle (.5,1.2);
+    \fill[face] (-.46,-1.16) rectangle (.46,.25);
+    \draw[filled=dim] (-.5,.25) rectangle (.5,.5);
+    \draw[filled=white] (-.12,.5) rectangle (.12,2.2) (-.28,-1.55) rectangle (.28,-1.2) (-.85,1.15) rectangle (.85,1.38) (-.55,2.15) rectangle (.55,2.4);
+    \foreach \y in {-.8,-.4,0} \draw[fine] (.5,\y) -- (.2,\y);
+  \end{scope}}
+\newobject{pill}{tint3}{4}{4}{
+  \begin{scope}[rotate=-45]
+    \draw[filled=white] (-.75,0) -- (-.75,-1.2) arc[start angle=180, end angle=360, radius=.75] -- (.75,0) -- cycle;
+    \draw[filled] (-.75,0) -- (-.75,1.2) arc[start angle=180, end angle=0, radius=.75] -- (.75,0) -- cycle;
+    \draw[draw=white, line width=.9pt] (-.42,.3) -- (-.42,1.15);
+  \end{scope}}
+\newobject{stethoscope}{tint8}{4}{4.4}{
+  \draw[line width=2.2pt, draw=ink] (-1.5,1.9) .. controls (-1.9,.2) and (-1,-.2) .. (-.6,-.25) .. controls (-.1,-.2) and (.7,.2) .. (.3,1.9) (-.6,-.25) .. controls (-.7,-2.6) and (1.3,-2.3) .. (1.3,-.6);
+  \draw[line width=1.1pt, draw=face] (-1.5,1.9) .. controls (-1.9,.2) and (-1,-.2) .. (-.6,-.25) .. controls (-.1,-.2) and (.7,.2) .. (.3,1.9) (-.6,-.25) .. controls (-.7,-2.6) and (1.3,-2.3) .. (1.3,-.6);
+  \draw[filled=dim] (-1.45,1.9) circle[radius=.2] (.25,1.9) circle[radius=.2];
+  \draw[filled=white] (1.3,-.1) circle[radius=.6]; \draw[filled] (1.3,-.1) circle[radius=.28];}
+\newobject{first aid}{tint3}{4.6}{3.8}{
+  \draw[line width=1.3pt, draw=ink] (-.8,1) -- (-.8,1.65) -- (.8,1.65) -- (.8,1);
+  \draw[filled, rounded corners=.24em] (-2.15,-1.75) rectangle (2.15,1.1);
+  \draw[filled=white] (-.3,.65) -- (.3,.65) -- (.3,0) -- (.95,0) -- (.95,-.6) -- (.3,-.6) -- (.3,-1.25) -- (-.3,-1.25) -- (-.3,-.6) -- (-.95,-.6) -- (-.95,0) -- (-.3,0) -- cycle;}
+% ---- sciences --------------------------------------------------------------------
+\newobject{flask}{tint1}{3.6}{4.4}{
+  \draw[filled=white] (-.5,2) -- (-.5,.55) -- (-1.65,-1.55) .. controls (-1.8,-1.95) and (-1.6,-2.1) .. (-1.3,-2.1)
+    -- (1.3,-2.1) .. controls (1.6,-2.1) and (1.8,-1.95) .. (1.65,-1.55) -- (.5,.55) -- (.5,2);
+  \fill[face] (-.98,-.45) -- (-1.55,-1.52) .. controls (-1.68,-1.85) and (-1.5,-2.02) .. (-1.27,-2.02)
+    -- (1.27,-2.02) .. controls (1.5,-2.02) and (1.68,-1.85) .. (1.55,-1.52) -- (.98,-.45) -- cycle;
+  \draw[fine] (-1,-.45) -- (1,-.45);
+  \draw[line width=1pt, draw=ink] (-.75,2.05) -- (.75,2.05);
+  \draw[fine, fill=white] (-.3,-1.2) circle[radius=.22] (.45,-.9) circle[radius=.15] (.3,-1.6) circle[radius=.14];}
+\newobject{test tube}{tint1}{2}{4.6}{
+  \draw[filled=white] (-.65,1.85) -- (-.65,-1.5) arc[start angle=180, end angle=360, radius=.65] -- (.65,1.85);
+  \fill[face] (-.58,.1) -- (-.58,-1.5) arc[start angle=180, end angle=360, radius=.58] -- (.58,.1) -- cycle;
+  \draw[fine] (-.65,.1) -- (.65,.1); \draw[filled=white, rounded corners=.08em] (-.85,1.8) rectangle (.85,2.15);
+  \draw[fine, fill=white] (-.15,-.6) circle[radius=.16] (.2,-1.2) circle[radius=.12];}
+\newobject{beaker}{tint8}{3.8}{4}{
+  \draw[filled=white] (-1.7,1.8) -- (-1.4,1.4) -- (-1.4,-1.5) .. controls (-1.4,-1.75) and (-1.3,-1.85) .. (-1.05,-1.85) -- (1.05,-1.85) .. controls (1.3,-1.85) and (1.4,-1.75) .. (1.4,-1.5) -- (1.4,1.8) -- cycle;
+  \fill[face] (-1.33,.2) -- (-1.33,-1.5) .. controls (-1.33,-1.7) and (-1.25,-1.78) .. (-1.05,-1.78) -- (1.05,-1.78) .. controls (1.25,-1.78) and (1.33,-1.7) .. (1.33,-1.5) -- (1.33,.2) -- cycle;
+  \draw[fine] (-1.4,.2) -- (1.4,.2) (1.4,.9) -- (.8,.9) (1.4,.45) -- (1,.45) (1.4,-.3) -- (.8,-.3) (1.4,-.85) -- (1,-.85);}
+\newobject{petri dish}{tint1}{4.6}{2.8}{
+  \draw[filled=white] (-2.2,.35) -- (-2.2,-.35) arc[start angle=180, end angle=360, x radius=2.2, y radius=.9] -- (2.2,.35);
+  \draw[filled=white] (0,.35) ellipse[x radius=2.2, y radius=.9]; \draw[fine, fill=face] (0,.3) ellipse[x radius=1.9, y radius=.68];
+  \foreach \x/\y/\r in {-.9/.35/.28,.1/.6/.17,.6/.15/.32,-.2/.0/.18,1.3/.4/.16} \draw[fine, fill=dim] (\x,\y) ellipse[x radius=\r, y radius=.6*\r];}
+\newobject{microscope}{tint8}{4}{4.6}{
+  \draw[filled=dim] (-1.8,-2.2) rectangle (1.6,-1.8);
+  \draw[filled=white] (.55,-1.8) .. controls (2.2,-1.2) and (2,.7) .. (.6,1) -- (.35,.5) .. controls (1.2,.2) and (1.2,-.9) .. (.1,-1.3) -- (.1,-1.8) -- cycle;
+  \draw[filled=dim] (-1.6,-1.1) rectangle (.3,-.85);
+  \begin{scope}[rotate=18]
+    \draw[filled] (-.45,-.15) rectangle (.45,1.6); \draw[filled=white] (-.3,1.6) rectangle (.3,2.15) (-.28,-.65) rectangle (.28,-.15);
+  \end{scope}}
+\newobject{atom}{tint8}{4.6}{4.6}{
+  \foreach \a in {0,60,120} \draw[line width=.9pt, draw=ink, rotate=\a] (0,0) ellipse[x radius=2.15, y radius=.78];
+  \draw[filled] (0,0) circle[radius=.45];
+  \foreach \a/\b in {0/35,60/155,120/260} \draw[filled=deep, rotate=\a] ({2.15*cos(\b)},{.78*sin(\b)}) circle[radius=.2];}
+\newobject{molecule}{tint3}{5}{3.8}{
+  \draw[line width=1.5pt, draw=ink] (-1.35,-.5) -- (.3,.55) (.3,.55) -- (1.6,-.55) (.3,.55) -- (.55,1.35);
+  \draw[line width=.9pt, draw=ink] (-1.5,-.75) -- (.2,-1.35);
+  \draw[filled] (-1.5,-.55) circle[radius=.75]; \draw[filled=tint8] (.3,.45) circle[radius=.9];
+  \draw[filled=white] (1.75,-.75) circle[radius=.55] (.4,-1.35) circle[radius=.42] (1.2,1.4) circle[radius=.38];}
+\newobject{scales}{tint2}{4.8}{4.4}{
+  \draw[filled=dim] (-1,-2.1) rectangle (1,-1.8); \draw[filled] (-.14,-1.8) rectangle (.14,1.5);
+  \draw[line width=1.2pt, draw=ink] (-1.6,1.3) -- (1.6,1.3); \draw[filled=white] (0,1.75) circle[radius=.28];
+  \foreach \x in {-1.6,1.6} {\draw[fine] (\x,1.3) -- (\x-.68,-.3) (\x,1.3) -- (\x+.68,-.3); \draw[filled] (\x-.75,-.3) arc[start angle=180, end angle=360, x radius=.75, y radius=.55] -- cycle;}}
+\newobject{prism}{tint8}{5.6}{3.8}{
+  \foreach \y/\c in {.05/series3,-.25/series4,-.55/series2,-.85/series1,-1.15/series8} \draw[line width=1.1pt, draw=\c] (.55,-.05) -- (2.65,\y-.1);
+  \draw[line width=1pt, draw=ink] (-2.7,-.75) -- (-.75,-.1);
+  \draw[filled] (0,1.75) -- (1.75,-1.45) -- (-1.75,-1.45) -- cycle; \draw[draw=white, line width=1pt] (-.75,-.1) -- (.55,-.05);}
+\newobject{laser}{tint8}{5.6}{2.6}{
+  \draw[line width=1.5pt, draw=series3] (.9,.25) -- (2.5,.25);
+  \foreach \a in {40,0,-40} \draw[line width=.7pt, draw=series3] (2.05,.25) ++(\a:.3) -- ++(\a:.35);
+  \draw[filled, rounded corners=.14em] (-2.65,-.5) rectangle (.5,1.05); \draw[filled=dim] (.5,-.05) rectangle (.95,.55);
+  \draw[filled=white] (-2.2,-.5) rectangle (-1.85,-1.15) (-.3,-.5) rectangle (.05,-1.15);
+  \foreach \x in {-2.1,-1.6,-1.1} \draw[fine] (\x,.65) -- (\x,-.05);}
+\newobject{magnet}{tint3}{4}{4.2}{
+  \draw[filled] (-1.85,1.9) -- (-1.85,-.15) arc[start angle=180, end angle=360, radius=1.85] -- (1.85,1.9) -- (.75,1.9) -- (.75,-.15)
+    arc[start angle=360, end angle=180, radius=.75] -- (-.75,1.9) -- cycle;
+  \draw[filled=white] (-1.85,1.1) rectangle (-.75,1.9) (.75,1.1) rectangle (1.85,1.9);}
+\newobject{oscilloscope}{tint8}{5}{3.8}{
+  \draw[filled, rounded corners=.18em] (-2.35,-1.55) rectangle (2.35,1.75); \draw[filled=dim] (-1.9,-1.85) rectangle (-1.3,-1.55) (1.3,-1.85) rectangle (1.9,-1.55);
+  \draw[drawn, fill=deep] (-2,-1.1) rectangle (.75,1.35);
+  \draw[line width=.9pt, draw=white] plot[domain=-1.85:.6, samples=50] (\x,{.12+.7*sin(300*\x)});
+  \foreach \x/\y in {1.25/1,1.9/1,1.25/.25,1.9/.25} \draw[filled=white] (\x,\y) circle[radius=.22];
+  \draw[fine, fill=dim] (1.05,-1) rectangle (2.1,-.45);}
+% ---- space -----------------------------------------------------------------------
+\newobject{planet}{tint4}{5.4}{3.8}{
+  \draw[line width=2.2pt, draw=ink, rotate=18] (0,0) ellipse[x radius=2.5, y radius=.65];
+  \draw[line width=1.2pt, draw=dim, rotate=18] (0,0) ellipse[x radius=2.5, y radius=.65];
+  \draw[filled] (0,0) circle[radius=1.5];
+  \draw[line width=.8pt, draw=dim] (-1.25,.6) .. controls (-.4,.3) and (.5,.5) .. (1.1,.95) (-1.1,-.95) .. controls (-.3,-1.2) and (.5,-1) .. (1.2,-.75);
+  \draw[line width=2.2pt, draw=ink, rotate=18] (-1.95,-.41) arc[start angle=218, end angle=322, x radius=2.5, y radius=.65];
+  \draw[line width=1.2pt, draw=dim, rotate=18] (-1.97,-.4) arc[start angle=218, end angle=322, x radius=2.5, y radius=.65];}
+\newobject{earth}{tint8}{4.4}{4.4}{
+  \draw[filled] (0,0) circle[radius=2.05];
+  \begin{scope} \clip (0,0) circle[radius=2.05];
+    \fill[tint1] (-1.9,1.2) .. controls (-1.2,1.9) and (-.3,1.9) .. (.1,1.5) .. controls (-.1,1) and (-.5,1) .. (-.5,.6) .. controls (-.9,.4) and (-.9,.1) .. (-1.2,0) .. controls (-1.7,.3) and (-2,.7) .. cycle;
+    \fill[tint1] (-.9,-.2) .. controls (-.3,-.1) and (.2,-.5) .. (0,-.9) .. controls (-.2,-1.3) and (-.5,-1.5) .. (-.6,-1.9) .. controls (-1,-1.4) and (-1.1,-.7) .. cycle;
+    \fill[tint1] (.8,1.4) .. controls (1.3,1.5) and (1.9,1) .. (2.1,.3) .. controls (2,-.6) and (1.6,-1.1) .. (1.3,-1.2) .. controls (1,-.8) and (1.1,-.3) .. (.7,-.1) .. controls (.2,.3) and (.4,1) .. cycle;
+  \end{scope}
+  \draw[drawn] (0,0) circle[radius=2.05];}
+\newobject{moon}{tint2}{3}{4.2}{
+  \draw[filled] (1.33,1.9) arc[start angle=70, end angle=290, radius=2.02] arc[start angle=-118, end angle=-242, radius=2.15] -- cycle;
+  \draw[fine, fill=dim] (-.32,.35) circle[radius=.26] (-.02,-.85) circle[radius=.34];}
+\newobject{satellite}{tint8}{5.2}{4}{
+  \begin{scope}[rotate=25]
+    \foreach \s in {-1,1} {
+      \draw[filled] (\s*.95,-.55) rectangle (\s*2.4,.55);
+      \draw[fine] (\s*1.43,-.55) -- (\s*1.43,.55) (\s*1.92,-.55) -- (\s*1.92,.55) (\s*.95,0) -- (\s*2.4,0);
+      \draw[line width=.9pt, draw=ink] (\s*.6,0) -- (\s*.95,0);}
+    \draw[filled=white] (-.6,-.7) rectangle (.6,.7);
+    \draw[filled=dim] (-.6,-.7) arc[start angle=180, end angle=360, radius=.6];
+    \draw[line width=.8pt, draw=ink] (0,.7) -- (0,1.35); \fill[deep] (0,1.4) circle[radius=.15];
+  \end{scope}}
+\newobject{rocket}{tint8}{3.8}{5}{
+  \draw[filled=tint4] (-.5,-1.3) .. controls (-.7,-1.9) and (-.2,-2) .. (0,-2.45) .. controls (.2,-2) and (.7,-1.9) .. (.5,-1.3) -- cycle;
+  \draw[filled=tint3] (-.85,.1) .. controls (-1.7,-.3) and (-1.8,-1.2) .. (-1.7,-1.75) -- (-.7,-1.15) -- cycle (.85,.1) .. controls (1.7,-.3) and (1.8,-1.2) .. (1.7,-1.75) -- (.7,-1.15) -- cycle;
+  \draw[filled=white] (0,2.4) .. controls (1.35,1.3) and (1.1,-.6) .. (.7,-1.35) -- (-.7,-1.35) .. controls (-1.1,-.6) and (-1.35,1.3) .. cycle;
+  \draw[filled=tint3] (0,2.4) .. controls (.45,2.03) and (.7,1.6) .. (.83,1.15) -- (-.83,1.15) .. controls (-.7,1.6) and (-.45,2.03) .. cycle;
+  \draw[filled] (0,.35) circle[radius=.44];}
+\newobject{telescope}{tint8}{4.8}{4.4}{
+  \draw[line width=1.1pt, draw=ink] (.1,-.2) -- (-1.1,-2.1) (.1,-.2) -- (1.3,-2.1) (.1,-.2) -- (.1,-2.1);
+  \begin{scope}[rotate=28]
+    \draw[filled=white] (-2.1,.05) rectangle (-1,.65);
+    \draw[filled] (-1,-.1) rectangle (1,.8);
+    \draw[filled=dim] (1,-.3) rectangle (2.1,1);
+  \end{scope}
+  \draw[filled=white] (.1,-.2) circle[radius=.3];}
+\newobject{galaxy}{tint6}{5}{4}{
+  \foreach \c/\w in {ink/3.6pt,face/2.6pt} \foreach \a in {0,120,240}
+    \draw[line width=\w, draw=\c, shift={(0,0)}, yscale=.78, rotate=\a] (.3,0) .. controls (.95,1) and (-.5,2) .. (-1.9,1.15);
+  \draw[filled=lit] (0,0) ellipse[x radius=.72, y radius=.56];
+  \foreach \x/\y in {-1.9/-1.3,2.1/1.2,2.2/-.9,-2.2/.1,.7/-1.8,.9/1.75} \fill[deep] (\x,\y) circle[radius=.11];}
+% ---- nature and weather ----------------------------------------------------------
+\newobject{sun}{tint2}{4.4}{4.4}{
+  \foreach \a in {0,45,...,315} \draw[filled, rotate=\a] (1.4,-.3) -- (2.1,0) -- (1.4,.3) -- cycle;
+  \draw[filled] (0,0) circle[radius=1.15];}
+\newobject{rain}{tint8}{5}{4.2}{
+  \draw[filled] (-1.5,-.5) .. controls (-2.75,-.5) and (-2.8,1) .. (-1.7,1.05) .. controls (-1.7,2) and (-.5,2.35) .. (0,1.65)
+    .. controls (.6,2.4) and (1.8,1.9) .. (1.65,1) .. controls (2.7,.95) and (2.65,-.5) .. (1.6,-.5) -- cycle;
+  \foreach \x/\y in {-1.3/-1,-.1/-1,1.1/-1,-.75/-1.75,.45/-1.75}
+    \draw[fine, fill=dim] (\x+.2,\y+.3) .. controls (\x+.3,\y-.05) and (\x+.15,\y-.28) .. (\x-.05,\y-.25) .. controls (\x-.25,\y-.2) and (\x-.2,\y+.05) .. cycle;}
+\newobject{snowflake}{tint8}{4.2}{4.2}{
+  \foreach \a in {30,90,...,330} {
+    \draw[line width=2.4pt, draw=ink, rotate=\a] (0,0) -- (1.85,0) (1.1,0) -- (1.6,.5) (1.1,0) -- (1.6,-.5);}
+  \foreach \a in {30,90,...,330} {
+    \draw[line width=1.3pt, draw=face, rotate=\a] (0,0) -- (1.85,0) (1.1,0) -- (1.6,.5) (1.1,0) -- (1.6,-.5);}}
+\newobject{water drop}{tint8}{3.2}{4.4}{
+  \draw[filled] (0,2.1) .. controls (.5,.9) and (1.5,.2) .. (1.5,-.65) .. controls (1.5,-2.6) and (-1.5,-2.6) .. (-1.5,-.65) .. controls (-1.5,.2) and (-.5,.9) .. cycle;
+  \draw[draw=white, line width=1.1pt] (-.95,-.75) .. controls (-.9,-1.25) and (-.6,-1.5) .. (-.2,-1.6);}
+\newobject{wave}{tint8}{5.4}{3}{
+  \draw[filled] (-2.6,-1.35) -- (-2.6,.1) .. controls (-1.7,1.3) and (-.6,1.6) .. (.2,1.1) .. controls (.8,.7) and (.6,-.1) .. (.1,-.1)
+    .. controls (-.4,-.05) and (-.3,.5) .. (-.05,.5) .. controls (-1,.6) and (-1.1,-.7) .. (.2,-.75) .. controls (1.2,-.8) and (1.8,0) .. (2.6,-.35) -- (2.6,-1.35) -- cycle;
+  \draw[draw=white, line width=.8pt] (-2.3,-.85) .. controls (-1.7,-.55) and (-1.3,-1.05) .. (-.7,-1) (.5,-1.05) .. controls (1.1,-1.15) and (1.6,-.75) .. (2.2,-.85);}
+\newobject{mountain}{tint8}{5.6}{3.8}{
+  \draw[filled=lit] (-.1,-1.75) -- (1.35,.8) -- (2.7,-1.75) -- cycle;
+  \draw[filled] (-2.7,-1.75) -- (-.6,1.75) -- (1.5,-1.75) -- cycle;
+  \draw[filled=white] (-1.26,.65) -- (-.6,1.75) -- (.06,.65) -- (-.25,.9) -- (-.6,.5) -- (-.95,.9) -- cycle;}
+\newobject{tree}{tint1}{4}{4.6}{
+  \draw[filled=tint5] (-.3,-2.2) -- (-.2,-.3) -- (.2,-.3) -- (.3,-2.2) -- cycle;
+  \draw[filled] (-.9,-.95) .. controls (-2.1,-1) and (-2.2,.5) .. (-1.35,.75) .. controls (-1.6,2) and (-.3,2.5) .. (.15,1.85)
+    .. controls (1,2.4) and (1.9,1.5) .. (1.35,.7) .. controls (2.2,.4) and (2,-1) .. (.9,-.95) .. controls (.4,-1.3) and (-.4,-1.3) .. cycle;
+  \draw[fine] (-.7,.5) .. controls (-.5,.15) and (-.2,.1) .. (.05,.25) (.35,-.35) .. controls (.6,-.6) and (.9,-.5) .. (1.1,-.3);}
+\newobject{pine}{tint1}{3.6}{4.6}{
+  \draw[filled=tint5] (-.25,-2.2) rectangle (.25,-1.4);
+  \draw[filled] (0,-.1) -- (1.65,-1.5) -- (-1.65,-1.5) -- cycle (0,1) -- (1.3,-.4) -- (-1.3,-.4) -- cycle (0,2.2) -- (.95,.75) -- (-.95,.75) -- cycle;}
+\newobject{leaf}{tint1}{4.2}{4.2}{
+  \draw[filled] (-1.5,-1.4) .. controls (-2.3,.9) and (-.3,2.1) .. (1.9,1.9) .. controls (2.1,-.4) and (.8,-2.2) .. (-1.5,-1.4) -- cycle;
+  \draw[line width=.9pt, draw=ink] (-1.95,-1.95) -- (.95,.95);
+  \draw[fine] (-.6,-.6) -- (-.75,.5) (.1,.1) -- (0,1.15) (-.6,-.6) -- (.4,-.75) (.1,.1) -- (1.15,0);}
+\newobject{sprout}{tint1}{4.2}{4.2}{
+  \draw[filled=tint5] (-1.9,-1.95) .. controls (-1.2,-.9) and (1.2,-.9) .. (1.9,-1.95) -- cycle;
+  \draw[line width=1.3pt, draw=ink] (0,-1.2) .. controls (-.1,-.4) and (.1,.1) .. (0,.55);
+  \draw[filled] (0,.3) .. controls (-.4,1.5) and (-1.3,1.7) .. (-2,1.6) .. controls (-1.9,.4) and (-1.1,0) .. cycle
+    (0,.55) .. controls (.2,1.7) and (1.1,2) .. (1.9,1.95) .. controls (1.9,.8) and (1,.3) .. cycle;}
+\newobject{flower}{tint7}{3.6}{4.6}{
+  \draw[line width=1.2pt, draw=ink] (0,-2.2) -- (0,.5);
+  \draw[filled=tint1] (0,-1.7) .. controls (.3,-.9) and (.9,-.8) .. (1.4,-.85) .. controls (1.3,-1.5) and (.7,-1.8) .. cycle;
+  \foreach \a in {90,162,...,378} \draw[filled] (0,.9) ++(\a:.72) circle[radius=.56];
+  \draw[filled=tint2] (0,.9) circle[radius=.44];}
+\newobject{fish}{tint4}{5}{3.2}{
+  \draw[filled=dim] (1.1,0) -- (2.35,1.1) -- (2.05,0) -- (2.35,-1.1) -- cycle (-.7,.9) .. controls (-.3,1.6) and (.3,1.5) .. (.6,.75) -- cycle;
+  \draw[filled] (-2.35,0) .. controls (-1.4,1.7) and (.6,1.4) .. (1.5,0) .. controls (.6,-1.4) and (-1.4,-1.7) .. cycle;
+  \draw[fine] (-1,.9) .. controls (-.6,.3) and (-.6,-.3) .. (-1,-.9) (-.1,.3) .. controls (.1,.1) and (.1,-.1) .. (-.1,-.3) (.5,.3) .. controls (.7,.1) and (.7,-.1) .. (.5,-.3);
+  \fill[ink] (-1.6,.25) circle[radius=.15];}
+\newobject{bird}{tint8}{4.8}{3.8}{
+  \draw[line width=.9pt, draw=ink] (-.1,-1.1) -- (-.2,-1.8) (.4,-1.1) -- (.3,-1.8);
+  \draw[filled=tint4] (-1.85,.95) -- (-2.35,.65) -- (-1.8,.55) -- cycle;
+  \draw[filled] (-1.9,.8) .. controls (-1.9,1.9) and (-.6,1.9) .. (-.4,.9) .. controls (.5,.9) and (1.2,.5) .. (2.3,.7) .. controls (1.6,-.9) and (.8,-1.3) .. (-.1,-1.2)
+    .. controls (-1.5,-1.1) and (-1.9,-.1) .. cycle;
+  \draw[filled=dim] (-.5,.15) .. controls (.2,.5) and (.9,.35) .. (1.5,.1) .. controls (.9,-.8) and (-.3,-.9) .. cycle;
+  \fill[ink] (-1.25,1.05) circle[radius=.14];}
+\newobject{cat}{tint4}{4}{4.2}{
+  \draw[filled] (-1.6,1.95) -- (-.75,1.25) .. controls (-.3,1.4) and (.3,1.4) .. (.75,1.25) -- (1.6,1.95) .. controls (1.75,1) and (1.8,.4) .. (1.65,-.2)
+    .. controls (1.4,-2.3) and (-1.4,-2.3) .. (-1.65,-.2) .. controls (-1.8,.4) and (-1.75,1) .. cycle;
+  \fill[ink] (-.7,.05) ellipse[x radius=.17, y radius=.26] (.7,.05) ellipse[x radius=.17, y radius=.26];
+  \fill[deep] (-.2,-.55) -- (.2,-.55) -- (0,-.8) -- cycle;
+  \draw[fine] (0,-.8) .. controls (-.1,-1.1) and (-.4,-1.1) .. (-.5,-.95) (0,-.8) .. controls (.1,-1.1) and (.4,-1.1) .. (.5,-.95)
+    (-.9,-.7) -- (-1.95,-.5) (-.9,-.9) -- (-1.9,-1) (.9,-.7) -- (1.95,-.5) (.9,-.9) -- (1.9,-1);}
+% ---- farming and food ------------------------------------------------------------
+\newobject{tractor}{tint1}{5.4}{4.2}{
+  \draw[drawn] (1.35,.35) -- (1.35,1.5); \draw[filled] (-2.1,-.7) -- (-2.1,.3) -- (-.2,.3) -- (-.2,.45) -- (2.2,.35) -- (2.35,-.9) -- (-1,-.9) -- cycle;
+  \draw[filled=white] (-1.7,.3) -- (-1.45,1.8) -- (-.3,1.8) -- (-.1,.3) -- cycle; \draw[filled=dim] (-1.75,1.75) rectangle (-.05,2);
+  \draw[filled=ink] (-1.25,-.75) circle[radius=1.2] (1.65,-1.2) circle[radius=.75]; \draw[filled=white] (-1.25,-.75) circle[radius=.6] (1.65,-1.2) circle[radius=.34]; \draw[filled] (-1.25,-.75) circle[radius=.24];}
+\newobject{greenhouse}{tint1}{5.2}{3.8}{
+  \draw[filled=white] (-2.4,-1.7) -- (-2.4,.2) -- (0,1.7) -- (2.4,.2) -- (2.4,-1.7) -- cycle; \foreach \x in {-1.5,0,1.5} {\draw[line width=.9pt, draw=ink] (\x,-1.7) -- (\x,-1); \draw[fine, fill=face] (\x,-1.1) .. controls (\x-.2,-.5) and (\x-.5,-.4) .. (\x-.6,-.45) .. controls (\x-.6,-.9) and (\x-.3,-1.1) .. cycle (\x,-1) .. controls (\x+.2,-.4) and (\x+.5,-.3) .. (\x+.6,-.35) .. controls (\x+.6,-.8) and (\x+.3,-1) .. cycle;}
+  \draw[fine] (-2.4,.2) -- (2.4,.2) (-.8,1.2) -- (-.8,-1.7) (.8,1.2) -- (.8,-1.7) (0,1.7) -- (0,.2); \draw[drawn] (-2.4,-1.7) -- (-2.4,.2) -- (0,1.7) -- (2.4,.2) -- (2.4,-1.7) -- cycle;}
+\newobject{wheat}{tint2}{3.2}{4.8}{
+  \draw[line width=1pt, draw=ink] (0,-2.3) -- (0,1.4); \foreach \y in {-.5,.25,1} \foreach \s in {-1,1} \draw[filled, rotate around={-\s*35:(0,\y)}] (0,\y) .. controls (-.45,\y+.4) and (-.4,\y+.95) .. (0,\y+1.25) .. controls (.4,\y+.95) and (.45,\y+.4) .. cycle;
+  \draw[filled] (0,1.1) .. controls (-.45,1.5) and (-.4,2) .. (0,2.3) .. controls (.4,2) and (.45,1.5) .. cycle;}
+\newobject{apple}{tint3}{4}{4.4}{
+  \draw[filled=tint1] (.15,1.3) .. controls (.4,2.1) and (1.1,2.2) .. (1.6,2.05) .. controls (1.4,1.4) and (.8,1.1) .. cycle;
+  \draw[filled] (0,.95) .. controls (-.9,1.5) and (-1.85,1) .. (-1.8,-.3) .. controls (-1.7,-1.6) and (-.9,-2.3) .. (0,-1.95) .. controls (.9,-2.3) and (1.7,-1.6) .. (1.8,-.3) .. controls (1.85,1) and (.9,1.5) .. cycle;
+  \draw[line width=1.1pt, draw=ink] (0,.8) .. controls (.05,1.3) and (-.05,1.6) .. (-.25,1.9); \draw[draw=white, line width=1pt] (-1.3,.1) .. controls (-1.25,.55) and (-1,.75) .. (-.75,.75);}
+\newobject{carrot}{tint4}{4.2}{4.2}{
+  \begin{scope}[rotate=-45] \draw[filled=tint1] (0,1) .. controls (-.9,1.5) and (-.9,2.3) .. (-.55,2.65) .. controls (-.3,2.2) and (-.1,1.8) .. (0,1) .. controls (-.3,2) and (-.1,2.6) .. (.05,2.8) .. controls (.3,2.4) and (.3,1.8) .. (0,1) .. controls (.2,1.8) and (.5,2.2) .. (.8,2.45) .. controls (.95,1.9) and (.7,1.3) .. cycle;
+  \draw[filled] (0,-2.6) .. controls (-.5,-1.6) and (-.9,-.2) .. (-.75,.7) .. controls (-.55,1.3) and (.55,1.3) .. (.75,.7) .. controls (.9,-.2) and (.5,-1.6) .. cycle; \draw[fine] (-.75,.3) -- (-.2,.25) (.7,-.2) -- (.2,-.25) (-.6,-.7) -- (-.15,-.75); \end{scope}}
+\newobject{meal}{tint4}{5}{4}{
+  \draw[filled=white] (0,-.1) circle[radius=1.7]; \draw[fine, fill=face] (0,-.1) circle[radius=1.15];
+  \draw[line width=1.2pt, draw=ink] (-2.2,-1.8) -- (-2.2,.5) (2.2,-1.8) -- (2.2,0); \draw[line width=.7pt, draw=ink] (-2.42,1.75) -- (-2.42,.9) (-2.2,1.75) -- (-2.2,.5) (-1.98,1.75) -- (-1.98,.9) (-2.42,.9) .. controls (-2.4,.45) and (-2,.45) .. (-1.98,.9); \draw[filled=dim] (2.2,1.8) .. controls (1.9,1.2) and (1.95,.4) .. (2.05,0) -- (2.3,0) -- (2.3,1.8) -- cycle;}
+% ---- home ------------------------------------------------------------------------
+\newobject{house}{tint4}{4.8}{4.3}{
+  \draw[filled=dim] (1.05,1) rectangle (1.6,1.9);
+  \draw[filled=white] (-1.75,-2.05) rectangle (1.75,.5);
+  \draw[filled] (-2.35,.2) -- (0,2.1) -- (2.35,.2) -- (1.95,-.15) -- (0,1.45) -- (-1.95,-.15) -- cycle;
+  \draw[filled=face] (-.4,-2.05) rectangle (.45,-.65);
+  \fill[deep] (.25,-1.35) circle[radius=.09];
+  \draw[filled=tint8] (-1.35,-1.2) rectangle (-.75,-.5) (.8,-1.2) rectangle (1.4,-.5);}
+\newobject{door}{tint5}{3}{4.4}{
+  \draw[filled=white] (-1.4,-2.1) rectangle (1.4,2.1);
+  \draw[filled] (-1.1,-2.1) rectangle (1.1,1.8);
+  \draw[fine, fill=lit] (-.75,.2) rectangle (.75,1.45) (-.75,-1.75) rectangle (.75,-.35);
+  \draw[filled=white] (.82,-.08) circle[radius=.14];}
+\newobject{bed}{tint8}{5.2}{3.2}{
+  \draw[filled=tint5] (-2.5,-1.5) rectangle (-2.2,1.5) (2.2,-1.5) rectangle (2.5,.4);
+  \draw[filled=white] (-2.2,-.85) rectangle (2.2,-.1);
+  \draw[filled=lit, rounded corners=.18em] (-2.05,-.1) rectangle (-.85,.45);
+  \draw[filled] (-.6,-.85) -- (-.6,.2) .. controls (.4,.5) and (1.4,.1) .. (2.2,.15) -- (2.2,-.85) -- cycle;}
+\newobject{chair}{tint5}{3.2}{4.4}{
+  \draw[filled, rounded corners=.12em] (-1.35,-.2) rectangle (-.95,2.1);
+  \draw[filled] (-.95,.75) -- (-.95,1.85) -- (-.65,1.85) -- (-.65,.75) -- cycle;
+  \draw[filled=dim] (-1.3,-.55) -- (-1.3,-2.1) -- (-1,-2.1) -- (-1,-.55) (1,-.55) -- (1,-2.1) -- (1.3,-2.1) -- (1.3,-.55);
+  \draw[filled=lit, rounded corners=.1em] (-1.45,-.6) rectangle (1.45,-.1);}
+\newobject{lamp}{tint2}{3.2}{4.4}{
+  \draw[line width=1.2pt, draw=ink] (0,.6) -- (0,-1.7);
+  \draw[filled] (-.75,2.05) -- (.75,2.05) -- (1.5,.35) -- (-1.5,.35) -- cycle;
+  \draw[filled=dim] (-1,-2.1) .. controls (-1,-1.6) and (1,-1.6) .. (1,-2.1) -- cycle;
+  \draw[fine] (.85,.35) -- (.85,-.4); \fill[deep] (.85,-.48) circle[radius=.12];}
+\newobject{cup}{tint5}{4.2}{4}{
+  \draw[line width=1.1pt, draw=ink] (1,.3) .. controls (2.2,.5) and (2.1,-1) .. (.8,-.9);
+  \draw[filled=white] (-1.6,.65) .. controls (-1.6,-.9) and (-1.1,-1.5) .. (-.6,-1.5) -- (.3,-1.5) .. controls (.8,-1.5) and (1.2,-.9) .. (1.2,.65);
+  \draw[filled] (-.2,.65) ellipse[x radius=1.4, y radius=.35];
+  \draw[filled=white] (-1.8,-1.55) -- (1.4,-1.55) -- (1,-1.9) -- (-1.4,-1.9) -- cycle;
+  \foreach \x in {-.75,0} \draw[line width=.7pt, draw=deep] (\x,1.05) .. controls (\x-.35,1.35) and (\x+.35,1.55) .. (\x,1.9);}
+\newobject{bottle}{tint1}{2}{4.6}{
+  \draw[filled] (-.3,1.75) -- (-.3,1) .. controls (-.3,.7) and (-.9,.6) .. (-.9,0) -- (-.9,-1.9) .. controls (-.9,-2.2) and (.9,-2.2) .. (.9,-1.9)
+    -- (.9,0) .. controls (.9,.6) and (.3,.7) .. (.3,1) -- (.3,1.75) -- cycle;
+  \draw[filled=dim] (-.38,1.75) rectangle (.38,2.2);
+  \draw[fine, fill=white] (-.9,-1.35) rectangle (.9,-.25);
+  \draw[fine] (-.5,-.6) -- (.5,-.6) (-.5,-.95) -- (.3,-.95);}
+\newobject{television}{tint8}{5.2}{4}{
+  \draw[filled=dim] (-1,-1.35) -- (-1.4,-1.9) -- (1.4,-1.9) -- (1,-1.35) -- cycle;
+  \draw[filled=white, rounded corners=.14em] (-2.5,-1.4) rectangle (2.5,1.9);
+  \fill[face] (-2.25,-1.15) rectangle (2.25,1.65);
+  \draw[filled=white] (-.5,-.4) -- (-.5,.9) -- (.7,.25) -- cycle;}
+\newobject{fridge}{tint8}{2.8}{4.6}{
+  \draw[filled=dim] (-1,-2.2) rectangle (-.6,-1.9) (.6,-2.2) rectangle (1,-1.9);
+  \draw[filled, rounded corners=.18em] (-1.3,-2) rectangle (1.3,2.2);
+  \draw[drawn] (-1.3,.65) -- (1.3,.65);
+  \draw[line width=1.1pt, draw=ink] (-.85,1.1) -- (-.85,1.7) (-.85,-.5) -- (-.85,.25);
+  \draw[draw=white, line width=.8pt] (.95,-1.4) -- (.95,-.2);}
+\newobject{washing machine}{tint8}{3.8}{4.4}{
+  \draw[filled=white, rounded corners=.14em] (-1.8,-2.1) rectangle (1.8,2.1);
+  \draw[filled] (-1.8,1.25) rectangle (1.8,2.1);
+  \draw[fine, fill=white] (-1.45,1.5) rectangle (-.3,1.87) (1.2,1.68) circle[radius=.22];
+  \draw[filled=dim] (0,-.45) circle[radius=1.3];
+  \draw[filled=white] (0,-.45) circle[radius=.95];
+  \fill[face] (-.93,-.5) .. controls (-.5,-.1) and (.4,-.85) .. (.93,-.4) arc[start angle=3, end angle=-183, radius=.94];}
+\newobject{umbrella}{tint3}{4.6}{4.6}{
+  \draw[line width=1.2pt, draw=ink] (0,1.9) -- (0,-1.6) arc[start angle=180, end angle=360, radius=.42];
+  \draw[filled] (-2.2,-.1) .. controls (-2.1,2.6) and (2.1,2.6) .. (2.2,-.1) .. controls (1.8,.35) and (1.1,.35) .. (.75,-.1)
+    .. controls (.5,.3) and (-.5,.3) .. (-.75,-.1) .. controls (-1.1,.35) and (-1.8,.35) .. cycle;
+  \draw[fine] (-.75,-.1) .. controls (-.7,.9) and (-.35,1.6) .. (0,1.93) .. controls (.35,1.6) and (.7,.9) .. (.75,-.1);
+  \draw[line width=1.2pt, draw=ink] (0,1.9) -- (0,2.25);}
+\newobject{suitcase}{tint5}{4.4}{4}{
+  \draw[line width=1.3pt, draw=ink] (-.75,1.05) -- (-.75,1.8) -- (.75,1.8) -- (.75,1.05);
+  \draw[filled, rounded corners=.24em] (-2.1,-1.8) rectangle (2.1,1.15);
+  \draw[drawn] (-1.3,-1.8) -- (-1.3,1.15) (1.3,-1.8) -- (1.3,1.15);
+  \draw[fine, fill=lit] (-.5,-.55) rectangle (.5,.05);}
+\newobject{gift}{tint3}{4}{4.2}{
+  \draw[line width=1.1pt, draw=ink] (0,1.15) .. controls (-.4,2.3) and (-1.7,2) .. (-1.1,1.2) (0,1.15) .. controls (.4,2.3) and (1.7,2) .. (1.1,1.2);
+  \draw[filled] (-1.6,-2) rectangle (1.6,.5);
+  \draw[filled=lit] (-1.85,.4) rectangle (1.85,1.15);
+  \draw[fine, fill=dim] (-.3,-2) rectangle (.3,1.15);}
+\newobject{glasses}{tint8}{5.2}{2.2}{
+  \draw[line width=1.1pt, draw=ink] (-.45,0) .. controls (-.25,.35) and (.25,.35) .. (.45,0) (-2.2,.2) -- (-2.5,.85) (2.2,.2) -- (2.5,.85);
+  \foreach \x in {-1.35,1.35} {
+    \draw[filled, line width=1pt] (\x,-.05) circle[radius=.9];
+    \draw[draw=white, line width=.9pt] (\x-.35,.05) -- (\x+.05,.45);}}
+\newobject{shirt}{tint8}{4.8}{4.2}{
+  \draw[filled] (-.75,1.95) .. controls (-.4,1.5) and (.4,1.5) .. (.75,1.95) -- (1.25,1.8) -- (2.3,.55) -- (1.55,-.15) -- (1.2,.25)
+    -- (1.2,-1.95) -- (-1.2,-1.95) -- (-1.2,.25) -- (-1.55,-.15) -- (-2.3,.55) -- (-1.25,1.8) -- cycle;
+  \draw[fine] (-.75,1.95) .. controls (-.45,1.15) and (.45,1.15) .. (.75,1.95);}
+\newobject{football}{white}{4.2}{4.2}{
+  \draw[filled] (0,0) circle[radius=2];
+  \fill[ink] (90:.75) -- (162:.75) -- (234:.75) -- (306:.75) -- (18:.75) -- cycle;
+  \foreach \a in {90,162,234,306,18} {
+    \draw[drawn] (\a:.75) -- (\a:1.4) -- (\a+21:1.68) (\a:1.4) -- (\a-21:1.68);
+    \fill[ink] (\a+17:1.99) -- (\a+21:1.66) -- (\a+36:1.52) -- (\a+51:1.66) -- (\a+55:1.99) arc[start angle=\a+55, end angle=\a+17, radius=1.99];}}
+% ---- tools -----------------------------------------------------------------------
+\newobject{hammer}{tint8}{4.9}{4.5}{
+  \draw[filled=tint5, rotate=45] (-.24,-2.5) rectangle (.24,1.2);
+  \draw[filled, rotate=45] (-1.15,1) -- (-1.15,1.95) -- (.7,1.95) .. controls (1.3,1.95) and (1.6,1.6) .. (1.75,1.1) .. controls (1.3,1.35) and (.9,1.1) .. (.7,1) -- cycle;
+  \draw[filled=dim, rotate=45] (-1.5,.9) rectangle (-1.15,2.05);}
+\newobject{wrench}{tint8}{4.4}{4.4}{
+  \draw[filled, rotate=-45] (-.42,-1.2) -- (-.42,1) .. controls (-1.2,1.4) and (-1.1,2.3) .. (-.6,2.6) -- (-.5,1.8) -- (.5,1.8) -- (.6,2.6)
+    .. controls (1.1,2.3) and (1.2,1.4) .. (.42,1) -- (.42,-1.2) .. controls (1,-1.6) and (.8,-2.5) .. (0,-2.5) .. controls (-.8,-2.5) and (-1,-1.6) .. cycle;
+  \draw[filled=white, rotate=-45] (0,-1.8) circle[radius=.3];}
+\newobject{screwdriver}{tint3}{4.2}{4.2}{
+  \draw[filled=white, rotate=-45] (-.16,-2.2) -- (-.16,.2) -- (.16,.2) -- (.16,-2.2) -- (.26,-2.45) -- (-.26,-2.45) -- cycle;
+  \draw[filled, rounded corners=.24em, rotate=-45] (-.55,.2) rectangle (.55,2.45);
+  \draw[fine, rotate=-45] (-.18,.6) -- (-.18,2) (.18,.6) -- (.18,2);}
+\newobject{toolbox}{tint3}{5}{3.8}{
+  \draw[line width=1.3pt, draw=ink] (-.95,.75) -- (-.95,1.65) -- (.95,1.65) -- (.95,.75);
+  \draw[filled, rounded corners=.14em] (-2.4,-1.75) rectangle (2.4,.9);
+  \draw[filled=dim] (-2.4,-.35) rectangle (2.4,.0);
+  \foreach \x in {-1.4,1.4} \draw[filled=white] (\x-.24,-.55) rectangle (\x+.24,.2);}
+\newobject{scissors}{tint3}{4}{4.4}{
+  \draw[filled=white] (-.1,-.35) -- (1.2,2.15) -- (1.3,1.4) -- (.45,-.55) -- cycle (.1,-.35) -- (-1.2,2.15) -- (-1.3,1.4) -- (-.45,-.55) -- cycle;
+  \foreach \s in {-1,1} {
+    \draw[filled] (\s*.95,-1.35) ellipse[x radius=.72, y radius=.8];
+    \draw[filled=white] (\s*.95,-1.35) ellipse[x radius=.36, y radius=.44];}
+  \fill[ink] (0,-.2) circle[radius=.12];}
+\newobject{ruler}{tint2}{5.4}{2}{
+  \draw[filled] (-2.6,-.85) rectangle (2.6,.85);
+  \foreach \x in {-2.2,-1.1,0,1.1,2.2} \draw[line width=.7pt, draw=ink] (\x,.85) -- (\x,.1);
+  \foreach \x in {-1.65,-.55,.55,1.65} \draw[fine] (\x,.85) -- (\x,.4);}
+\newobject{pencil}{tint2}{4.2}{4.2}{
+  \draw[filled, rotate=-45] (-.42,-1.55) rectangle (.42,1.75);
+  \draw[fine, rotate=-45] (-.14,-1.55) -- (-.14,1.75) (.14,-1.55) -- (.14,1.75);
+  \draw[filled=white, rotate=-45] (-.42,-1.55) -- (0,-2.6) -- (.42,-1.55) -- cycle;
+  \fill[ink, rotate=-45] (-.15,-2.22) -- (0,-2.6) -- (.15,-2.22) -- cycle;
+  \draw[filled=tint3, rotate=-45] (-.42,1.75) -- (-.42,2.25) .. controls (-.42,2.6) and (.42,2.6) .. (.42,2.25) -- (.42,1.75) -- cycle;}
+\newobject{paint brush}{tint8}{4.2}{4.2}{
+  \draw[filled=tint5, rotate=-45] (-.2,0) -- (-.3,2.1) .. controls (-.3,2.65) and (.3,2.65) .. (.3,2.1) -- (.2,0) -- cycle;
+  \draw[filled=white, rotate=-45] (-.45,-.9) rectangle (.45,0);
+  \draw[filled, rotate=-45] (-.45,-.9) .. controls (-.9,-1.7) and (-.1,-2) .. (0,-2.65) .. controls (.3,-2) and (.9,-1.7) .. (.45,-.9) -- cycle;}
+\newobject{bucket}{tint8}{4}{4.2}{
+  \draw[line width=.9pt, draw=ink] (-1.7,.95) .. controls (-1.5,2.4) and (1.5,2.4) .. (1.7,.95);
+  \draw[filled] (-1.7,.95) -- (-1.25,-1.75) arc[start angle=180, end angle=360, x radius=1.25, y radius=.3] -- (1.7,.95);
+  \draw[filled=lit] (0,.95) ellipse[x radius=1.7, y radius=.42];}
+\newobject{trash can}{tint8}{3.6}{4.3}{
+  \draw[filled=white] (-.55,1.55) rectangle (.55,2.05);
+  \draw[filled] (-1.35,1.1) -- (-1.1,-2) -- (1.1,-2) -- (1.35,1.1) -- cycle;
+  \draw[filled=dim, rounded corners=.1em] (-1.65,1.05) rectangle (1.65,1.6);
+  \foreach \x in {-.6,0,.6} \draw[drawn] (\x,.6) -- (\x*.85,-1.5);}
+% ---- industry --------------------------------------------------------------------
+\newobject{factory}{tint4}{5.2}{4.2}{
+  \draw[filled=dim] (1.25,-.2) -- (1.4,1.35) -- (1.95,1.35) -- (2.1,-.2) -- cycle;
+  \draw[filled=white] (1.5,1.5) .. controls (.9,1.5) and (1.1,2) .. (.5,1.9) .. controls (.9,2.2) and (1.9,2.1) .. (1.9,1.5) -- cycle;
+  \draw[filled] (-2.45,-1.9) -- (-2.45,.75) -- (-1.25,-.05) -- (-1.25,.75) -- (-.05,-.05) -- (-.05,.75) -- (1.1,-.05) -- (2.45,-.05) -- (2.45,-1.9) -- cycle;
+  \foreach \x in {-1.85,-.65,.55} \draw[fine, fill=white] (\x-.35,-1.2) rectangle (\x+.35,-.6);
+  \draw[fine, fill=dim] (1.3,-1.9) rectangle (2.05,-.7);}
+\newobject{robot arm}{tint4}{4.8}{4.6}{
+  \draw[filled=dim] (-2.1,-2.2) rectangle (.3,-1.75); \draw[filled] (-1.6,-1.75) -- (-1.35,-.9) -- (-.45,-.9) -- (-.2,-1.75) -- cycle;
+  \draw[line width=8pt, draw=ink, line cap=round] (-.9,-.8) -- (-.35,1.35) -- (1.45,.75);
+  \draw[line width=7pt, draw=face, line cap=round] (-.9,-.8) -- (-.35,1.35) -- (1.45,.75);
+  \foreach \x/\y in {-.9/-.8,-.35/1.35,1.45/.75} \draw[filled=white] (\x,\y) circle[radius=.28];
+  \draw[line width=1.5pt, draw=ink, line join=round] (1.45,.4) -- (1.45,-.1) (.95,-.95) -- (.95,-.4) -- (1.45,-.1) -- (1.95,-.4) -- (1.95,-.95);}
+\newobject{conveyor}{tint8}{5.8}{3.4}{
+  \foreach \x/\c in {-1.9/tint4,0/tint4,1.9/tint4} {\draw[filled=\c] (\x-.62,-.3) rectangle (\x+.62,.85); \draw[fine] (\x,.85) -- (\x,.4);}
+  \draw[filled=dim, rounded corners=.44em] (-2.8,-1.2) rectangle (2.8,-.3);
+  \foreach \x in {-2.3,-1.15,0,1.15,2.3} \draw[filled=white] (\x,-.75) circle[radius=.28];
+  \draw[line width=.9pt, draw=ink, -{Latex[length=.45em, width=.4em]}] (-.9,1.4) -- (.9,1.4);}
+\newobject{crane}{tint2}{5}{4.8}{
+  \draw[filled=dim] (-1.9,-2.3) rectangle (.1,-1.95); \draw[filled=white] (-1.2,-1.95) rectangle (-.6,1.1);
+  \draw[fine] (-1.2,-1.95) -- (-.6,-1.35) -- (-1.2,-.75) -- (-.6,-.15) -- (-1.2,.45) -- (-.6,1.1);
+  \draw[drawn] (-.9,2.2) -- (-2.2,1.45) (-.9,2.2) -- (2.1,1.45); \draw[filled] (-2.4,1.1) rectangle (2.4,1.45);
+  \draw[filled] (-1.15,1.45) -- (-.9,2.25) -- (-.65,1.45) -- cycle; \draw[filled=dim] (-2.3,.5) rectangle (-1.6,1.1);
+  \draw[line width=.7pt, draw=ink] (1.7,1.1) -- (1.7,-.3); \draw[filled=tint4] (1.1,-1.1) rectangle (2.3,-.3);}
+\newobject{forklift}{tint2}{5.4}{4}{
+  \draw[line width=1.5pt, draw=ink] (1.05,1.85) -- (1.05,-1.3) -- (2.5,-1.3); \draw[filled=tint4] (1.25,-1.2) rectangle (2.45,.0);
+  \draw[line width=1pt, draw=ink] (-1.6,-.1) -- (-1.35,1.6) -- (.25,1.6) -- (.75,-.1);
+  \draw[filled] (-2.5,-1.15) -- (-2.5,.15) -- (-1.1,.15) -- (-.8,-.35) -- (.1,-.35) -- (.25,.15) -- (.9,.15) -- (.9,-1.15) -- cycle;
+  \draw[line width=.9pt, draw=ink] (.2,.1) -- (-.1,.65);
+  \foreach \x in {-1.75,.25} {\draw[filled=ink] (\x,-1.3) circle[radius=.52]; \draw[filled=white] (\x,-1.3) circle[radius=.22];}}
+\newobject{warehouse}{tint8}{5.2}{4}{
+  \draw[filled] (-2.45,-1.85) -- (-2.45,.7) -- (0,1.85) -- (2.45,.7) -- (2.45,-1.85) -- cycle;
+  \draw[filled=white] (-1.7,-1.85) rectangle (1.7,.3);
+  \foreach \y in {-.05,-.4} \draw[fine] (-1.7,\y) -- (1.7,\y);
+  \foreach \x/\y in {-.95/-1.85,.05/-1.85,-.45/-1.15} {\draw[fine, fill=tint4] (\x,\y) rectangle (\x+.9,\y+.65); \draw[fine] (\x+.45,\y+.65) -- (\x+.45,\y+.4);}}
+\newobject{motor}{tint8}{5.2}{3.4}{
+  \draw[filled=white] (1.7,-.05) rectangle (2.5,.35); \draw[filled=dim] (-1.75,-1.6) -- (-1.5,-1) -- (1.2,-1) -- (1.45,-1.6) -- cycle;
+  \draw[filled, rounded corners=.24em] (-1.9,-1.05) rectangle (1.4,1.35); \foreach \y in {.95,.55,.15,-.25,-.65} \draw[fine] (-1.35,\y) -- (.9,\y);
+  \draw[filled=dim, rounded corners=.1em] (-2.4,-.8) rectangle (-1.9,1.1) (1.4,-.75) rectangle (1.75,1.05); \draw[filled=white] (-.75,1.35) rectangle (.35,1.65);}
+\newobject{valve}{tint3}{5.2}{3.8}{
+  \draw[filled=white] (-2.5,-1.45) rectangle (2.5,-.25);
+  \draw[filled=dim] (-1.9,-1.75) rectangle (-1.45,.05) (1.45,-1.75) rectangle (1.9,.05);
+  \draw[filled=white] (-.75,-1.55) rectangle (.75,-.1); \draw[filled=dim] (-.2,-.1) rectangle (.2,1);
+  \draw[filled, rounded corners=.2em] (-1.35,1) rectangle (1.35,1.55);}
+\newobject{tank}{tint8}{4}{4.4}{
+  \draw[filled=dim] (-1.2,-2.1) rectangle (-.85,-1.4) (.85,-2.1) rectangle (1.2,-1.4);
+  \draw[filled=white, rounded corners=.8em] (-1.55,-1.65) rectangle (1.55,2.05);
+  \begin{scope}\clip[rounded corners=.8em] (-1.5,-1.6) rectangle (1.5,2); \fill[face] (-1.5,-1.6) rectangle (1.5,.35);\end{scope}
+  \draw[fine] (-1.55,.35) -- (1.55,.35); \foreach \y in {1.1,.6,.1,-.4,-.9} \draw[fine] (1.55,\y) -- (1.05,\y);
+  \draw[filled=dim] (1.5,-1.1) rectangle (1.95,-.75);}
+\newobject{resistor}{tint5}{5.6}{1.8}{
+  \draw[line width=1pt, draw=ink] (-2.75,0) -- (2.75,0);
+  \draw[filled] (-1.55,.65) .. controls (-1.1,.75) and (-1,.5) .. (-.75,.5) -- (.75,.5) .. controls (1,.5) and (1.1,.75) .. (1.55,.65)
+    .. controls (1.9,.45) and (1.9,-.45) .. (1.55,-.65) .. controls (1.1,-.75) and (1,-.5) .. (.75,-.5) -- (-.75,-.5) .. controls (-1,-.5) and (-1.1,-.75) .. (-1.55,-.65) .. controls (-1.9,-.45) and (-1.9,.45) .. cycle;
+  \fill[series3] (-.7,-.48) rectangle (-.45,.48); \fill[series2] (-.2,-.48) rectangle (.05,.48); \fill[series8] (.3,-.48) rectangle (.55,.48);}
+% ---- transport -------------------------------------------------------------------
+\newobject{car}{tint3}{5.6}{2.9}{
+  \draw[filled] (-2.65,-.85) -- (-2.65,.05) .. controls (-2.4,.3) and (-1.9,.3) .. (-1.6,.35) .. controls (-1.1,1.1) and (-.8,1.3) .. (-.2,1.3)
+    -- (.5,1.3) .. controls (1.1,1.3) and (1.4,.9) .. (1.8,.35) .. controls (2.5,.25) and (2.65,0) .. (2.65,-.4) -- (2.65,-.85) -- cycle;
+  \draw[filled=white] (-1.15,.35) .. controls (-.85,.85) and (-.6,.98) .. (-.1,.98) -- (-.1,.35) -- cycle (.2,.98) -- (.5,.98) .. controls (.9,.98) and (1.1,.7) .. (1.35,.35) -- (.2,.35) -- cycle;
+  \foreach \x in {-1.5,1.5} {\draw[filled=ink] (\x,-.85) circle[radius=.55]; \draw[filled=white] (\x,-.85) circle[radius=.24];}
+  \fill[deep] (-2.6,-.3) rectangle (-2.35,-.08);}
+\newobject{bus}{tint2}{5.6}{3.6}{
+  \draw[filled, rounded corners=.24em] (-2.7,-1.15) rectangle (2.7,1.7);
+  \foreach \x in {-1.95,-.95,.05} \draw[filled=white] (\x-.38,.25) rectangle (\x+.38,1.2);
+  \draw[filled=white] (.75,-1.15) rectangle (1.45,1.2);
+  \draw[filled=white] (1.8,.1) rectangle (2.7,1.2);
+  \draw[fine] (-2.7,-.3) -- (.75,-.3) (1.1,-1.15) -- (1.1,1.2);
+  \foreach \x in {-1.65,1.95} {\draw[filled=ink] (\x,-1.15) circle[radius=.52]; \draw[filled=white] (\x,-1.15) circle[radius=.22];}}
+\newobject{truck}{tint8}{5.8}{3.4}{
+  \draw[filled=white] (-2.75,-.95) rectangle (.85,1.6);
+  \draw[filled] (.85,-.95) -- (.85,.95) -- (1.95,.95) -- (2.75,-.05) -- (2.75,-.95) -- cycle;
+  \draw[filled=white] (1.2,-.05) -- (1.2,.6) -- (1.8,.6) -- (2.3,-.05) -- cycle;
+  \foreach \x in {-2.1,-.95,1.85} {\draw[filled=ink] (\x,-1.05) circle[radius=.5]; \draw[filled=white] (\x,-1.05) circle[radius=.21];}
+  \draw[fine] (-2.2,.9) -- (.3,.9) (-2.2,.5) -- (-.6,.5);}
+\newobject{train}{tint3}{4}{4.6}{
+  \draw[line width=.9pt, draw=ink] (-1,-1.35) -- (-1.75,-2.2) (1,-1.35) -- (1.75,-2.2) (-1.4,-1.8) -- (1.4,-1.8);
+  \draw[filled, rounded corners=.5em] (-1.7,-1.4) rectangle (1.7,2.2);
+  \draw[filled=white, rounded corners=.16em] (-1.35,.15) rectangle (1.35,1.35);
+  \draw[drawn] (0,.15) -- (0,1.35);
+  \draw[fine, fill=dim] (-.6,1.6) rectangle (.6,1.9);
+  \foreach \x in {-1.05,1.05} \draw[filled=white] (\x,-.65) circle[radius=.28];
+  \draw[fine] (-.45,-.45) -- (.45,-.45) (-.45,-.8) -- (.45,-.8);}
+\newobject{bicycle}{tint1}{5.4}{3.6}{
+  \foreach \x in {-1.6,1.6} {\draw[filled=white, line width=1pt] (\x,-.65) circle[radius=1]; \foreach \a in {0,45,90,135} \draw[draw=ink, line width=.2pt] (\x,-.65) ++(\a:1) -- ++(\a+180:2);}
+  \draw[line width=2.2pt, draw=ink, line join=round] (-1.6,-.65) -- (-.8,.75) -- (1.05,.75) -- (-.1,-.65) -- cycle (-.1,-.65) -- (-.95,1.15) (1.6,-.65) -- (1,1.3);
+  \draw[line width=1.2pt, draw=face, line join=round] (-1.6,-.65) -- (-.8,.75) -- (1.05,.75) -- (-.1,-.65) -- cycle (-.1,-.65) -- (-.95,1.15) (1.6,-.65) -- (1,1.3);
+  \draw[line width=1.6pt, draw=ink] (-1.35,1.2) -- (-.6,1.2) (1,1.3) -- (1.55,1.5);
+  \draw[filled=dim] (-.1,-.65) circle[radius=.24];}
+\newobject{aircraft}{tint8}{5}{4.6}{
+  \draw[filled] (0,2.25) .. controls (.35,1.9) and (.38,1.4) .. (.38,.8) -- (2.4,-.55) -- (2.4,-1.05) -- (.38,-.45) -- (.28,-1.35)
+    -- (.95,-1.9) -- (.95,-2.25) -- (0,-1.95) -- (-.95,-2.25) -- (-.95,-1.9) -- (-.28,-1.35) -- (-.38,-.45) -- (-2.4,-1.05)
+    -- (-2.4,-.55) -- (-.38,.8) .. controls (-.38,1.4) and (-.35,1.9) .. cycle;
+  \draw[fine] (-.2,1.6) .. controls (-.1,1.75) and (.1,1.75) .. (.2,1.6) (0,-1.95) -- (0,-1);}
+\newobject{ship}{tint3}{5.4}{4}{
+  \draw[filled=white] (-1.5,-.35) rectangle (1.5,.55);
+  \draw[filled=white] (-.9,.55) rectangle (1,1.2);
+  \draw[filled=dim] (-.25,1.2) rectangle (.45,1.95);
+  \foreach \x in {-1,-.35,.3,.95} \draw[fine, fill=tint8] (\x,.1) circle[radius=.17];
+  \draw[filled] (-2.55,-.35) -- (2.55,-.35) -- (1.85,-1.5) -- (-1.75,-1.5) -- cycle;
+  \draw[line width=.9pt, draw=ink] (-2.55,-1.75) .. controls (-2.1,-1.4) and (-1.7,-1.4) .. (-1.28,-1.75) .. controls (-.85,-2) and (-.4,-2) .. (0,-1.75)
+    .. controls (.4,-1.4) and (.85,-1.4) .. (1.28,-1.75) .. controls (1.7,-2) and (2.1,-2) .. (2.55,-1.75);}
+\newobject{drone}{tint8}{5.4}{3}{
+  \draw[line width=1.3pt, draw=ink] (-1.9,.55) -- (-.8,.1) (1.9,.55) -- (.8,.1) (-.7,-.5) -- (-1.1,-1.3) (.7,-.5) -- (1.1,-1.3) (-1.5,-1.3) -- (-.7,-1.3) (.7,-1.3) -- (1.5,-1.3);
+  \draw[filled, rounded corners=.26em] (-1,-.6) rectangle (1,.5);
+  \draw[filled=dim] (0,-.6) circle[radius=.34]; \fill[white] (0,-.6) circle[radius=.14];
+  \foreach \x in {-1.9,1.9} {\draw[filled=dim] (\x-.16,.4) rectangle (\x+.16,1); \draw[filled=lit] (\x-.38,1.1) ellipse[x radius=.38, y radius=.14] (\x+.38,1.1) ellipse[x radius=.38, y radius=.14];}}
+\newobject{traffic light}{tint8}{2.2}{4.8}{
+  \draw[filled=dim] (-.18,-2.3) rectangle (.18,-1.3);
+  \draw[drawn, fill=deep, rounded corners=.24em] (-.9,-1.4) rectangle (.9,2.3);
+  \foreach \y/\c in {1.6/series3,.45/series2,-.7/series1} \draw[filled=\c] (0,\y) circle[radius=.45];}
+\newobject{road}{tint8}{4.6}{4}{
+  \draw[drawn, fill=deep] (-2.2,-1.9) -- (-.6,1.9) -- (.6,1.9) -- (2.2,-1.9) -- cycle;
+  \fill[white] (-.16,-1.9) -- (-.13,-1) -- (.13,-1) -- (.16,-1.9) -- cycle (-.12,-.5) -- (-.1,.3) -- (.1,.3) -- (.12,-.5) -- cycle (-.08,.7) -- (-.06,1.3) -- (.06,1.3) -- (.08,.7) -- cycle;
+  \draw[draw=white, line width=.6pt] (-1.85,-1.75) -- (-.46,1.8) (1.85,-1.75) -- (.46,1.8);}
+% ---- places ----------------------------------------------------------------------
+\newobject{building}{tint8}{3.6}{4.6}{
+  \draw[filled] (-1.6,-2.2) rectangle (1.6,2.2);
+  \foreach \x in {-.95,0,.95} \foreach \y in {1.55,.75,-.05,-.85} \draw[fine, fill=white] (\x-.28,\y-.25) rectangle (\x+.28,\y+.25);
+  \draw[filled=dim] (-.4,-2.2) rectangle (.4,-1.4);}
+\newobject{city}{tint8}{5.6}{4.2}{
+  \draw[filled=lit] (-2.65,-1.95) rectangle (-1.5,.3) (1.5,-1.95) rectangle (2.65,.7);
+  \draw[filled] (-1.6,-1.95) rectangle (-.3,1.2);
+  \draw[filled=dim] (-.4,-1.95) -- (-.4,1.4) -- (.3,2) -- (.3,-1.95) -- cycle;
+  \draw[filled] (.2,-1.95) rectangle (1.6,.9);
+  \foreach \x/\y in {-1.3/.7,-.8/.7,-1.3/.1,-.8/.1,-1.3/-.5,-.8/-.5,-1.3/-1.1,-.8/-1.1,.5/.4,1.05/.4,.5/-.2,1.05/-.2,.5/-.8,1.05/-.8,-2.35/-.3,-2.35/-.9,1.9/.2,1.9/-.4,1.9/-1}
+    \draw[fine, fill=white] (\x,\y-.14) rectangle (\x+.26,\y+.18);}
+\newobject{hospital}{tint3}{4.8}{4.2}{
+  \draw[filled=white] (-2.25,-1.9) rectangle (2.25,.6);
+  \draw[filled] (-1.05,-1.9) rectangle (1.05,1.95);
+  \draw[filled=white] (-.2,1.6) -- (.2,1.6) -- (.2,1.25) -- (.55,1.25) -- (.55,.85) -- (.2,.85) -- (.2,.5) -- (-.2,.5) -- (-.2,.85) -- (-.55,.85) -- (-.55,1.25) -- (-.2,1.25) -- cycle;
+  \foreach \x in {-1.65,1.65} \foreach \y in {0,-1} \draw[fine, fill=lit] (\x-.3,\y-.3) rectangle (\x+.3,\y+.3);
+  \draw[fine, fill=white] (-.45,-1.9) rectangle (.45,-.7); \draw[fine] (0,-1.9) -- (0,-.7);}
+\newobject{school}{tint2}{5.4}{4.4}{
+  \draw[drawn] (0,1) -- (0,2.1); \draw[filled=tint3] (0,2.1) -- (.8,1.83) -- (0,1.56) -- cycle;
+  \draw[filled=white] (-2.55,-2) rectangle (2.55,-.1);
+  \draw[filled=dim] (-2.7,-.1) rectangle (2.7,.2);
+  \draw[filled] (-1.05,-2) -- (-1.05,.35) -- (0,1.2) -- (1.05,.35) -- (1.05,-2) -- cycle;
+  \draw[filled=white] (0,.25) circle[radius=.34]; \draw[fine] (0,.45) -- (0,.25) -- (.14,.18);
+  \draw[fine, fill=white] (-.4,-2) rectangle (.4,-.75); \draw[fine] (0,-2) -- (0,-.75);
+  \foreach \x in {-1.8,1.8} \draw[fine, fill=tint8] (\x-.42,-1.35) rectangle (\x+.42,-.6);}
+\newobject{bank}{tint8}{4.8}{4.2}{
+  \draw[filled] (0,2) -- (2.25,.85) -- (2.25,.5) -- (-2.25,.5) -- (-2.25,.85) -- cycle;
+  \draw[filled=white] (0,1.2) circle[radius=.3];
+  \foreach \x in {-1.65,-.55,.55,1.65} \draw[filled=white] (\x-.24,-1.3) rectangle (\x+.24,.5);
+  \draw[filled=dim] (-2.05,-1.6) rectangle (2.05,-1.3) (-2.3,-1.95) rectangle (2.3,-1.6);}
+\newobject{shop}{tint3}{4.8}{4.2}{
+  \draw[filled=white] (-2,-1.95) rectangle (2,.7);
+  \draw[fine, fill=tint8] (-1.6,-1.2) rectangle (.3,.1); \draw[fine, fill=dim] (.75,-1.95) rectangle (1.6,.1);
+  \foreach \x/\c in {-1.84/face,-.92/white,0/face,.92/white,1.84/face}
+    \draw[filled=\c] (.87*\x-.4,1.95) -- (.87*\x+.4,1.95) -- (\x+.46,.55) arc[start angle=0, end angle=-180, x radius=.46, y radius=.34] -- cycle;}
+\newobject{bridge}{tint4}{6}{3.4}{
+  \draw[drawn] (-2.9,.0) .. controls (-2.2,.2) and (-1.6,1) .. (-1.45,1.45) .. controls (-.9,-.1) and (.9,-.1) .. (1.45,1.45) .. controls (1.6,1) and (2.2,.2) .. (2.9,0);
+  \foreach \x/\y in {-2.35/.25,-1.9/.7,-.9/.6,-.45/.35,0/.25,.45/.35,.9/.6,1.9/.7,2.35/.25} \draw[fine] (\x,-.35) -- (\x,\y);
+  \foreach \x in {-1.45,1.45} \draw[filled] (\x-.18,-1.5) rectangle (\x+.18,1.55);
+  \draw[filled=dim] (-2.9,-.6) rectangle (2.9,-.3);
+  \draw[line width=.7pt, draw=ink] (-2.7,-1.35) -- (-1.9,-1.35) (-.8,-1.3) -- (.3,-1.3) (.5,-1.5) -- (.9,-1.5) (1.9,-1.35) -- (2.7,-1.35);}
+\newobject{map}{tint1}{5}{4}{
+  \draw[filled] (-2.35,1.2) -- (-.8,1.75) -- (.8,1.2) -- (2.35,1.75) -- (2.35,-1.25) -- (.8,-1.8) -- (-.8,-1.25) -- (-2.35,-1.8) -- cycle;
+  \fill[lit] (-.8,1.75) -- (.8,1.2) -- (.8,-1.8) -- (-.8,-1.25) -- cycle;
+  \draw[drawn] (-.8,1.75) -- (-.8,-1.25) (.8,1.2) -- (.8,-1.8);
+  \draw[draw=deep, line width=.9pt, dash pattern=on 1.8pt off 1.6pt] (-1.8,-.9) .. controls (-.9,.7) and (.3,-1) .. (1.35,.35);
+  \draw[line width=1.2pt, draw=ink] (1.2,.25) -- (1.65,.7) (1.65,.25) -- (1.2,.7);}
+\newobject{location}{tint3}{3.2}{4.4}{
+  \draw[filled=dim] (0,-1.85) ellipse[x radius=.9, y radius=.24];
+  \draw[filled] (0,-1.85) .. controls (-.4,-.8) and (-1.45,-.2) .. (-1.45,.7) arc[start angle=180, end angle=0, radius=1.45] .. controls (1.45,-.2) and (.4,-.8) .. cycle;
+  \draw[filled=white] (0,.7) circle[radius=.58];}
+\newobject{flag}{tint3}{4}{4.4}{
+  \draw[filled=white] (-1.7,-2.1) rectangle (-1.42,2.1);
+  \draw[filled] (-1.42,1.85) .. controls (-.5,2.3) and (.5,1.2) .. (1.8,1.7) -- (1.8,-.2) .. controls (.5,-.7) and (-.5,.4) .. (-1.42,-.05) -- cycle;}
+% ---- money and society -----------------------------------------------------------
+\newobject{banknote}{tint1}{5.2}{2.8}{
+  \draw[filled] (-2.5,-1.3) rectangle (2.5,1.3); \draw[fine] (-2.2,-1) rectangle (2.2,1);
+  \draw[filled=white] (0,0) circle[radius=.72]; \draw[line width=.9pt, draw=ink] (.3,.33) .. controls (-.05,.55) and (-.35,.3) .. (-.35,0) .. controls (-.35,-.3) and (-.05,-.55) .. (.3,-.33) (-.5,.1) -- (.1,.1) (-.5,-.12) -- (.1,-.12);
+  \fill[deep] (-1.6,0) circle[radius=.16] (1.6,0) circle[radius=.16];}
+\newobject{coins}{tint2}{4.6}{4}{
+  \foreach \x/\n in {-1.05/5,1.15/3} \foreach \k in {1,...,\n}
+    \draw[filled] (\x-1.05,-2+.55*\k) -- (\x-1.05,-1.6+.55*\k) arc[start angle=180, end angle=0, x radius=1.05, y radius=.32] -- (\x+1.05,-2+.55*\k) arc[start angle=0, end angle=-180, x radius=1.05, y radius=.32] -- cycle;
+  \draw[filled=lit] (-1.05,1.15) ellipse[x radius=1.05, y radius=.32] (1.15,.05) ellipse[x radius=1.05, y radius=.32];}
+\newobject{credit card}{tint8}{5}{3.4}{
+  \draw[filled, rounded corners=.24em] (-2.4,-1.55) rectangle (2.4,1.55); \fill[deep] (-2.38,.45) rectangle (2.38,1.05);
+  \draw[fine, fill=tint2] (-1.95,-.45) rectangle (-1.2,.1); \draw[fine] (-1.95,-1) -- (-.2,-1) (.9,-1) -- (1.9,-1);}
+\newobject{shopping cart}{tint3}{4.6}{4.2}{
+  \draw[line width=1.1pt, draw=ink, line join=round] (-2.15,1.75) -- (-1.5,1.75) -- (-.85,-1) -- (1.6,-1);
+  \draw[filled] (-1.38,1.2) -- (2.15,1.2) -- (1.65,-.45) -- (-1,-.45) -- cycle; \draw[fine] (-.5,1.2) -- (-.35,-.45) (.4,1.2) -- (.35,-.45) (1.3,1.2) -- (1.05,-.45) (-1.2,.4) -- (1.9,.4);
+  \foreach \x in {-.55,1.3} \draw[filled=white] (\x,-1.6) circle[radius=.36];}
+\newobject{briefcase}{tint5}{4.8}{4}{
+  \draw[line width=1.2pt, draw=ink] (-.8,1.1) -- (-.8,1.75) -- (.8,1.75) -- (.8,1.1);
+  \draw[filled, rounded corners=.2em] (-2.25,-1.75) rectangle (2.25,1.15); \draw[drawn] (-2.25,.1) .. controls (-.8,-.5) and (.8,-.5) .. (2.25,.1);
+  \draw[filled=lit] (-.3,-.65) rectangle (.3,-.05);}
+\newobject{contract}{white}{3.8}{4.4}{
+  \draw[filled] (-1.55,-2.05) rectangle (1.55,2.05); \draw[fine] (-.8,1.55) -- (.8,1.55); \foreach \y in {.95,.5,.05,-.4} \draw[fine] (-1.1,\y) -- (1.1,\y);
+  \draw[line width=.8pt, draw=series8] (-1.1,-1.3) .. controls (-.8,-.8) and (-.7,-1.7) .. (-.4,-1.2) .. controls (-.3,-1) and (-.2,-1.5) .. (.1,-1.25);
+  \draw[filled=tint3] (.65,-1.5) -- (.5,-2.15) -- (.9,-1.95) -- (1.3,-2.15) -- (1.15,-1.5) -- cycle; \draw[filled=tint3] (.9,-1.25) circle[radius=.44];}
+\newobject{gavel}{tint5}{4.8}{4.2}{
+  \draw[filled=dim] (-.2,-1.95) rectangle (2.2,-1.5);
+  \begin{scope}[shift={(-.1,.45)}, rotate=-35]
+    \draw[filled=lit] (-.2,-2.7) rectangle (.2,-.1); \draw[filled] (-1.15,-.4) rectangle (1.15,.75); \draw[filled=dim] (-1.5,-.55) rectangle (-1.15,.9) (1.15,-.55) rectangle (1.5,.9);
+  \end{scope}}
+\newobject{ballot box}{tint8}{4.4}{4.2}{
+  \draw[filled=white] (-.85,.5) rectangle (.85,2.05); \draw[line width=1pt, draw=ink] (-.4,1.35) -- (-.1,1.05) -- (.45,1.7);
+  \draw[filled=dim] (-1.5,1) -- (1.5,1) -- (2.1,.4) -- (-2.1,.4) -- cycle; \draw[filled=white] (-.85,.72) -- (-.85,1.3) -- (.85,1.3) -- (.85,.72) -- cycle; \fill[white] (-.83,1) rectangle (.83,1.6); \draw[line width=1pt, draw=ink] (-.4,1.35) -- (-.1,1.05) -- (.45,1.7);
+  \draw[line width=1pt, draw=ink] (-1.1,.7) -- (1.1,.7); \draw[filled] (-2.1,-1.95) rectangle (2.1,.4); \draw[fine, fill=white] (-.9,-1.2) rectangle (.9,-.4);}
+\newobject{trophy}{tint2}{4.2}{4.4}{
+  \draw[line width=1.1pt, draw=ink] (-1.1,1.5) .. controls (-2.3,1.7) and (-2,0) .. (-.7,-.1) (1.1,1.5) .. controls (2.3,1.7) and (2,0) .. (.7,-.1);
+  \draw[filled=dim] (-.2,-1.5) rectangle (.2,-.3); \draw[filled] (-1.2,2) -- (1.2,2) .. controls (1.2,.6) and (.9,-.6) .. (0,-.6) .. controls (-.9,-.6) and (-1.2,.6) .. cycle;
+  \draw[filled=dim] (-1.05,-2.1) rectangle (1.05,-1.45); \draw[draw=white, line width=1pt] (-.75,1.6) .. controls (-.75,.9) and (-.6,.4) .. (-.4,.1);}
+\newobject{medal}{tint2}{3.2}{4.4}{
+  \draw[filled=tint8] (-1.3,2.1) -- (-.5,2.1) -- (.45,.2) -- (-.35,.1) -- cycle; \draw[filled=tint3] (1.3,2.1) -- (.5,2.1) -- (-.45,.2) -- (.35,.1) -- cycle;
+  \draw[filled] (0,-.8) circle[radius=1.25]; \draw[fine, fill=lit] (0,-.8) circle[radius=.85];}
+% ---- teaching and media ----------------------------------------------------------
+\newobject{book}{tint8}{5.2}{3.8}{
+  \draw[filled] (-2.5,-1.5) rectangle (2.5,1.3);
+  \draw[filled=white] (0,-1.2) .. controls (-.7,-.8) and (-1.5,-.8) .. (-2.2,-1) -- (-2.2,1.5) .. controls (-1.5,1.75) and (-.7,1.7) .. (0,1.3) .. controls (.7,1.7) and (1.5,1.75) .. (2.2,1.5) -- (2.2,-1) .. controls (1.5,-.8) and (.7,-.8) .. cycle;
+  \draw[drawn] (0,-1.2) -- (0,1.3); \foreach \y in {1,.55,.1,-.35} \draw[fine] (-1.8,\y) .. controls (-1.3,\y+.15) and (-.8,\y+.1) .. (-.4,\y-.05) (1.8,\y) .. controls (1.3,\y+.15) and (.8,\y+.1) .. (.4,\y-.05);}
+\newobject{books}{tint3}{4.6}{4}{
+  \draw[filled] (-2,-1.85) rectangle (2,-.95); \draw[filled=white] (-1.55,-1.65) rectangle (2.05,-1.15);
+  \draw[filled=tint8] (-1.7,-.95) rectangle (2.1,0); \draw[filled=white] (-1.75,-.75) rectangle (1.7,-.2);
+  \draw[filled=tint1, rotate around={18:(-1.4,.1)}] (-1.4,.1) rectangle (1.7,.95); \draw[filled=white, rotate around={18:(-1.4,.1)}] (-1.05,.28) rectangle (1.74,.77);}
+\newobject{graduation cap}{tint8}{5.4}{3.8}{
+  \draw[filled=dim] (-1.3,.35) -- (-1.3,-1.1) .. controls (-.7,-1.65) and (.7,-1.65) .. (1.3,-1.1) -- (1.3,.35); \draw[filled] (0,1.65) -- (2.6,.55) -- (0,-.55) -- (-2.6,.55) -- cycle;
+  \draw[line width=.9pt, draw=ink] (0,.55) -- (2.05,.2) -- (2.05,-.9); \draw[filled=tint2] (1.85,-.85) -- (2.25,-.85) -- (2.4,-1.65) -- (1.7,-1.65) -- cycle;}
+\newobject{blackboard}{tint1}{5.2}{4.2}{
+  \draw[line width=1.1pt, draw=ink] (-1.2,-1.2) -- (-1.7,-2.05) (1.2,-1.2) -- (1.7,-2.05); \draw[filled=tint5] (-2.5,-1.3) rectangle (2.5,1.95); \draw[drawn, fill=deep] (-2.2,-1) rectangle (2.2,1.65);
+  \draw[draw=white, line width=.8pt] (-1.8,-.6) -- (-1.8,1.2) (-1.8,-.6) -- (0,-.6) (-1.7,-.5) .. controls (-1,-.4) and (-.6,.2) .. (-.2,1.1) (.5,1) -- (1.8,1) (.5,.5) -- (1.8,.5) (.5,0) -- (1.3,0);}
+\newobject{newspaper}{white}{4.8}{4}{
+  \draw[filled=dim] (1.5,-1.8) -- (1.5,1) -- (2.2,1) -- (2.2,-1.3) .. controls (2.2,-1.8) and (1.5,-1.8) .. (1.5,-1.3); \draw[filled] (-2.2,1.8) -- (1.6,1.8) -- (1.6,-1.2) .. controls (1.6,-1.6) and (1.75,-1.75) .. (1.9,-1.75) -- (-1.7,-1.75) .. controls (-2,-1.75) and (-2.2,-1.6) .. (-2.2,-1.2) -- cycle;
+  \fill[deep] (-1.8,1.05) rectangle (1.2,1.45); \draw[fine, fill=tint8] (-1.8,-.6) rectangle (-.3,.65); \foreach \y in {.55,.15,-.25,-.6} \draw[fine] (.05,\y) -- (1.2,\y); \draw[fine] (-1.8,-1.1) -- (1.2,-1.1);}
+\newobject{microphone}{tint8}{2.8}{4.6}{
+  \draw[line width=1.1pt, draw=ink] (-1.15,.2) .. controls (-1.15,-1.5) and (1.15,-1.5) .. (1.15,.2) (0,-1.1) -- (0,-1.95); \draw[filled=dim] (-.9,-2.2) rectangle (.9,-1.9);
+  \draw[filled, rounded corners=.7em] (-.75,-.65) rectangle (.75,2.2); \foreach \y in {1.5,1.05,.6} \draw[fine] (-.45,\y) -- (.45,\y);}
+\newobject{loudspeaker}{tint4}{4.8}{3.8}{
+  \draw[filled=dim] (-1.4,-.5) -- (-1.1,-1.75) -- (-.45,-1.75) -- (-.6,-.5) -- cycle; \draw[filled] (-.6,.75) -- (1.1,1.7) -- (1.1,-1.35) -- (-.6,-.4) -- cycle; \draw[filled=white] (-2.2,-.4) rectangle (-.6,.75);
+  \draw[line width=1pt, draw=ink] (1.55,.8) -- (2.2,1.2) (1.65,.18) -- (2.35,.18) (1.55,-.45) -- (2.2,-.85);}
+\newobject{headphones}{tint8}{4.4}{4}{
+  \draw[line width=2.4pt, draw=ink] (-1.7,-.5) .. controls (-1.9,2.5) and (1.9,2.5) .. (1.7,-.5); \foreach \s in {-1,1} {\draw[filled, rounded corners=.2em] (\s*1.1,-1.75) rectangle (\s*1.75,.05); \draw[filled=dim, rounded corners=.16em] (\s*1.75,-1.45) rectangle (\s*2.1,-.25);}}
+\newobject{film}{tint8}{4.8}{5}{
+  \draw[filled=white, rounded corners=.1em] (-2.2,-1.95) rectangle (2.2,.75); \draw[filled=white] (-2.2,.75) rectangle (2.2,1.4);
+  \foreach \x in {-2.2,-1,.2,1.4} \fill[ink] (\x,.78) -- (\x+.5,.78) -- ({min(\x+.9,2.2)},1.37) -- (\x+.4,1.37) -- cycle;
+  \draw[filled=ink, rotate around={12:(-2.2,1.4)}] (-2.2,1.4) rectangle (2.2,1.75); \draw[filled] (-.45,-1.35) -- (-.45,.15) -- (.85,-.6) -- cycle;}
+\newobject{musical note}{tint6}{3.4}{4.2}{
+  \draw[filled=dim] (-.65,1.1) -- (1.45,1.75) -- (1.45,1.05) -- (-.65,.4) -- cycle;
+  \draw[line width=1.1pt, draw=ink] (-.65,1.1) -- (-.65,-1.3) (1.45,1.75) -- (1.45,-.65);
+  \draw[filled, rotate around={20:(-1.05,-1.4)}] (-1.05,-1.4) ellipse[x radius=.5, y radius=.38];
+  \draw[filled, rotate around={20:(1.05,-.75)}] (1.05,-.75) ellipse[x radius=.5, y radius=.38];}

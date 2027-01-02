@@ -22,6 +22,7 @@ PAGE_CHARS: Final = 8_000
 MAX_PAGE_CHARS: Final = 40_000
 MAX_PDF_PAGES: Final = 3000
 IMAGE_PIXELS: Final = 1600
+SEEN_WIDTH: Final = 1400  # of a figure shown to a model
 MAX_PAGE_PIXELS: Final = 6000  # height of a page on the screen
 MAX_PICTURE_PIXELS: Final = 80_000_000
 MAX_ZOOM: Final = 8  # pixels per point of a PDF
@@ -209,3 +210,12 @@ def read(pages: list[str], start: int = 1) -> Reading:
         size, last = size + len(text), number
     empty = tuple(n for n in range(start, last + 1) if not pages[n - 1].strip())
     return Reading(len(pages), start, last, "\n\n".join(parts), empty)
+
+
+def shrink_png(path: Path) -> bytes:
+    """Image reduced to a reasonable width for a model."""
+    with Image.open(path) as image:
+        image.thumbnail((SEEN_WIDTH, SEEN_WIDTH))
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+    return buffer.getvalue()

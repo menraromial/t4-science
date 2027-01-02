@@ -1,7 +1,6 @@
-import { BookText, ChartSpline, FileCode2, Info, Mic, Palette, Plug, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { api, message, type Preferences } from "../api";
-import { t, type TextKey } from "../i18n";
+import { t } from "../i18n";
 import { useShared, type Section } from "../shared";
 import { Modal } from "../ui";
 import { About } from "./About";
@@ -11,18 +10,8 @@ import { FigureStyles } from "./FigureStyles";
 import { General } from "./General";
 import { LatexSettings } from "./LatexSettings";
 import { Providers } from "./Providers";
+import { SECTIONS } from "./sections";
 import { VoiceSettings } from "./VoiceSettings";
-
-const SECTIONS: { id: Section; icon: LucideIcon; name: TextKey }[] = [
-  { id: "general", icon: SlidersHorizontal, name: "General" },
-  { id: "appearance", icon: Palette, name: "Appearance" },
-  { id: "styles", icon: ChartSpline, name: "Figure styles" },
-  { id: "documents", icon: BookText, name: "Document styles" },
-  { id: "latex", icon: FileCode2, name: "LaTeX" },
-  { id: "providers", icon: Plug, name: "Providers" },
-  { id: "voice", icon: Mic, name: "Voice" },
-  { id: "about", icon: Info, name: "About" },
-];
 
 /** Save preferences at once. The error is shown at the top of the dialog. */
 export type Save = (changes: Partial<Preferences>) => Promise<void>;

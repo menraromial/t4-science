@@ -111,6 +111,10 @@ class AgentConnector(Protocol):
         """True if the agent is installed, or reached over the network."""
         ...
 
+    def program(self) -> str | None:
+        """Path of the command of the agent. None without a command, or if it is missing."""
+        ...
+
     async def check(self) -> None:
         """Send a very short question, after `catalog`. Raises T4Error if it fails."""
         ...

@@ -6,7 +6,6 @@ import {
   Download,
   FileText,
   History,
-  Palette,
   PencilLine,
   Play,
   Plus,
@@ -22,12 +21,12 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useState } from "reac
 import { message, type Figure, type ProjectApi, type RunResult } from "./api";
 import { useSketch } from "./diagram";
 import { Explanation } from "./Explanation";
-import { FigureCanvas } from "./FigureCanvas";
 import { copyOf, grouped, styleName, widthsOf, withEdits, withoutEdits } from "./figureStyle";
 import { FigureStyleDialog } from "./FigureStyleForm";
 import { count, formatNumber, t } from "./i18n";
 import { KeepModelDialog } from "./DiagramDialog";
 import { DiagramEditor } from "./DiagramEditor";
+import { PlotEditor } from "./PlotEditor";
 import { useShared } from "./shared";
 import type { StyleEditor } from "./style";
 import { Menu, MenuChoice, MenuItem, MenuLine, MenuTitle, Segmented, Spinner, Tip } from "./ui";
@@ -44,8 +43,6 @@ interface Props {
   onChanged: () => Promise<unknown>;
   onAsk: (text: string) => void;
   editor: StyleEditor;
-  styling: boolean;
-  onStyling: (on: boolean) => void;
   selected: string;
   onSelect: (id: string) => void;
   /** Make a document with the figures of the project. */
@@ -53,7 +50,7 @@ interface Props {
 }
 
 export function FigureView(props: Props) {
-  const { api, name, revision, onChanged, onAsk, editor, styling, onStyling, selected, onSelect } = props;
+  const { api, name, revision, onChanged, onAsk, editor, selected, onSelect } = props;
   const [figure, setFigure] = useState<Figure | null>(null);
   const [edited, setEdited] = useState<string | null>(null);
   const [below, setBelow] = useState<"explanation" | "code">("explanation");
@@ -113,8 +110,11 @@ export function FigureView(props: Props) {
   });
 
   if (!figure) return failure ? <p className="error-text">{failure}</p> : <div className="skeleton tall" />;
-  const script = edited ?? figure.script;
   const diagram = figure.kind === "diagram";
+  // a change on the image of a plot is in its code before the exports follow
+  const saved = (!diagram && editor.script) || figure.script;
+  const script = edited ?? saved;
+  const type = (value: string) => setEdited(value === saved ? null : value);
   const goTo = (line: number) => {
     setBelow("code");
     setGoal(({ id }) => ({ line, id: id + 1 }));
@@ -157,18 +157,6 @@ export function FigureView(props: Props) {
           onChange={(template, width, comma) => void perform(() => api.setFormat(name, template, width, comma))}
           onEdit={setShaping}
         />
-        {!diagram && (
-          <button
-            type="button"
-            className="button small"
-            aria-pressed={styling}
-            disabled={!figure.rendered_at}
-            onClick={() => onStyling(!styling)}
-          >
-            <Palette size={15} aria-hidden="true" />
-            {t("Adjust")}
-          </button>
-        )}
         <ExportMenu api={api} figure={figure} onDocument={props.onDocument} onKeep={() => setKeeping(true)} />
       </div>
 
@@ -183,46 +171,31 @@ export function FigureView(props: Props) {
           onLine={goTo}
           typed={edited !== null && !sketch.ready && !sketch.drawing && !failure}
         />
+      ) : !diagram && editor.preview ? (
+        <PlotEditor
+          editor={editor}
+          preview={editor.preview}
+          name={name}
+          busy={busy}
+          typed={edited !== null}
+          selected={selected}
+          onSelect={onSelect}
+          onLine={goTo}
+        />
       ) : (
-      <div className="canvas" aria-busy={busy}>
-        {editor.preview ? (
-          <FigureCanvas
-            name={name}
-            preview={editor.preview}
-            selected={selected}
-            onSelect={onSelect}
-            onMoveText={(id, dx, dy) => {
-              const { style } = editor;
-              const before = style.texts?.[id]?.offset ?? [0, 0];
-              const offset: [number, number] = [before[0] + dx, before[1] + dy];
-              const texts = { ...style.texts, [id]: { ...style.texts?.[id], offset } };
-              editor.change({ ...style, texts });
-              onSelect(id);
-            }}
-            onMoveLegend={(id, x, y) => {
-              const { style } = editor;
-              const position: [number, number] = [x, y];
-              const legends = { ...style.legends, [id]: { ...style.legends?.[id], position } };
-              editor.change({ ...style, legends });
-              onSelect(id);
-            }}
-          />
-        ) : figure.rendered_at ? (
-          <img
-            className="paper"
-            src={api.exportUrl(name, "png", figure.rendered_at)}
-            alt={t("Figure {name}", { name })}
-          />
-        ) : (
-          <p className="hint">{t("This figure has not been produced yet.")}</p>
-        )}
-        {(editor.busy || busy || sketch.drawing) && (
-          <span className="drawing" role="status">
-            <Spinner size={13} />
-            {editor.preview || diagram ? t("Drawing…") : t("Preparing…")}
-          </span>
-        )}
-      </div>
+        <div className="canvas" aria-busy={busy}>
+          {figure.rendered_at ? (
+            <img className="paper" src={api.exportUrl(name, "png", figure.rendered_at)} alt={t("Figure {name}", { name })} />
+          ) : (
+            <p className="hint">{t("This figure has not been produced yet.")}</p>
+          )}
+          {(editor.busy || busy || sketch.drawing) && (
+            <span className="drawing" role="status">
+              <Spinner size={13} />
+              {diagram ? t("Drawing…") : t("Preparing…")}
+            </span>
+          )}
+        </div>
       )}
 
       <Report figure={figure} onAsk={onAsk} />
@@ -322,7 +295,7 @@ export function FigureView(props: Props) {
             <div className="diagram-source">
               <LatexEditor
                 value={script}
-                onChange={(value) => setEdited(value === figure.script ? null : value)}
+                onChange={type}
                 problems={problems}
                 goal={goal}
                 figures={NOTHING}
@@ -332,7 +305,7 @@ export function FigureView(props: Props) {
               />
             </div>
           ) : (
-            <CodeEditor value={script} onChange={(value) => setEdited(value === figure.script ? null : value)} />
+            <CodeEditor value={script} onChange={type} goal={goal} />
           )}
         </Suspense>
       ) : (

@@ -1,17 +1,20 @@
+import { BookText, ChartSpline, Database } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { projectApi, type DataFile, type Project } from "./api";
 import type { SidebarState } from "./App";
 import { Bench, type BenchTab } from "./Bench";
 import type { DocumentList } from "./documents";
+import { useCommands, type Command } from "./commands";
 import { Conversation, type Ask } from "./Conversation";
 import { t } from "./i18n";
 import { remember, remembered } from "./remember";
+import { wantedFigure } from "./router";
 import { useShared } from "./shared";
 import { useStyle } from "./style";
-import { StylePanel } from "./StylePanel";
 import { Resizer } from "./ui";
 
 const BENCH = { min: 30, max: 75, usual: 55 }; // percent of the screen of the project
+const FOUND_FILES = 2000; // that Ctrl+K looks into
 const NARROW = 740; // pixels under which one column hides the other, as in shell.css
 
 interface Props {
@@ -37,7 +40,6 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
   const [open, setOpen] = useState(remembered("bench") !== "closed");
   const [wide, setWide] = useState(false);
   const [width, setWidth] = useState(Number(remembered("bench-width")) || BENCH.usual);
-  const [styling, setStyling] = useState(false);
   const [element, setElement] = useState("");
   const [ask, setAsk] = useState<Ask>({ text: "", id: 0 });
 
@@ -65,13 +67,20 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
   useEffect(() => {
     refresh().then(
       (names) => {
+        const asked = wantedFigure(project.id);
+        if (names.includes(asked)) {
+          setFigure(asked);
+          setTab("figures");
+          setOpen(true);
+          return;
+        }
         setFigure((now) => (names.includes(now) ? now : (names[0] ?? "")));
         // without data either, the place of the figures says more
         if (names.length === 0 && hasData) setTab((now) => (now === "figures" ? "data" : now));
       },
       () => setFigures([]),
     );
-  }, [refresh, working, settings.language, hasData]);
+  }, [refresh, working, settings.language, hasData, project.id]);
 
   const onFigure = useCallback(
     (name: string) => {
@@ -105,39 +114,72 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
   const onAsk = useCallback((text: string) => {
     setAsk(({ id }) => ({ text, id: id + 1 }));
     setWide(false);
-    setStyling(false);
     if (screen.current && screen.current.clientWidth <= NARROW) setOpen(false);
-  }, []);
-  const onPick = useCallback((id: string) => {
-    setElement(id);
-    if (id) setStyling(true);
   }, []);
   const onExported = useCallback(() => void refresh().catch(() => undefined), [refresh]);
 
+  const show = useCallback((next: BenchTab) => {
+    setTab(next);
+    setOpen(true);
+  }, []);
+  useCommands(
+    useMemo<Command[]>(
+      () => [
+        ...(figures ?? []).map((name) => ({
+          group: "Figures" as const,
+          icon: ChartSpline,
+          name,
+          run: () => {
+            setFigure(name);
+            show("figures");
+          },
+        })),
+        ...(documents?.documents ?? []).map(({ name, title }) => ({
+          group: "Documents" as const,
+          icon: BookText,
+          name: title || name,
+          run: () => {
+            setDocument(name);
+            show("documents");
+          },
+        })),
+        ...(files ?? []).slice(0, FOUND_FILES).map(({ path }) => ({
+          group: "Data" as const,
+          icon: Database,
+          name: path,
+          run: () => {
+            setFile(path);
+            show("data");
+          },
+        })),
+      ],
+      [figures, documents, files, show],
+    ),
+  );
+
   const editor = useStyle(api, figure, revision, onExported);
   useEffect(() => setElement(""), [figure]);
-  const styled = styling && open && tab === "figures" && figure !== "" && editor.editable;
+  const editing = open && tab === "figures" && figure !== "" && editor.editable;
 
   const { undo, redo } = editor;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       const typing = target.closest("textarea, [contenteditable], .cm-editor, input:not([type=range])");
-      if (!styled || typing || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      if (e.defaultPrevented || !editing || typing || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
       e.preventDefault();
       if (e.shiftKey) redo();
       else undo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [styled, undo, redo]);
+  }, [editing, undo, redo]);
 
   return (
     <div
       ref={screen}
       className="screen"
       data-bench={open ? (wide ? "wide" : "open") : "closed"}
-      data-styling={styled}
       style={{ "--bench": `${width}%` } as CSSProperties}
     >
       <div className="talk">
@@ -157,18 +199,6 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
           onDocument={onDocument}
           onEdit={onEdit}
         />
-        {styled && (
-          <StylePanel
-            key={figure}
-            editor={editor}
-            selected={element}
-            onSelect={setElement}
-            onClose={() => {
-              setStyling(false);
-              setElement("");
-            }}
-          />
-        )}
       </div>
       {open && !wide && (
         <Resizer
@@ -204,10 +234,8 @@ export function ProjectScreen({ project, conversation, sidebar, onEdit }: Props)
           onChanged={refresh}
           onAsk={onAsk}
           editor={editor}
-          styling={styled}
-          onStyling={setStyling}
           selected={element}
-          onSelect={onPick}
+          onSelect={setElement}
           wide={wide}
           onWide={setWide}
           onClose={() => {
